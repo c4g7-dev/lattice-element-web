@@ -1157,6 +1157,31 @@ export class RoomTimelineViewModel
         });
     }
 
+    /** InterCom: the newest event of the live timeline that the server has (not a local echo), if any. */
+    private newestSentLiveEventId(): string | null {
+        const events = this.opts.room.getLiveTimeline().getEvents();
+        for (let i = events.length - 1; i >= 0; i--) {
+            const id = events[i].getId();
+            if (id && !id.startsWith("~") && !this.opts.room.hasPendingEvent(id)) return id;
+        }
+        return null;
+    }
+
+    /**
+     * InterCom: whether event `a` comes before event `b` in the room's loaded history. False when
+     * either is unknown or not loaded, so that the caller does what it did before it asked.
+     */
+    private isBeforeInTimeline(a: string | null, b: string | null): boolean {
+        if (a === null || b === null) return false;
+        const timelineSet = this.opts.room.getUnfilteredTimelineSet();
+        const timelineA = timelineSet.getTimelineForEvent(a);
+        if (timelineA === null || timelineA !== timelineSet.getTimelineForEvent(b)) return false;
+        const events = timelineA.getEvents();
+        const indexA = events.findIndex((e) => e.getId() === a);
+        const indexB = events.findIndex((e) => e.getId() === b);
+        return indexA !== -1 && indexB !== -1 && indexA < indexB;
+    }
+
     /**
      * InterCom: the last picture the server has of the gallery whose row is `eventId`, or
      * `eventId` itself if that is not the row of a gallery.
@@ -1210,10 +1235,21 @@ export class RoomTimelineViewModel
         clearRoomNotification(this.opts.room, this.opts.client).catch((err) => {
             logger.warn(`[TimelineVM] onMarkAllAsRead — clearRoomNotification failed`, err);
         });
+        // InterCom: the receipt above clears the room list, but the unread line and the bar come
+        // from the private "fully read" marker, which it leaves where it was. dispose() moves that
+        // marker only to a row the view reported as seen, and a room short enough to fit on the
+        // screen may never report one: the bar was back every time the room was opened again.
+        // So the marker goes to the newest message now.
+        const newest = this.newestSentLiveEventId();
+        if (newest !== null && newest !== this.readMarkerEventId) {
+            this.opts.client.setRoomReadMarkers(this.opts.room.roomId, newest).catch((err) => {
+                logger.warn(`[TimelineVM] onMarkAllAsRead — setRoomReadMarkers failed`, err);
+            });
+        }
         // Immediately clear the read marker line locally. This is an explicit
         // user action ("I have read everything"), so we override the per-session
         // freeze and drop the divider line.
-        this.readMarkerEventId = null;
+        this.readMarkerEventId = newest;
         this.frozenMarkerEventId = null;
         const newItems = this.buildItems(); // removes the read-marker item
         this.mergeSnapshot(
@@ -1391,8 +1427,13 @@ export class RoomTimelineViewModel
         }
 
         // Advance the FullyRead marker to the last bottommost event we saw.
-        // Skip if it already matches what we last advanced to (avoids redundant network calls).
-        if (this.lastBottomEventId !== this.readMarkerEventId) {
+        // Skip if it already matches what we last advanced to (avoids redundant network calls),
+        // and (InterCom) never move it back: after "Mark as read" it is at the newest message,
+        // and a reader who then scrolled up has not unread what is below.
+        if (
+            this.lastBottomEventId !== this.readMarkerEventId &&
+            !this.isBeforeInTimeline(this.lastBottomEventId, this.readMarkerEventId)
+        ) {
             debug(`[TimelineVM] dispose() — advancing FullyRead marker to ${this.lastBottomEventId}`);
             this.opts.client.setRoomReadMarkers(this.opts.room.roomId, this.lastBottomEventId).catch((err) => {
                 logger.warn(`[TimelineVM] dispose() — setRoomReadMarkers failed`, err);

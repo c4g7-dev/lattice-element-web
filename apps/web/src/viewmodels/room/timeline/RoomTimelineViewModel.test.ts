@@ -546,6 +546,40 @@ describe("RoomTimelineViewModel", () => {
 
             await vi.waitFor(() => expect(kinds(vm.getSnapshot().items)).not.toContain("read-marker"));
         });
+
+        // InterCom: the bar came back on every visit to a room that fits on the screen, as only the
+        // receipt moved and dispose() had no visible range to move the marker to
+        it("moves the fully read marker to the newest message at once when everything is marked as read", async () => {
+            seedTimeline([makeMessage("$a"), makeMessage("$b")]);
+            room.addAccountData([
+                new MatrixEvent({ type: EventType.FullyRead, room_id: ROOM_ID, content: { event_id: "$a" } }),
+            ]);
+            const vm = await createStartedViewModel();
+
+            vm.onMarkAllAsRead();
+
+            expect(client.setRoomReadMarkers).toHaveBeenCalledWith(ROOM_ID, "$b");
+            // Leaving without the view having reported a range moves nothing back
+            vi.mocked(client.setRoomReadMarkers).mockClear();
+            vm.dispose();
+            expect(client.setRoomReadMarkers).not.toHaveBeenCalled();
+        });
+
+        it("does not move the marker back when the reader scrolls up after marking everything read", async () => {
+            seedTimeline([makeMessage("$a"), makeMessage("$b"), makeMessage("$c")]);
+            room.addAccountData([
+                new MatrixEvent({ type: EventType.FullyRead, room_id: ROOM_ID, content: { event_id: "$a" } }),
+            ]);
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            vm.onMarkAllAsRead();
+            vi.mocked(client.setRoomReadMarkers).mockClear();
+
+            vm.onVisibleRangeChanged(0, indexOfKey(vm.getSnapshot().items, "$b"));
+            vm.dispose();
+
+            expect(client.setRoomReadMarkers).not.toHaveBeenCalled();
+        });
     });
 
     describe("decryption", () => {
