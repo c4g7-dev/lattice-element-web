@@ -558,7 +558,7 @@ describe("RoomTimelineViewModel", () => {
 
             vm.onMarkAllAsRead();
 
-            expect(client.setRoomReadMarkers).toHaveBeenCalledWith(ROOM_ID, "$b");
+            await vi.waitFor(() => expect(client.setRoomReadMarkers).toHaveBeenCalledWith(ROOM_ID, "$b"));
             // Leaving without the view having reported a range moves nothing back
             vi.mocked(client.setRoomReadMarkers).mockClear();
             vm.dispose();
@@ -573,6 +573,7 @@ describe("RoomTimelineViewModel", () => {
             const vm = await createStartedViewModel();
             vm.onAnchorReached();
             vm.onMarkAllAsRead();
+            await vi.waitFor(() => expect(client.setRoomReadMarkers).toHaveBeenCalled());
             vi.mocked(client.setRoomReadMarkers).mockClear();
 
             vm.onVisibleRangeChanged(0, indexOfKey(vm.getSnapshot().items, "$b"));
@@ -1278,12 +1279,14 @@ describe("RoomTimelineViewModel", () => {
             expect(vm.getSnapshot().unreadSinceTime).toBe(formatDate(new Date(ts + 60_000), false));
         });
 
-        it("counts nothing when only our own messages follow the marker, which hides the bar", async () => {
+        it("has no bar when only our own messages follow the marker", async () => {
             seedTimeline([makeMessage("$read", { user: OTHER_USER_ID }), makeMessage("$mine", { user: USER_ID })]);
             markerAt("$read");
             const vm = await createStartedViewModel();
 
-            expect(vm.getSnapshot().unreadSinceCount).toBe(0);
+            // Nothing unread on entry: no line and no bar this visit
+            expect(vm.getSnapshot().unreadSinceCount).toBeNull();
+            expect(vm.getSnapshot().canJumpToReadMarker).toBe(false);
         });
 
         it("takes the server's count when the marker is not loaded", async () => {
@@ -1389,6 +1392,159 @@ describe("RoomTimelineViewModel", () => {
             vm.jumpToReadMarker();
 
             expect(vm.getSnapshot().pendingAnchor).toEqual(expect.objectContaining({ targetKey: "read-marker" }));
+        });
+    });
+
+    // InterCom: what the reader has read, as other people and the next visit see it
+    describe("what is read, kept across visits", () => {
+        const markerAt = (eventId: string): void => {
+            room.addAccountData([
+                new MatrixEvent({ type: EventType.FullyRead, room_id: ROOM_ID, content: { event_id: eventId } }),
+            ]);
+        };
+        /** Longer than the receipt's debounce, for asserting that nothing was sent. */
+        const pastReceiptDebounce = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 700));
+        const others = (...ids: string[]): MatrixEvent[] => ids.map((id) => makeMessage(id, { user: OTHER_USER_ID }));
+        const reactionTo = (id: string, target: string): MatrixEvent =>
+            new MatrixEvent({
+                type: EventType.Reaction,
+                event_id: id,
+                room_id: ROOM_ID,
+                sender: OTHER_USER_ID,
+                origin_server_ts: Date.now(),
+                content: { "m.relates_to": { rel_type: RelationType.Annotation, event_id: target, key: "👍" } },
+            });
+
+        beforeEach(() => {
+            vi.mocked(client.getSafeUserId).mockReturnValue(USER_ID);
+        });
+
+        it("sends no receipt while the window does not have the focus, and sends it once it does", async () => {
+            seedTimeline(others("$a", "$b"));
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+
+            vm.onVisibleRangeChanged(0, vm.getSnapshot().items.length - 1);
+            await pastReceiptDebounce();
+            expect(client.sendReadReceipt).not.toHaveBeenCalled();
+            expect(client.setRoomReadMarkers).not.toHaveBeenCalled();
+
+            hasFocus.mockReturnValue(true);
+            window.dispatchEvent(new Event("focus"));
+            await vi.waitFor(() => expect(client.sendReadReceipt).toHaveBeenCalled(), { timeout: 2000 });
+            expect(vi.mocked(client.sendReadReceipt).mock.calls[0][0]?.getId()).toBe("$b");
+        });
+
+        it("moves the fully read marker with the receipt, so that a quit or a crash keeps it", async () => {
+            seedTimeline(others("$a", "$b", "$c"));
+            markerAt("$a");
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+
+            vm.onVisibleRangeChanged(0, indexOfKey(vm.getSnapshot().items, "$b"));
+
+            await vi.waitFor(() => expect(client.setRoomReadMarkers).toHaveBeenCalledWith(ROOM_ID, "$b"), {
+                timeout: 2000,
+            });
+        });
+
+        it("never moves the fully read marker back with a receipt", async () => {
+            seedTimeline(others("$a", "$b", "$c"));
+            markerAt("$c");
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+
+            vm.onVisibleRangeChanged(0, indexOfKey(vm.getSnapshot().items, "$b"));
+            await vi.waitFor(() => expect(client.sendReadReceipt).toHaveBeenCalled(), { timeout: 2000 });
+
+            expect(client.setRoomReadMarkers).not.toHaveBeenCalled();
+        });
+
+        it("keeps the unread line where it was when the timeline is loaded again", async () => {
+            seedTimeline(others("$read", "$b", "$c"));
+            markerAt("$read");
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            // The marker moves on with what was read
+            markerAt("$c");
+
+            // A sync with a gap: the live end is loaded again
+            room.emit(RoomEvent.TimelineReset, room, room.getUnfilteredTimelineSet(), true);
+            await vi.waitFor(() => expect(vm.getSnapshot().pendingAnchor).not.toBeNull());
+
+            const items = vm.getSnapshot().items;
+            expect(indexOfKey(items, "read-marker")).toBe(indexOfKey(items, "$read") + 1);
+        });
+
+        it("saves where the reader is when the page goes away, which leaves no room", async () => {
+            seedTimeline(others("$a", "$b", "$c"));
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            vm.onAtBottomStateChange(false);
+            vm.onVisibleRangeChanged(0, indexOfKey(vm.getSnapshot().items, "$b"));
+
+            window.dispatchEvent(new Event("pagehide"));
+
+            expect(localStorage.getItem(`timeline_scroll_${ROOM_ID}`)).toBe("$b");
+        });
+
+        it("draws no unread line when only reactions and our own messages follow the marker", async () => {
+            seedTimeline([
+                makeMessage("$read", { user: OTHER_USER_ID }),
+                reactionTo("$like", "$read"),
+                makeMessage("$mine", { user: USER_ID }),
+                reactionTo("$like2", "$mine"),
+            ]);
+            markerAt("$read");
+
+            const vm = await createStartedViewModel();
+
+            expect(kinds(vm.getSnapshot().items)).not.toContain("read-marker");
+            expect(vm.getSnapshot().canJumpToReadMarker).toBe(false);
+        });
+
+        it("sends the receipt that was due when the room is left at once", async () => {
+            seedTimeline(others("$a", "$b"));
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            vm.onVisibleRangeChanged(0, vm.getSnapshot().items.length - 1);
+
+            vm.dispose();
+
+            expect(client.sendReadReceipt).toHaveBeenCalledTimes(1);
+            expect(vi.mocked(client.sendReadReceipt).mock.calls[0][0]?.getId()).toBe("$b");
+        });
+
+        it("counts no reactions, edits or call joins as new messages for the jump to present", async () => {
+            seedTimeline(others("$a"));
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+            vm.onAtBottomStateChange(false);
+
+            await room.addLiveEvents([reactionTo("$like", "$a")], { addToState: false });
+            await room.addLiveEvents(others("$b"), { addToState: false });
+
+            await vi.waitFor(() => expect(eventKeys(vm.getSnapshot().items)).toEqual(["$a", "$b"]));
+            expect(vm.getSnapshot().numUnreadMessages).toBe(1);
+        });
+
+        it("moves the marker on leaving after all when Mark as read failed", async () => {
+            seedTimeline(others("$a", "$b"));
+            markerAt("$a");
+            vi.mocked(client.sendReadReceipt).mockRejectedValue(new Error("offline"));
+            vi.mocked(client.setRoomReadMarkers).mockRejectedValueOnce(new Error("offline"));
+            const vm = await createStartedViewModel();
+            vm.onAnchorReached();
+
+            vm.onMarkAllAsRead();
+            await vi.waitFor(() => expect(client.setRoomReadMarkers).toHaveBeenCalledTimes(1));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            vm.onVisibleRangeChanged(0, vm.getSnapshot().items.length - 1);
+            vm.dispose();
+
+            expect(client.setRoomReadMarkers).toHaveBeenLastCalledWith(ROOM_ID, "$b");
+            expect(client.setRoomReadMarkers).toHaveBeenCalledTimes(2);
         });
     });
 });

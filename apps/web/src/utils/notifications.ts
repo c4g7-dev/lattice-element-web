@@ -16,6 +16,7 @@ import {
     type IMarkedUnreadEvent,
     type EmptyObject,
     EventType,
+    type MatrixEvent,
 } from "matrix-js-sdk/src/matrix";
 import { type IndicatorIcon } from "@vector-im/compound-web";
 
@@ -98,7 +99,11 @@ export async function clearRoomNotification(room: Room, client: MatrixClient): P
             const receiptType = SettingsStore.getValue("sendReadReceipts", room.roomId)
                 ? ReceiptType.Read
                 : ReceiptType.ReadPrivate;
-            return await client.sendReadReceipt(lastEvent, receiptType, true);
+            const [receipt] = await Promise.all([
+                client.sendReadReceipt(lastEvent, receiptType, true),
+                moveFullyReadMarker(room, client, lastEvent),
+            ]);
+            return receipt;
         } else {
             return {};
         }
@@ -116,6 +121,18 @@ export async function clearRoomNotification(room: Room, client: MatrixClient): P
             room.setThreadUnreadNotificationCount(thread.id, NotificationCountType.Total, 0);
         }
     }
+}
+
+/**
+ * InterCom: moves the room's "fully read" marker to `event`, where it is not there already. The
+ * unread line in the timeline and its "N new messages since…" come from this marker, which a
+ * receipt alone leaves where it was: after "Mark as read" they were back when the room was opened.
+ */
+async function moveFullyReadMarker(room: Room, client: MatrixClient, event: MatrixEvent): Promise<void> {
+    const eventId = event.getId();
+    if (!eventId || room.hasPendingEvent(eventId)) return;
+    if (room.getAccountData(EventType.FullyRead)?.getContent()?.event_id === eventId) return;
+    await client.setRoomReadMarkers(room.roomId, eventId);
 }
 
 /**

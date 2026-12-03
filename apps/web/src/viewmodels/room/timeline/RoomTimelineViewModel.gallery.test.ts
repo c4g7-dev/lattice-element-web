@@ -299,6 +299,46 @@ describe("RoomTimelineViewModel galleries", () => {
         expect(vi.mocked(client.sendReadReceipt).mock.calls[0][0]?.getId()).toBe("$r2");
     });
 
+    // InterCom: the row of a gallery is its first picture, but seeing it reads them all
+    it("moves the fully read marker to the last picture of a gallery at the bottom, never its first", async () => {
+        seedTimeline([
+            text("$a", T0 - 1000, OTHER_USER_ID),
+            ...[0, 1, 2].map((i) => picture(`$r${i}`, { user: OTHER_USER_ID })),
+        ]);
+        room.addAccountData([
+            new MatrixEvent({ type: EventType.FullyRead, room_id: ROOM_ID, content: { event_id: "$a" } }),
+        ]);
+        const vm = await createStartedViewModel();
+        vm.onAnchorReached();
+        vm.onVisibleRangeChanged(0, vm.getSnapshot().items.length - 1);
+
+        vm.dispose();
+
+        expect(client.setRoomReadMarkers).toHaveBeenCalledWith(ROOM_ID, "$r2");
+        expect(client.setRoomReadMarkers).not.toHaveBeenCalledWith(ROOM_ID, "$r0");
+    });
+
+    it("reads a picture that joins the gallery at the bottom while the room is open", async () => {
+        seedTimeline([
+            text("$a", T0 - 1000, OTHER_USER_ID),
+            ...[0, 1].map((i) => picture(`$r${i}`, { user: OTHER_USER_ID, batch: "b9", index: i, count: 3 })),
+        ]);
+        const vm = await createStartedViewModel();
+        vm.onAnchorReached();
+        vm.onVisibleRangeChanged(0, vm.getSnapshot().items.length - 1);
+        await vi.waitFor(() => expect(client.sendReadReceipt).toHaveBeenCalled(), { timeout: 2000 });
+        expect(vi.mocked(client.sendReadReceipt).mock.lastCall![0]?.getId()).toBe("$r1");
+
+        await room.addLiveEvents([picture("$r2", { user: OTHER_USER_ID, batch: "b9", index: 2, count: 3 })], {
+            addToState: false,
+        });
+
+        await vi.waitFor(() => expect(galleryIds(vm, "$r0")).toEqual(["$r0", "$r1", "$r2"]));
+        await vi.waitFor(() => expect(vi.mocked(client.sendReadReceipt).mock.lastCall![0]?.getId()).toBe("$r2"), {
+            timeout: 2000,
+        });
+    });
+
     it("writes what it decided to the diagnostics log", async () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => {});
         seedTimeline([0, 1, 2].map((i) => picture(`$log${i}`, { batch: "b2", index: i, count: 3 })));

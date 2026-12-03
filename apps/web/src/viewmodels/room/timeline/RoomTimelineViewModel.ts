@@ -54,6 +54,7 @@ import {
 import { galleryOfItem, type GalleryEventTimelineItem } from "../../../intercom/gallery/timelineItem";
 import { countUnreadAfter, formatUnreadSince, unreadSinceReadMarker } from "../../../intercom/UnreadSince";
 import { findMergedCallTiles } from "../../../intercom/CallTileEvents";
+import { eventTriggersUnreadCount } from "../../../Unread";
 
 const DEBUG_TIMELINE = false;
 
@@ -329,6 +330,12 @@ export class RoomTimelineViewModel
     /** Debounce timer for auto read receipt sends triggered by scroll. */
     private readReceiptDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /** InterCom: a receipt was held back because the window did not have the focus; sent when it does. */
+    private receiptWaitsForFocus = false;
+
+    /** InterCom: the unread line is placed by the first load only; see {@link freezeReadMarkerForSession}. */
+    private markerFrozen = false;
+
     /**
      * Debouncer for items rebuilds after a burst of Decrypted events.
      * See {@link onEventDecrypted} / {@link flushDecryptRebuild}.
@@ -362,7 +369,7 @@ export class RoomTimelineViewModel
      * The Matrix event ID of the room's "fully read" marker. null when none is set.
      * Tracked via `RoomEvent.AccountData` / `EventType.FullyRead`. Reflects server
      * state and may change mid-session if another device advances the marker;
-     * used by {@link dispose} and {@link onMarkAllAsRead} but NOT by the UI.
+     * used by {@link dispose}, {@link onMarkAllAsRead} and the receipts but NOT by the UI.
      */
     private readMarkerEventId: string | null = null;
 
@@ -513,6 +520,15 @@ export class RoomTimelineViewModel
         );
         // Other users' read receipts moving.
         this.disposables.trackListener(this.opts.room, RoomEvent.Receipt, this.onRoomReceipt);
+        // InterCom: a receipt held back while the window had no focus goes once it has; and where the
+        // reader is is saved when the page goes away (quit, an update's restart, a reload), which
+        // never disposes this.
+        window.addEventListener("focus", this.onWindowFocus);
+        window.addEventListener("pagehide", this.onPageHide);
+        this.disposables.track(() => {
+            window.removeEventListener("focus", this.onWindowFocus);
+            window.removeEventListener("pagehide", this.onPageHide);
+        });
         // Members loading or changing profile, whose receipts carry their avatar and name. Listened
         // for on the client, which re-emits it for whichever state object the room currently has.
         this.disposables.trackListener(
@@ -521,6 +537,18 @@ export class RoomTimelineViewModel
             this.onRoomStateUpdate as (...args: unknown[]) => void,
         );
     }
+
+    private onWindowFocus = (): void => {
+        if (!this.receiptWaitsForFocus || this.isDisposed) return;
+        this.receiptWaitsForFocus = false;
+        this.scheduleReadReceipt();
+    };
+
+    private onPageHide = (): void => {
+        if (this.isDisposed) return;
+        this.flushReadReceipt();
+        this.saveScrollPosition();
+    };
 
     /** Someone's read receipt moved. Only the receipts change, so the rows are left alone. */
     private onRoomReceipt = (): void => {
@@ -585,8 +613,9 @@ export class RoomTimelineViewModel
                 const items = this.buildItems();
 
                 const atLiveEnd = !this.timelineWindow.canPaginate(Direction.Forward);
-                // Accumulate unread count only for messages from other users.
-                if (!this.isAtBottom && event.getSender() !== this.opts.client.getSafeUserId()) {
+                // Accumulate unread count only for messages from other users. InterCom: and only for
+                // what has a tile of its own: no reactions, edits, call joins or redactions.
+                if (!this.isAtBottom && eventTriggersUnreadCount(this.opts.client, event)) {
                     this.unreadMessageCount++;
                 }
                 this.baseItems = items;
@@ -596,6 +625,7 @@ export class RoomTimelineViewModel
                     hasHighlights: this.opts.room.getUnreadNotificationCount(NotificationCountType.Highlight) > 0,
                     ...this.readMarkerFields(items),
                 });
+                this.recheckReceiptForGrownGallery();
             })
             .catch((err) => {
                 logger.warn(`[TimelineVM][onRoomTimeline] forward paginate failed`, err);
@@ -712,6 +742,16 @@ export class RoomTimelineViewModel
             ...readMarkerFields,
             hasHighlights: newHasHighlights,
         });
+        this.recheckReceiptForGrownGallery();
+    }
+
+    /**
+     * InterCom: a picture that joins a gallery adds no row, so the view reports no new range; when
+     * the gallery is the bottom row in view, the receipt goes to the new last picture all the same.
+     * Only when no receipt is due already, so that a busy room does not keep putting it off.
+     */
+    private recheckReceiptForGrownGallery(): void {
+        if (this.lastBottomEventId !== null && this.readReceiptDebounceTimer === null) this.scheduleReadReceipt();
     }
 
     /**
@@ -837,13 +877,23 @@ export class RoomTimelineViewModel
      *    session regardless of subsequent sends, scrolls, or new events.
      */
     private freezeReadMarkerForSession(): void {
+        // InterCom: once per visit. The marker moves on with each receipt now (see
+        // sendAutoReadReceipt), and a later load (a jump, a sync with a gap) must not move the line.
+        if (this.markerFrozen) return;
+        this.markerFrozen = true;
         if (!this.readMarkerEventId) {
             this.frozenMarkerEventId = null;
             return;
         }
         const liveEvents = this.opts.room.getLiveTimeline().getEvents();
         const lastLiveEventId = liveEvents[liveEvents.length - 1]?.getId();
-        if (lastLiveEventId && lastLiveEventId === this.readMarkerEventId) {
+        const markerIndex = liveEvents.findIndex((e) => e.getId() === this.readMarkerEventId);
+        if (
+            (lastLiveEventId && lastLiveEventId === this.readMarkerEventId) ||
+            // InterCom: nothing unread after it either: only call joins, reactions, edits or our
+            // own messages, which left a line at the bottom on every visit
+            (markerIndex >= 0 && countUnreadAfter(this.opts.client, liveEvents, markerIndex) === 0)
+        ) {
             // Fully read on entry — no line, ever, this session.
             this.frozenMarkerEventId = null;
         } else {
@@ -1123,16 +1173,24 @@ export class RoomTimelineViewModel
      * Read receipts (`m.read`) and the FullyRead marker (`m.fully_read`) serve different
      * purposes. Read receipts are public — they tell *other* users where this user has
      * read up to — and should advance freely as the user scrolls. The FullyRead marker is
-     * private and drives the local "unread divider" line; advancing it mid-session causes
-     * the divider to jump (e.g. landing above the user's own outgoing message). So we
-     * only advance the receipt here. The FullyRead marker is advanced once on dispose
-     * (see {@link dispose}), mirroring Element X iOS's behaviour.
+     * private and drives the "unread divider" line of the next visit. The line of this visit
+     * stays where it is whatever the marker does ({@link frozenMarkerEventId}), so the marker
+     * (InterCom) moves along with the receipt, never backwards: kept only for {@link dispose},
+     * it was lost on quit, on an update's restart, on a reload and on a crash.
+     *
+     * InterCom: nothing is sent while the window does not have the focus, as with the old
+     * timeline, which waits for the user to be active: a window that is only visible does not
+     * mean that the messages in it were read. It is sent once the window has the focus.
      */
     private sendAutoReadReceipt(): void {
         if (this.isDisposed) return;
         // InterCom: the row of a gallery stands for all of its pictures, so seeing it reads the last
         const eventId = this.lastBottomEventId && this.readUpToInGallery(this.lastBottomEventId);
         if (!eventId || eventId === this.lastSentReceiptEventId) return;
+        if (!document.hasFocus()) {
+            this.receiptWaitsForFocus = true;
+            return;
+        }
 
         const event = this.timelineWindow.getEvents().find((e) => e.getId() === eventId);
         if (!event) return;
@@ -1155,6 +1213,46 @@ export class RoomTimelineViewModel
             this.lastSentReceiptEventId = null; // allow retry
             logger.warn(`[TimelineVM] sendAutoReadReceipt — sendReadReceipt failed`, err);
         });
+        this.advanceReadMarker(eventId, "receipt");
+    }
+
+    /** InterCom: sends the receipt that is waiting for its debounce now, if one is (leaving, the page going away). */
+    private flushReadReceipt(): void {
+        if (this.readReceiptDebounceTimer === null) return;
+        clearTimeout(this.readReceiptDebounceTimer);
+        this.readReceiptDebounceTimer = null;
+        this.sendAutoReadReceipt();
+    }
+
+    /**
+     * InterCom: moves the FullyRead marker to `eventId`, unless it is there or further on already.
+     * The marker is noted as moved at once, so that it is not sent twice, and put back where the
+     * request fails, so that the next chance sends it again.
+     */
+    private advanceReadMarker(eventId: string, reason: string): void {
+        if (eventId === this.readMarkerEventId || this.isBehindReadMarker(eventId)) return;
+        // The server refuses a marker on a message that is still being sent
+        if (this.opts.room.hasPendingEvent(eventId)) return;
+        const previous = this.readMarkerEventId;
+        this.readMarkerEventId = eventId;
+        debug(`[TimelineVM] advancing FullyRead marker to ${eventId} (${reason})`);
+        this.opts.client.setRoomReadMarkers(this.opts.room.roomId, eventId).catch((err) => {
+            if (this.readMarkerEventId === eventId) this.readMarkerEventId = previous;
+            logger.warn(`[TimelineVM] setRoomReadMarkers failed (${reason})`, err);
+        });
+    }
+
+    /**
+     * InterCom: whether `eventId` comes before the FullyRead marker: in the loaded history, or else
+     * by the time it was sent, where the client has both events.
+     */
+    private isBehindReadMarker(eventId: string): boolean {
+        const marker = this.readMarkerEventId;
+        if (marker === null) return false;
+        if (this.isBeforeInTimeline(eventId, marker)) return true;
+        const event = this.opts.room.findEventById(eventId);
+        const markerEvent = this.opts.room.findEventById(marker);
+        return event !== undefined && markerEvent !== undefined && event.getTs() < markerEvent.getTs();
     }
 
     /** InterCom: the newest event of the live timeline that the server has (not a local echo), if any. */
@@ -1230,26 +1328,31 @@ export class RoomTimelineViewModel
 
     public onMarkAllAsRead = (): void => {
         // Use the same logic as the room list "Mark as read" — receipts the last live event
-        // in the room and clears the manually-marked-unread state. This ensures the grey dot
-        // in the room list is cleared, regardless of the user's scroll position.
+        // in the room, moves the "fully read" marker there (InterCom: the unread line and the bar
+        // come from it, and were back on every visit without it) and clears the
+        // manually-marked-unread state. This ensures the grey dot in the room list is cleared,
+        // regardless of the user's scroll position.
+        //
+        // InterCom: the marker is noted as moved at once, so that dispose() does not move it back
+        // to the row last seen; where the request fails it is put back, so that the next receipt
+        // or dispose() sends it again.
+        const newest = this.newestSentLiveEventId();
+        const previous = this.readMarkerEventId;
+        if (newest !== null) {
+            this.readMarkerEventId = newest;
+            // Nor is a receipt for an older row sent after this one
+            this.lastSentReceiptEventId = newest;
+        }
         clearRoomNotification(this.opts.room, this.opts.client).catch((err) => {
+            if (newest !== null && this.readMarkerEventId === newest) {
+                this.readMarkerEventId = previous;
+                this.lastSentReceiptEventId = null;
+            }
             logger.warn(`[TimelineVM] onMarkAllAsRead — clearRoomNotification failed`, err);
         });
-        // InterCom: the receipt above clears the room list, but the unread line and the bar come
-        // from the private "fully read" marker, which it leaves where it was. dispose() moves that
-        // marker only to a row the view reported as seen, and a room short enough to fit on the
-        // screen may never report one: the bar was back every time the room was opened again.
-        // So the marker goes to the newest message now.
-        const newest = this.newestSentLiveEventId();
-        if (newest !== null && newest !== this.readMarkerEventId) {
-            this.opts.client.setRoomReadMarkers(this.opts.room.roomId, newest).catch((err) => {
-                logger.warn(`[TimelineVM] onMarkAllAsRead — setRoomReadMarkers failed`, err);
-            });
-        }
         // Immediately clear the read marker line locally. This is an explicit
         // user action ("I have read everything"), so we override the per-session
         // freeze and drop the divider line.
-        this.readMarkerEventId = newest;
         this.frozenMarkerEventId = null;
         const newItems = this.buildItems(); // removes the read-marker item
         this.mergeSnapshot(
@@ -1396,18 +1499,17 @@ export class RoomTimelineViewModel
      *   visual bottom (so the next visit starts fresh at the live end).
      * - Advances the FullyRead marker to the last bottommost event we've seen
      *   during this session, so the next time the user enters the room the
-     *   "unread divider" reflects what they've actually read. We deliberately
-     *   do this only on dispose, not during scrolling — see
-     *   {@link sendAutoReadReceipt} for the rationale.
+     *   "unread divider" reflects what they've actually read. The receipts move it
+     *   as the reader goes (see {@link sendAutoReadReceipt}); this is for what they
+     *   did not send.
      */
     public override dispose(): void {
         if (RoomTimelineViewModel.byRoom.get(this.opts.room.roomId) === this) {
             RoomTimelineViewModel.byRoom.delete(this.opts.room.roomId);
         }
-        if (this.readReceiptDebounceTimer !== null) {
-            clearTimeout(this.readReceiptDebounceTimer);
-            this.readReceiptDebounceTimer = null;
-        }
+        // InterCom: a receipt still waiting for its debounce is sent, not dropped: leaving within
+        // half a second of reading left the room unread in the list
+        this.flushReadReceipt();
         if (this.decryptDebounceTimer !== null) {
             clearTimeout(this.decryptDebounceTimer);
             this.decryptDebounceTimer = null;
@@ -1418,29 +1520,31 @@ export class RoomTimelineViewModel
             return;
         }
 
-        if (this.isAtBottom) {
-            debug(`[TimelineVM] dispose() — clearing saved scroll position (at visual bottom)`);
-            RoomTimelineViewModel.saveScrollTarget(this.opts.room.roomId, null);
-        } else {
-            debug(`[TimelineVM] dispose() — saving scroll position eventId=${this.lastBottomEventId}`);
-            RoomTimelineViewModel.saveScrollTarget(this.opts.room.roomId, this.lastBottomEventId);
-        }
+        this.saveScrollPosition();
 
         // Advance the FullyRead marker to the last bottommost event we saw.
         // Skip if it already matches what we last advanced to (avoids redundant network calls),
         // and (InterCom) never move it back: after "Mark as read" it is at the newest message,
-        // and a reader who then scrolled up has not unread what is below.
-        if (
-            this.lastBottomEventId !== this.readMarkerEventId &&
-            !this.isBeforeInTimeline(this.lastBottomEventId, this.readMarkerEventId)
-        ) {
-            debug(`[TimelineVM] dispose() — advancing FullyRead marker to ${this.lastBottomEventId}`);
-            this.opts.client.setRoomReadMarkers(this.opts.room.roomId, this.lastBottomEventId).catch((err) => {
-                logger.warn(`[TimelineVM] dispose() — setRoomReadMarkers failed`, err);
-            });
-        }
+        // and a reader who then scrolled up has not unread what is below. InterCom: a gallery's
+        // row is its first picture; seeing it read up to the last.
+        this.advanceReadMarker(this.readUpToInGallery(this.lastBottomEventId), "dispose");
 
         super.dispose();
+    }
+
+    /**
+     * Saves the scroll position to localStorage so the next visit resumes here; clears it when
+     * the reader is at the visual bottom, so the next visit starts fresh at the live end.
+     */
+    private saveScrollPosition(): void {
+        if (!this.lastBottomEventId) return;
+        if (this.isAtBottom) {
+            debug(`[TimelineVM] clearing saved scroll position (at visual bottom)`);
+            RoomTimelineViewModel.saveScrollTarget(this.opts.room.roomId, null);
+        } else {
+            debug(`[TimelineVM] saving scroll position eventId=${this.lastBottomEventId}`);
+            RoomTimelineViewModel.saveScrollTarget(this.opts.room.roomId, this.lastBottomEventId);
+        }
     }
 
     // ── Pagination ───────────────────────────────────────────────────

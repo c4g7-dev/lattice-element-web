@@ -156,6 +156,23 @@ describe("notifications", () => {
             expect(sendReadReceiptSpy).toHaveBeenCalledWith(message, ReceiptType.Read, true);
         });
 
+        // InterCom: the unread line and "N new messages since…" come from the fully read marker, which a
+        // receipt alone leaves where it was: they were back when the room was opened again
+        it("moves the fully read marker to the newest message too", async () => {
+            const setRoomReadMarkersSpy = vi.spyOn(client, "setRoomReadMarkers").mockResolvedValue({});
+            await clearRoomNotification(room, client);
+            expect(setRoomReadMarkersSpy).toHaveBeenCalledWith(ROOM_ID, message.getId());
+        });
+
+        it("leaves the fully read marker alone where it is on the newest message already", async () => {
+            room.addAccountData([
+                new MatrixEvent({ type: "m.fully_read", room_id: ROOM_ID, content: { event_id: message.getId() } }),
+            ]);
+            const setRoomReadMarkersSpy = vi.spyOn(client, "setRoomReadMarkers").mockResolvedValue({});
+            await clearRoomNotification(room, client);
+            expect(setRoomReadMarkersSpy).not.toHaveBeenCalled();
+        });
+
         it("marks the room as read even if the receipt failed", async () => {
             room.setUnreadNotificationCount(NotificationCountType.Total, 5);
             sendReadReceiptSpy = vi.spyOn(client, "sendReadReceipt").mockReset().mockRejectedValue({ error: 42 });
