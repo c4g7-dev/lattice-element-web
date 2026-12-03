@@ -264,6 +264,13 @@ export function TimelineView({ vm, renderItem }: TimelineViewProps): JSX.Element
         onChange: reportVisibleState,
     });
 
+    // InterCom: what is on screen, said once the timeline is shown and has no anchor to reach. A
+    // list that fits on the screen never scrolls, so TanStack has nothing to report then, and the
+    // view model never heard which rows were seen: no receipt, and the unread bar stayed.
+    useEffect(() => {
+        if (revealed && snapshot.pendingAnchor === null) reportVisibleState(virtualizer);
+    }, [revealed, snapshot.pendingAnchor, reportVisibleState, virtualizer]);
+
     // Works out how far down the list we would have to scroll, in pixels, to bring the row
     // with `targetKey` into view — `align` saying whether it should end up at the top,
     // the middle or the bottom of the viewport. Returns null if that message is not among

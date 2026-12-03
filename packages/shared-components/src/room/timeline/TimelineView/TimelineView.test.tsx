@@ -142,6 +142,19 @@ describe("<TimelineView />", () => {
         expect(end).toBeGreaterThan(start);
     });
 
+    // InterCom: a room short enough to fit never scrolls, so nothing reported the rows on screen:
+    // no receipt, the unread bar and the jump arrow showed although everything was in view
+    it("reports the visible range of a list that fits on the screen, without a scroll", async () => {
+        const fake = makeFakeVm({ items: eventItems(3), pendingAnchor: { targetKey: "evt-2", align: "end" } });
+        // As the real view model does: the anchor goes once it is reached
+        fake.actions.onAnchorReached.mockImplementation(() => fake.update({ pendingAnchor: null }));
+        renderTimeline(fake.vm);
+
+        await waitFor(() => expect(fake.actions.onAnchorReached).toHaveBeenCalled(), { timeout: 5000 });
+        await waitFor(() => expect(fake.actions.onVisibleRangeChanged).toHaveBeenCalledWith(0, 2));
+        expect(fake.actions.onAtBottomStateChange).toHaveBeenLastCalledWith(true);
+    });
+
     it("re-renders when the view model pushes a new snapshot", async () => {
         const { vm, update } = makeFakeVm({ items: eventItems(5) });
         renderTimeline(vm);
