@@ -191,4 +191,60 @@ describe("the call's overlay over the window", () => {
         expect(() => t.controller.handle({ op: "maximise" })).toThrow();
         expect(() => t.controller.handle(null)).toThrow();
     });
+
+    describe("where the frame grows a moment after the answer", () => {
+        /** The same environment, with the growing of the frame put off until `grow()`. */
+        function deferred(canOverlay = true): ReturnType<typeof setup> & { grow: () => void; cancelled: () => number } {
+            const t = setup();
+            let pending: (() => void) | undefined;
+            let cancelled = 0;
+            const env = t.env as OverlayEnvironment;
+            env.canOverlay = () => canOverlay;
+            env.defer = (run) => {
+                pending = run;
+                return () => {
+                    pending = undefined;
+                    cancelled++;
+                };
+            };
+            return {
+                ...t,
+                grow: () => {
+                    const run = pending;
+                    pending = undefined;
+                    run?.();
+                },
+                cancelled: () => cancelled,
+            };
+        }
+
+        it("says where the call belongs first, with the frame still small, and grows it then", () => {
+            const t = deferred();
+            const answer = t.controller.handle({ op: "open" });
+            expect(answer).toEqual({
+                supported: true,
+                rect: { x: 300, y: 48, width: 700, height: 320 },
+                window: { width: 1280, height: 800 },
+            });
+            expect(t.overlay()).toBe(false);
+            expect(t.env.setOverlay).not.toHaveBeenCalled();
+            t.grow();
+            expect(t.overlay()).toBe(true);
+        });
+
+        it("never grows the frame of a dialog that was closed in the meantime", () => {
+            const t = deferred();
+            t.controller.handle({ op: "open" });
+            t.controller.handle({ op: "close" });
+            expect(t.cancelled()).toBe(1);
+            t.grow();
+            expect(t.overlay()).toBe(false);
+        });
+
+        it("says at once where the frame cannot have the window", () => {
+            const t = deferred(false);
+            expect(t.controller.handle({ op: "open" })).toEqual({ supported: false });
+            expect(t.controller.isOpen).toBe(false);
+        });
+    });
 });

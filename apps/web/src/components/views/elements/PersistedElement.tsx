@@ -186,6 +186,11 @@ export default class PersistedElement extends React.Component<IProps> {
     // InterCom: persist keys whose tree covers the whole window for now (see `setOverlay`).
     private static overlaid = new Set<string>();
 
+    /** InterCom: whether {@link setOverlay} could give the tree of the given persistKey the window now. */
+    public static canOverlay(persistKey: string): boolean {
+        return Boolean(PersistedElement.rootMap[persistKey]) && !PersistedElement.isDetached(persistKey);
+    }
+
     /**
      * InterCom: gives the persisted tree of the given persistKey the whole window, or takes it back.
      * The tree is neither moved in the DOM nor rendered again: only its box changes, so a call in it

@@ -45,6 +45,14 @@ export interface OverlayPlacement {
 export interface OverlayEnvironment {
     /** Gives the frame the whole window or takes it back; false where that cannot be done */
     setOverlay(overlay: boolean): boolean;
+    /** Whether the frame could be given the window right now */
+    canOverlay?(): boolean;
+    /**
+     * Runs something a little later: after the answer to the widget is on its way and has had the
+     * time to arrive. Without it, it is run at once.
+     * @returns what calls it off
+     */
+    defer?(run: () => void): () => void;
     /** Where the frame belongs in the window */
     rect(): OverlayRect | null;
     window: Pick<Window, "innerWidth" | "innerHeight" | "addEventListener" | "removeEventListener">;
@@ -70,6 +78,9 @@ export class CallOverlayController {
         private readonly tellWidget: (data: Record<string, unknown>) => void,
     ) {}
 
+    /** Calls off the growing of the frame that was put off, see `handle` */
+    private cancelGrow?: () => void;
+
     public get isOpen(): boolean {
         return this.open;
     }
@@ -87,7 +98,16 @@ export class CallOverlayController {
         const op = (data as { op?: unknown } | null)?.op;
         if (op === "open") {
             if (!this.open) {
-                if (!this.env.setOverlay(true)) return { supported: false };
+                // The widget is told where it is before its frame grows: it keeps the call at its
+                // size and place from the first frame that is drawn larger, and for that it has to
+                // know the place. So the answer goes first and the frame grows a moment later.
+                if (this.env.defer) {
+                    if (this.env.canOverlay && !this.env.canOverlay()) return { supported: false };
+                    this.cancelGrow = this.env.defer(() => {
+                        this.cancelGrow = undefined;
+                        if (this.open && !this.env.setOverlay(true)) this.revoke();
+                    });
+                } else if (!this.env.setOverlay(true)) return { supported: false };
                 this.open = true;
                 this.focusBefore = this.env.document.activeElement;
                 this.env.window.addEventListener("resize", this.onResize);
@@ -108,6 +128,9 @@ export class CallOverlayController {
     public close(): void {
         if (!this.open) return;
         this.open = false;
+        // Closed before the frame grew: it never does
+        this.cancelGrow?.();
+        this.cancelGrow = undefined;
         this.env.window.removeEventListener("resize", this.onResize);
         this.env.document.removeEventListener("keydown", this.onKeyDown, true);
         this.env.document.removeEventListener("focusin", this.onFocusIn, true);
@@ -164,6 +187,14 @@ export function attachCallOverlayBridge(
     const controller = new CallOverlayController(
         {
             setOverlay: (overlay) => PersistedElement.setOverlay(persistKey, overlay),
+            canOverlay: () => PersistedElement.canOverlay(persistKey),
+            // Two frames: the answer is a message to the widget's frame, which it gets before then
+            defer: (run) => {
+                let id = requestAnimationFrame(() => {
+                    id = requestAnimationFrame(run);
+                });
+                return () => cancelAnimationFrame(id);
+            },
             rect: () => {
                 const rect = PersistedElement.placeholderRect(persistKey);
                 return rect && rect.width > 0 && rect.height > 0

@@ -144,8 +144,10 @@ describe("PersistedElement", () => {
 
         it("is refused for a tree that is not there or in a window of its own, and revoked when it leaves", async () => {
             expect(PersistedElement.setOverlay("widget_unknown", true)).toBe(false);
+            expect(PersistedElement.canOverlay("widget_unknown")).toBe(false);
             mount();
             await act(async () => {});
+            expect(PersistedElement.canOverlay(persistKey)).toBe(true);
             let revoked = 0;
             const forget = PersistedElement.onOverlayRevoked(persistKey, () => revoked++);
             PersistedElement.setOverlay(persistKey, true);
@@ -155,6 +157,7 @@ describe("PersistedElement", () => {
             act(() => void PersistedElement.detach(persistKey, host));
             expect(revoked).toBe(1);
             expect(PersistedElement.isOverlay(persistKey)).toBe(false);
+            expect(PersistedElement.canOverlay(persistKey)).toBe(false);
             expect(PersistedElement.setOverlay(persistKey, true)).toBe(false);
 
             act(() => void PersistedElement.reattach(persistKey));
