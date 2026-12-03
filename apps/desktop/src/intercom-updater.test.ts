@@ -25,6 +25,7 @@ const electron = vi.hoisted(() => ({
     powerOn: vi.fn(),
     version: "1.12.35-intercom.5" as string | undefined,
     records: [] as Array<Record<string, unknown>>,
+    contents: [] as Array<{ once: ReturnType<typeof vi.fn> }>,
 }));
 
 vi.mock("electron", () => ({
@@ -41,6 +42,7 @@ vi.mock("electron", () => ({
     ipcMain: { handle: electron.handle },
     net: { fetch: electron.fetch },
     shell: { openExternal: electron.openExternal },
+    webContents: { getAllWebContents: () => electron.contents },
 }));
 vi.mock("./build-config.js", () => ({ getIntercomVersion: (): string | undefined => electron.version }));
 vi.mock("./intercom-diagnostics.js", () => ({
@@ -229,6 +231,29 @@ describe.runIf(process.platform === "linux")("the updater, from the check to the
         await updater.checkForUpdate();
         await updater.installUpdate();
         expect(electron.relaunch).toHaveBeenCalledWith({ execPath: launcher, args: ["--profile", "work"] });
+    });
+
+    // InterCom: the web app holds its window open while an upload or a call runs, which cancelled
+    // the restart without a word and left the card at "Installing…"
+    it("restarts although the page would keep its window open", async () => {
+        const handlers: Array<(event: { preventDefault: () => void }) => void> = [];
+        const once = vi.fn((name: string, handler: (event: { preventDefault: () => void }) => void) => {
+            if (name === "will-prevent-unload") handlers.push(handler);
+        });
+        electron.contents = [{ once }];
+        const updater = await load();
+        updater.initUpdater(true);
+        await updater.checkForUpdate();
+
+        await updater.installUpdate();
+
+        expect(electron.quit).toHaveBeenCalledTimes(1);
+        expect(handlers).toHaveLength(1);
+        expect(once.mock.invocationCallOrder[0]).toBeLessThan(electron.quit.mock.invocationCallOrder[0]);
+        const event = { preventDefault: vi.fn() };
+        handlers[0](event);
+        expect(event.preventDefault).toHaveBeenCalled();
+        electron.contents = [];
     });
 
     it("refuses a download that does not match its checksum, and leaves the install alone", async () => {

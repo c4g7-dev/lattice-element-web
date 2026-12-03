@@ -37,7 +37,7 @@ Please see LICENSE files in the repository root for full details.
  * to the window with every change, with the last steps as lines to show.
  */
 
-import { app, ipcMain, net, powerMonitor, shell } from "electron";
+import { app, ipcMain, net, powerMonitor, shell, webContents, type Event as ElectronEvent } from "electron";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -533,7 +533,23 @@ export async function installUpdate(): Promise<void> {
         return;
     }
     global.appQuitting = true;
+    allowUnloadForRestart();
     app.quit();
+}
+
+/**
+ * Lets the restart for an update close the windows although a page would keep them: the web app
+ * holds its window open while an upload or a call runs (its `beforeunload`), which Electron takes
+ * as "do not quit" without asking anybody. The restart was then cancelled without a word, with
+ * the card left at "Installing…". The user asked for the restart; it goes on.
+ */
+function allowUnloadForRestart(): void {
+    for (const contents of webContents.getAllWebContents()) {
+        contents.once("will-prevent-unload", (event: ElectronEvent) => {
+            log("restart_despite_page");
+            event.preventDefault();
+        });
+    }
 }
 
 /**
