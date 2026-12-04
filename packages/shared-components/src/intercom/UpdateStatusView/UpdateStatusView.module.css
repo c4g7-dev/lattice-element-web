@@ -8,6 +8,10 @@
 /*
  * A card on the surface of the user panel under it: a hairline, one radius, no shadow and no
  * colour of its own. The only accent is the bar that fills with a download.
+ *
+ * The head is the mark and a title beside it; everything under the head (the bar, what is new,
+ * the buttons) spans the whole card, so that nothing sits in the text's column with the space
+ * under the mark left empty.
  */
 .wrap {
     container-type: inline-size;
@@ -18,9 +22,11 @@
 .card {
     display: flex;
     flex-direction: column;
+    gap: var(--cpd-space-3x);
     flex-shrink: 0;
     min-width: 0;
     margin: var(--cpd-space-2x);
+    padding: var(--cpd-space-3x);
     border: 1px solid var(--ic-separator-color, var(--cpd-color-border-disabled));
     border-radius: 12px;
     background-color: var(--roomlist-background-color, var(--cpd-color-bg-canvas-default));
@@ -34,80 +40,76 @@
     align-items: center;
     gap: var(--cpd-space-3x);
     min-width: 0;
-    padding: var(--cpd-space-3x);
 }
 
 .mark {
     flex: none;
 }
 
-.text {
+.heading {
     flex: 1;
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--cpd-space-0-5x);
     min-width: 0;
 }
 
-.line {
-    min-width: 0;
+/* Short, and never cut off: it wraps where it has to */
+.title {
+    max-width: 100%;
     padding: 0;
     border: none;
     background: none;
-    color: inherit;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
+    font: var(--cpd-font-body-md-semibold);
+    color: var(--cpd-color-text-primary);
     text-align: start;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+}
+
+.title.toggle {
     cursor: pointer;
 }
 
-.line:hover {
-    color: var(--cpd-color-text-primary);
+.title.toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
-/* An update that is offered: its line is the card's title */
-.line.title {
-    font: var(--cpd-font-body-sm-semibold);
-    color: var(--cpd-color-text-primary);
-}
-
-.line.error {
+.title.error {
     color: var(--cpd-color-text-critical-primary);
 }
 
-.line:focus-visible,
+/* "Lattice 1.12.35-intercom.16": a line of its own, which may wrap */
+.version {
+    max-width: 100%;
+    font: var(--cpd-font-body-xs-regular);
+    color: var(--cpd-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.title:focus-visible,
+.notes:focus-visible,
 .action:focus-visible {
     outline: 2px solid var(--cpd-color-border-focused);
     outline-offset: 1px;
     border-radius: 6px;
 }
 
-/* One line of what is new, cut off where the card ends */
-.summary {
+/* The bar across the card, and how far it is under it */
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
     min-width: 0;
-    font: var(--cpd-font-body-xs-regular);
-    color: var(--cpd-color-text-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-/* The bar under the line, while something is on its way */
 .track {
     position: relative;
     height: 4px;
-    margin-top: var(--cpd-space-1x);
     border-radius: 999px;
     overflow: hidden;
     background-color: var(--cpd-color-bg-subtle-primary);
-}
-
-/* Nothing is on its way any more: the bar is gone, and still says so to a screen reader */
-.track.settled {
-    display: none;
 }
 
 .fill {
@@ -136,49 +138,92 @@
     }
 }
 
+.progressText {
+    font: var(--cpd-font-body-xs-regular);
+    font-variant-numeric: tabular-nums;
+    color: var(--cpd-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* What is new: the first line of the notes, two lines at most, and "What's new ›" under it */
+.notes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cpd-space-1x);
+    min-width: 0;
+    margin: calc(-1 * var(--cpd-space-1x)) calc(-1 * var(--cpd-space-1-5x));
+    padding: var(--cpd-space-1x) var(--cpd-space-1-5x);
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.notes:hover {
+    background-color: var(--cpd-color-bg-action-tertiary-hovered, var(--cpd-color-bg-subtle-primary));
+}
+
+.summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+/* A link in words, in the colour of the text: the app's one accent stays the download's bar */
+.more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cpd-space-0-5x);
+    font: var(--cpd-font-body-sm-semibold);
+    color: var(--cpd-color-text-primary);
+}
+
+.more svg {
+    flex: none;
+    fill: currentColor;
+}
+
+/*
+ * The buttons: across the whole card, of one width while their words fit. A button is never
+ * narrower than its words: where two do not fit side by side, they go one above the other, the
+ * one that matters on top (wrap-reverse).
+ */
 .actions {
     display: flex;
-    justify-content: flex-end;
-    align-items: center;
+    flex-wrap: wrap-reverse;
     gap: var(--cpd-space-2x);
     min-width: 0;
-    padding: 0 var(--cpd-space-3x) var(--cpd-space-3x);
 }
 
 /* The buttons of the user panel: 8 px corners, neutral */
 .action {
-    flex: 0 1 auto;
-    min-width: 0;
-    min-height: 28px;
+    flex: 1 1 0;
+    min-width: max-content;
+    min-height: 32px;
     padding: 0 var(--cpd-space-3x);
     border: 1px solid var(--ic-separator-color, var(--cpd-color-border-interactive-secondary));
     border-radius: 8px;
-    background-color: var(--cpd-color-bg-action-tertiary-hovered, transparent);
+    background-color: transparent;
     color: var(--cpd-color-text-primary);
     font: var(--cpd-font-body-sm-medium);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     cursor: pointer;
 }
 
 .action:hover {
-    background-color: var(--cpd-color-bg-action-tertiary-selected, var(--cpd-color-bg-subtle-primary));
-}
-
-/* "Later", "Details": words to click, no box */
-.action.quiet {
-    border-color: transparent;
-    background: none;
-    color: var(--cpd-color-text-secondary);
-}
-
-.action.quiet:hover {
-    color: var(--cpd-color-text-primary);
     background-color: var(--cpd-color-bg-action-tertiary-hovered, var(--cpd-color-bg-subtle-primary));
 }
 
-/* "Update": filled with the colour of the text, as the app's primary buttons are. Not the accent. */
+/* "Update", "Retry": filled with the colour of the text, as the app's primary buttons are. Not the accent. */
 .action.primary {
     border-color: transparent;
     background-color: var(--cpd-color-bg-action-primary-rest);
@@ -190,56 +235,50 @@
     background-color: var(--cpd-color-bg-action-primary-hovered);
 }
 
-/* A narrow room list: the mark and the buttons, the words under them where there is room for none beside */
-@container (max-width: 200px) {
-    .head {
-        gap: var(--cpd-space-2x);
-        padding: var(--cpd-space-2x);
-    }
-
-    .summary {
-        display: none;
-    }
-
-    .actions {
-        padding: 0 var(--cpd-space-2x) var(--cpd-space-2x);
-        justify-content: stretch;
+/* A narrow room list: a smaller title, and buttons with less room around their words */
+@container (max-width: 260px) {
+    .title {
+        font: var(--cpd-font-body-sm-semibold);
     }
 
     .action {
-        flex: 1 1 0;
-        padding: 0 var(--cpd-space-1x);
+        padding: 0 var(--cpd-space-2x);
     }
 }
 
 /* The rail alone is left: the mark, and the one button that matters */
 @container (max-width: 96px) {
+    .card {
+        padding: var(--cpd-space-1x);
+        gap: var(--cpd-space-1x);
+    }
+
     .head {
         justify-content: center;
     }
 
-    .text,
-    .action.quiet {
+    .heading,
+    .progressText,
+    .notes,
+    .action:not(.primary) {
         display: none;
-    }
-    .actions {
-        padding: 0 var(--cpd-space-1x) var(--cpd-space-1x);
     }
 
     .action {
+        min-width: 0;
         padding: 0;
         font: var(--cpd-font-body-xs-semibold);
     }
 }
 
-/* The last steps: text to read and to copy */
+/* The last steps: text to read and to copy, across the card's bottom edge */
 .log {
-    margin: 0;
+    margin: 0 calc(-1 * var(--cpd-space-3x)) calc(-1 * var(--cpd-space-3x));
     padding: var(--cpd-space-1x) var(--cpd-space-3x) var(--cpd-space-2x);
     max-height: 168px;
     overflow-y: auto;
     list-style: none;
-    border-top: 1px solid var(--cpd-color-border-disabled);
+    border-top: 1px solid var(--ic-separator-color, var(--cpd-color-border-disabled));
     font: var(--cpd-font-body-xs-regular);
     font-variant-numeric: tabular-nums;
     color: var(--cpd-color-text-secondary);

@@ -7,6 +7,7 @@
 
 import React, { type JSX, useId } from "react";
 import classNames from "classnames";
+import ChevronRightIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-right";
 
 import styles from "./UpdateStatusView.module.css";
 import { LatticeMark } from "../LatticeMark";
@@ -41,7 +42,7 @@ export interface UpdateStatusViewSnapshot {
     log: UpdateStatusLogLine[];
     /** Whether the steps are shown */
     expanded: boolean;
-    /** One line of what is new in the release that is offered, as plain text; cut off where it does not fit */
+    /** The first line of what is new in the release that is offered, as plain text; two lines at most are shown */
     summary?: string;
 }
 
@@ -56,6 +57,8 @@ export interface UpdateStatusViewActions {
     onRetry: () => void;
     /** Opens the page of the newer release */
     onOpenReleasePage: () => void;
+    /** Shows the notes of the release that is offered: "What's new ›" */
+    onShowNotes: () => void;
 }
 
 /** The view model of the update status bar. */
@@ -82,11 +85,14 @@ export function formatUpdateBytes(bytes: number): string {
 
 /**
  * A card over the user panel that says where an update of the app stands while there is something
- * to say, drawn as the panel under it is: the app's mark, one line that changes in place
- * ("Checking…", "Downloading … 42 %", "Verifying checksum…", "Unpacking…") with a bar under it
- * that fills with the download, and at the end "Lattice … is ready" with a line of what is new,
- * "Later" and "Update". A click on the line shows the last steps with their times. A failure
- * stays, with "Retry" and "Details". Nothing is rendered while the updater is idle.
+ * to say, drawn as the panel under it is. Its head is the app's mark and a short title that is
+ * never cut off ("Update ready", "Downloading update", "The update failed"), with the release on a
+ * line of its own under it, which may wrap. Under the head, across the whole card: the bar of a
+ * download and how far it is; for an update that is offered, the first line of what is new (two
+ * lines at most) with "What's new ›", which opens the notes; then the buttons, side by side and of
+ * one width ("Later" and "Update", "Details" and "Retry"), one above the other only where the card
+ * is too narrow for two. A click on the title of an update on its way shows the last steps with
+ * their times. Nothing is rendered while the updater is idle.
  */
 export function UpdateStatusView({ vm }: Readonly<UpdateStatusViewProps>): JSX.Element | null {
     const { translate: _t } = useI18n();
@@ -94,50 +100,55 @@ export function UpdateStatusView({ vm }: Readonly<UpdateStatusViewProps>): JSX.E
     const detailsId = useId();
     if (phase === "idle") return null;
 
-    const version = latestVersion ?? "";
-    let text: string;
+    let title: string;
     switch (phase) {
         case "checking":
-            text = _t("intercom|update_status|checking");
+            title = _t("intercom|update_status|checking");
             break;
-        case "downloading": {
-            const parts = [_t("intercom|update_status|downloading", { version })];
-            if (download && download.total > 0) {
-                parts.push(`${Math.floor((download.done / download.total) * 100)} %`);
-                parts.push(`${formatUpdateBytes(download.done)} / ${formatUpdateBytes(download.total)}`);
-            } else if (download && download.done > 0) {
-                parts.push(formatUpdateBytes(download.done));
-            }
-            if (download && download.bytesPerSecond > 0) parts.push(`${formatUpdateBytes(download.bytesPerSecond)}/s`);
-            text = parts.join(" · ");
+        case "downloading":
+            title = _t("intercom|update_status|downloading_title");
             break;
-        }
         case "verifying":
-            text = _t("intercom|update_status|verifying");
+            title = _t("intercom|update_status|verifying");
             break;
         case "unpacking":
-            text = _t("intercom|update_status|unpacking");
+            title = _t("intercom|update_status|unpacking");
             break;
         case "ready":
-            text = _t("intercom|update_status|ready", { version });
+            title = _t("intercom|update_status|ready_title");
             break;
         case "installing":
-            text = _t("intercom|update_status|installing");
+            title = _t("intercom|update_status|installing");
             break;
         case "manual":
-            text = _t("intercom|update_status|manual", { version });
+            title = _t("intercom|update_status|manual_title");
             break;
         default:
-            text = _t("intercom|update_status|failed");
+            title = _t("intercom|update_status|failed");
     }
 
-    // How much of the line is filled: what is known of a download, all of it at the end, and
-    // otherwise a piece that moves (or stands still for who asked for less motion)
+    // How far a download is, in words under its bar
+    let progress: string | undefined;
+    if (phase === "downloading" && download) {
+        const parts: string[] = [];
+        if (download.total > 0) {
+            parts.push(`${Math.floor((download.done / download.total) * 100)} %`);
+            parts.push(`${formatUpdateBytes(download.done)} / ${formatUpdateBytes(download.total)}`);
+        } else if (download.done > 0) {
+            parts.push(formatUpdateBytes(download.done));
+        }
+        if (download.bytesPerSecond > 0) parts.push(`${formatUpdateBytes(download.bytesPerSecond)}/s`);
+        if (parts.length > 0) progress = parts.join(" · ");
+    }
+
+    // How much of the bar is filled: what is known of a download, and otherwise a piece that
+    // moves (or stands still for who asked for less motion)
     const known = phase === "downloading" && download && download.total > 0;
     const fraction = known ? Math.min(1, download.done / download.total) : undefined;
     const settled = phase === "ready" || phase === "manual" || phase === "error";
-
     const offered = phase === "ready" || phase === "manual";
+    const version = latestVersion ? _t("intercom|update_status|version", { version: latestVersion }) : undefined;
+    const detailsLabel = expanded ? _t("intercom|update_status|hide_details") : _t("intercom|update_status|details");
 
     return (
         <div className={styles.wrap}>
@@ -149,39 +160,45 @@ export function UpdateStatusView({ vm }: Readonly<UpdateStatusViewProps>): JSX.E
             >
                 <div className={styles.head}>
                     <LatticeMark variant={settled ? "still" : "loading"} size="32px" className={styles.mark} />
-                    <div className={styles.text}>
-                        <button
-                            type="button"
-                            className={classNames(styles.line, {
-                                [styles.title]: offered,
-                                [styles.error]: phase === "error",
-                            })}
-                            aria-expanded={expanded}
-                            aria-controls={detailsId}
-                            title={
-                                expanded
-                                    ? _t("intercom|update_status|hide_details")
-                                    : _t("intercom|update_status|details")
-                            }
-                            onClick={vm.onToggleDetails}
-                        >
-                            <span role="status">{text}</span>
-                        </button>
-                        {offered && summary && (
-                            <span className={styles.summary} title={summary} data-testid="intercom-update-summary">
-                                {summary}
+                    <div className={styles.heading}>
+                        {offered ? (
+                            <span className={styles.title} role="status">
+                                {title}
+                            </span>
+                        ) : (
+                            // An update on its way, or one that failed: the title shows its steps
+                            <button
+                                type="button"
+                                className={classNames(styles.title, styles.toggle, {
+                                    [styles.error]: phase === "error",
+                                })}
+                                aria-expanded={expanded}
+                                aria-controls={detailsId}
+                                title={detailsLabel}
+                                onClick={vm.onToggleDetails}
+                            >
+                                <span role="status">{title}</span>
+                            </button>
+                        )}
+                        {version && (
+                            <span className={styles.version} data-testid="intercom-update-version">
+                                {version}
                             </span>
                         )}
+                    </div>
+                </div>
+                {!settled && (
+                    <div className={styles.progress}>
                         <div
                             className={classNames(styles.track, {
-                                [styles.indeterminate]: fraction === undefined && !settled,
-                                [styles.settled]: settled,
+                                [styles.indeterminate]: fraction === undefined,
                             })}
                             role="progressbar"
                             aria-label={_t("intercom|update_status|progress")}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={fraction === undefined ? undefined : Math.round(fraction * 100)}
+                            aria-valuetext={progress}
                         >
                             <div
                                 className={styles.fill}
@@ -190,16 +207,39 @@ export function UpdateStatusView({ vm }: Readonly<UpdateStatusViewProps>): JSX.E
                                 }
                             />
                         </div>
+                        {progress && (
+                            <span className={styles.progressText} data-testid="intercom-update-progress">
+                                {progress}
+                            </span>
+                        )}
                     </div>
-                </div>
+                )}
+                {offered && (
+                    <button
+                        type="button"
+                        className={styles.notes}
+                        onClick={vm.onShowNotes}
+                        aria-label={
+                            latestVersion
+                                ? _t("intercom|update_status|whats_new_in", { version: latestVersion })
+                                : _t("intercom|update_status|whats_new")
+                        }
+                    >
+                        {summary && (
+                            <span className={styles.summary} data-testid="intercom-update-summary">
+                                {summary}
+                            </span>
+                        )}
+                        <span className={styles.more}>
+                            {_t("intercom|update_status|whats_new")}
+                            <ChevronRightIcon width="16px" height="16px" aria-hidden />
+                        </span>
+                    </button>
+                )}
                 {(offered || phase === "error") && (
                     <div className={styles.actions}>
                         {offered && (
-                            <button
-                                type="button"
-                                className={classNames(styles.action, styles.quiet)}
-                                onClick={vm.onLater}
-                            >
+                            <button type="button" className={styles.action} onClick={vm.onLater}>
                                 {_t("intercom|update_status|later")}
                             </button>
                         )}
@@ -225,14 +265,18 @@ export function UpdateStatusView({ vm }: Readonly<UpdateStatusViewProps>): JSX.E
                             <>
                                 <button
                                     type="button"
-                                    className={classNames(styles.action, styles.quiet)}
+                                    className={styles.action}
+                                    aria-expanded={expanded}
+                                    aria-controls={detailsId}
                                     onClick={vm.onToggleDetails}
                                 >
-                                    {expanded
-                                        ? _t("intercom|update_status|hide_details")
-                                        : _t("intercom|update_status|details")}
+                                    {detailsLabel}
                                 </button>
-                                <button type="button" className={styles.action} onClick={vm.onRetry}>
+                                <button
+                                    type="button"
+                                    className={classNames(styles.action, styles.primary)}
+                                    onClick={vm.onRetry}
+                                >
                                     {_t("intercom|update_status|retry")}
                                 </button>
                             </>

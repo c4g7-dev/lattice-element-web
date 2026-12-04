@@ -14,8 +14,23 @@ import { useMockedViewModel } from "../../core/viewmodel";
 
 type Props = UpdateStatusViewSnapshot & UpdateStatusViewActions;
 
-const Wrapper = ({ onToggleDetails, onLater, onRestart, onRetry, onOpenReleasePage, ...rest }: Props): JSX.Element => {
-    const vm = useMockedViewModel(rest, { onToggleDetails, onLater, onRestart, onRetry, onOpenReleasePage });
+const Wrapper = ({
+    onToggleDetails,
+    onLater,
+    onRestart,
+    onRetry,
+    onOpenReleasePage,
+    onShowNotes,
+    ...rest
+}: Props): JSX.Element => {
+    const vm = useMockedViewModel(rest, {
+        onToggleDetails,
+        onLater,
+        onRestart,
+        onRetry,
+        onOpenReleasePage,
+        onShowNotes,
+    });
     return (
         <div style={{ width: 320 }}>
             <UpdateStatusView vm={vm} />
@@ -45,6 +60,7 @@ const meta = {
         onRestart: fn(),
         onRetry: fn(),
         onOpenReleasePage: fn(),
+        onShowNotes: fn(),
     },
 } satisfies Meta<typeof Wrapper>;
 
@@ -86,3 +102,78 @@ export const Failed: Story = {
         log: [...steps, { time: "14:02:25", text: "Error: Checksum mismatch for the download" }],
     },
 };
+
+/** The card at the widths a room list gives it, on the room list's own surface in Lattice Dark. */
+const AtWidths = ({
+    onToggleDetails,
+    onLater,
+    onRestart,
+    onRetry,
+    onOpenReleasePage,
+    onShowNotes,
+    ...rest
+}: Props): JSX.Element => {
+    const vm = useMockedViewModel(rest, {
+        onToggleDetails,
+        onLater,
+        onRestart,
+        onRetry,
+        onOpenReleasePage,
+        onShowNotes,
+    });
+    return (
+        <div
+            style={
+                {
+                    "display": "flex",
+                    "alignItems": "flex-start",
+                    "gap": 16,
+                    "padding": 16,
+                    "backgroundColor": "#101013",
+                    "--roomlist-background-color": "#101013",
+                    "--ic-separator-color": "#202025",
+                } as React.CSSProperties
+            }
+        >
+            {[220, 260, 300, 400].map((width) => (
+                <div key={width} style={{ width, flex: "none", border: "1px dashed #2a2a30" }}>
+                    <UpdateStatusView vm={vm} />
+                </div>
+            ))}
+        </div>
+    );
+};
+
+const atWidths = { render: (args: Props) => <AtWidths {...args} />, globals: { theme: "dark" } };
+const notes = "Opening a menu or dialog of the call keeps its layout: the same tiles in the same places.";
+
+export const ReadyAtWidths: Story = {
+    ...atWidths,
+    args: { phase: "ready", latestVersion: "1.12.35-intercom.16", download: undefined, summary: notes },
+};
+
+export const DownloadingAtWidths: Story = { ...atWidths, args: { latestVersion: "1.12.35-intercom.16" } };
+
+export const FailedAtWidths: Story = {
+    ...atWidths,
+    args: { phase: "error", latestVersion: "1.12.35-intercom.16", download: undefined },
+};
+
+export const ManualAtWidths: Story = {
+    ...atWidths,
+    args: { phase: "manual", latestVersion: "1.12.35-intercom.16", download: undefined, summary: notes },
+};
+
+export const FailedExpandedAtWidths: Story = {
+    ...atWidths,
+    args: {
+        phase: "error",
+        latestVersion: "1.12.35-intercom.16",
+        download: undefined,
+        expanded: true,
+        log: [...steps, { time: "14:02:25", text: "Error: Checksum mismatch for the download" }],
+    },
+};
+
+/** An offered update whose notes could not be read: "What's new ›" alone. */
+export const ReadyWithoutNotes: Story = { args: { phase: "ready", download: undefined } };

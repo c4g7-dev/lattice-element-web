@@ -20,8 +20,21 @@ import {
 } from "./UpdateStatusView";
 import { MockViewModel } from "../../core/viewmodel/MockViewModel";
 
-const { Downloading, DownloadingWithSteps, Idle, Checking, Verifying, Unpacking, Ready, Installing, Manual, Failed } =
-    composeStories(stories);
+const {
+    Downloading,
+    DownloadingWithSteps,
+    Idle,
+    Checking,
+    Verifying,
+    Unpacking,
+    Ready,
+    ReadyWithoutNotes,
+    ReadyAtWidths,
+    Installing,
+    Manual,
+    Failed,
+    FailedExpandedAtWidths,
+} = composeStories(stories);
 
 class TestViewModel extends MockViewModel<UpdateStatusViewSnapshot> implements UpdateStatusViewActions {
     public onToggleDetails = vi.fn();
@@ -29,6 +42,7 @@ class TestViewModel extends MockViewModel<UpdateStatusViewSnapshot> implements U
     public onRestart = vi.fn();
     public onRetry = vi.fn();
     public onOpenReleasePage = vi.fn();
+    public onShowNotes = vi.fn();
 }
 
 const VERSION = "1.12.35-intercom.15";
@@ -39,12 +53,13 @@ describe("UpdateStatusView", () => {
         expect(screen.queryByTestId("intercom-update-status")).toBeNull();
     });
 
-    it("shows a download in one line, with how far it is", () => {
+    it("shows a download under a short title, with how far it is under the bar", () => {
         render(<Downloading />);
-        expect(screen.getByRole("status")).toHaveTextContent(
-            `Downloading ${VERSION} · 41 % · 78 MB / 186 MB · 12 MB/s`,
-        );
+        expect(screen.getByRole("status")).toHaveTextContent("Downloading update");
+        expect(screen.getByTestId("intercom-update-version")).toHaveTextContent(`Lattice ${VERSION}`);
+        expect(screen.getByTestId("intercom-update-progress")).toHaveTextContent("41 % · 78 MB / 186 MB · 12 MB/s");
         expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "41 % · 78 MB / 186 MB · 12 MB/s");
         // The steps are hidden until asked for
         expect(screen.queryByRole("list")).toBeNull();
         expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
@@ -59,7 +74,8 @@ describe("UpdateStatusView", () => {
             expanded: false,
         });
         render(<UpdateStatusView vm={vm} />);
-        expect(screen.getByRole("status")).toHaveTextContent(`Downloading ${VERSION} · 5 MB`);
+        expect(screen.getByRole("status")).toHaveTextContent("Downloading update");
+        expect(screen.getByTestId("intercom-update-progress").textContent).toBe("5 MB");
         expect(screen.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
     });
 
@@ -77,7 +93,8 @@ describe("UpdateStatusView", () => {
     it("offers the restart when the update is ready", async () => {
         const vm = new TestViewModel({ phase: "ready", latestVersion: VERSION, log: [], expanded: false });
         render(<UpdateStatusView vm={vm} />);
-        expect(screen.getByRole("status")).toHaveTextContent(`Lattice ${VERSION} is ready`);
+        expect(screen.getByRole("status")).toHaveTextContent("Update ready");
+        expect(screen.getByTestId("intercom-update-version")).toHaveTextContent(`Lattice ${VERSION}`);
         await userEvent.click(screen.getByRole("button", { name: "Update" }));
         expect(vm.onRestart).toHaveBeenCalledTimes(1);
         expect(vm.onToggleDetails).not.toHaveBeenCalled();
@@ -88,7 +105,7 @@ describe("UpdateStatusView", () => {
         expect(screen.getByRole("button", { name: "Update" })).toBeEnabled();
         unmount();
         render(<Manual />);
-        expect(screen.getByRole("status")).toHaveTextContent(`Lattice ${VERSION} is available`);
+        expect(screen.getByRole("status")).toHaveTextContent("Update available");
         expect(screen.getByRole("button", { name: "Release page" })).toBeEnabled();
     });
 
@@ -99,7 +116,7 @@ describe("UpdateStatusView", () => {
         expect(vm.onOpenReleasePage).toHaveBeenCalledTimes(1);
     });
 
-    it("shows the last steps with their times when the line is clicked", async () => {
+    it("shows the last steps with their times when the title is clicked", async () => {
         const vm = new TestViewModel({
             phase: "verifying",
             latestVersion: VERSION,
@@ -161,7 +178,7 @@ describe("formatUpdateBytes", () => {
         expect(formatUpdateBytes(bytes)).toBe(text);
     });
 
-    it("is one card for an update that is offered: the mark, a line of what is new, Later and Update", async () => {
+    it("is one card for an update that is offered: the mark, what is new, Later and Update", async () => {
         const vm = new TestViewModel({
             phase: "ready",
             latestVersion: VERSION,
@@ -172,14 +189,63 @@ describe("formatUpdateBytes", () => {
         render(<UpdateStatusView vm={vm} />);
         expect(screen.getByTestId("lattice-mark")).toHaveAttribute("data-variant", "still");
         expect(screen.getByTestId("intercom-update-summary")).toHaveTextContent("Attachments wait above the composer.");
-        // The whole line is there for whoever points at it, where the card cuts it off
-        expect(screen.getByTestId("intercom-update-summary")).toHaveAttribute(
-            "title",
-            "Attachments wait above the composer.",
-        );
+        // The title of an offer is no button: what is new is the way to the notes, and says so
+        expect(screen.queryByRole("button", { name: "Update ready" })).toBeNull();
+        const notes = screen.getByRole("button", { name: `What's new in Lattice ${VERSION}` });
+        expect(notes.textContent).toContain("What's new");
+        await userEvent.click(notes);
+        expect(vm.onShowNotes).toHaveBeenCalledTimes(1);
         await userEvent.click(screen.getByRole("button", { name: "Later" }));
         expect(vm.onLater).toHaveBeenCalledTimes(1);
         expect(vm.onRestart).not.toHaveBeenCalled();
+        expect(vm.onToggleDetails).not.toHaveBeenCalled();
+    });
+
+    it("offers What's new also where the notes gave no line", async () => {
+        const { unmount } = render(<ReadyWithoutNotes />);
+        expect(screen.queryByTestId("intercom-update-summary")).toBeNull();
+        expect(screen.getByRole("button", { name: `What's new in Lattice ${VERSION}` })).toBeInTheDocument();
+        unmount();
+        const vm = new TestViewModel({ phase: "manual", latestVersion: VERSION, log: [], expanded: false });
+        render(<UpdateStatusView vm={vm} />);
+        await userEvent.click(screen.getByRole("button", { name: `What's new in Lattice ${VERSION}` }));
+        expect(vm.onShowNotes).toHaveBeenCalledTimes(1);
+    });
+
+    it("never cuts off the title, the release or what is new", () => {
+        render(<ReadyAtWidths />);
+        for (const title of screen.getAllByRole("status")) {
+            expect(getComputedStyle(title).textOverflow).not.toBe("ellipsis");
+            expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+        }
+        for (const version of screen.getAllByTestId("intercom-update-version"))
+            expect(version.scrollWidth).toBeLessThanOrEqual(version.clientWidth + 1);
+        // Two lines of what is new at most, cut off at the end of the second
+        for (const summary of screen.getAllByTestId("intercom-update-summary"))
+            expect(getComputedStyle(summary).webkitLineClamp).toBe("2");
+    });
+
+    it("lays the buttons across the whole card, of one width while their words fit", () => {
+        render(<ReadyAtWidths />);
+        const cards = screen.getAllByTestId("intercom-update-status");
+        for (const card of cards) {
+            const later = within(card).getByRole("button", { name: "Later" });
+            const update = within(card).getByRole("button", { name: "Update" });
+            const mark = within(card).getByTestId("lattice-mark");
+            // Under the mark too: the row starts where the mark does
+            expect(Math.abs(later.getBoundingClientRect().left - mark.getBoundingClientRect().left)).toBeLessThan(1);
+            expect(Math.abs(later.offsetWidth - update.offsetWidth)).toBeLessThanOrEqual(1);
+            for (const button of [later, update]) expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+        }
+    });
+
+    it("never cuts off a button's words: a narrow card puts them one above the other", () => {
+        render(<FailedExpandedAtWidths />);
+        const buttons = screen
+            .getAllByTestId("intercom-update-status")
+            .flatMap((card) => within(card).getAllByRole("button", { name: /details|Retry/i }));
+        expect(buttons).toHaveLength(8);
+        for (const button of buttons) expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
     });
 
     it("has the bar of the download inside the card, and the mark moving, while something is on its way", () => {
@@ -188,7 +254,7 @@ describe("formatUpdateBytes", () => {
         expect(card).toContainElement(screen.getByRole("progressbar"));
         expect(screen.getByTestId("lattice-mark")).toHaveAttribute("data-variant", "loading");
         expect(screen.queryByRole("button", { name: "Later" })).toBeNull();
-        expect(screen.queryByTestId("intercom-update-summary")).toBeNull();
+        expect(screen.queryByRole("button", { name: /What's new/ })).toBeNull();
     });
 
     it("offers Later beside the release page for an install that cannot replace itself", async () => {

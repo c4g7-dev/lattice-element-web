@@ -207,6 +207,53 @@ describe("UpdateStatusViewModel", () => {
         expect(vm.getSnapshot().summary).toBeUndefined();
     });
 
+    it("shows the notes of the releases the update brings with What's new", async () => {
+        const showNotes = vi.fn();
+        const api = {
+            getState: vi.fn().mockResolvedValue({ ...idle, phase: "ready", latestVersion: VERSION }),
+            check: vi.fn(),
+            install: vi.fn(),
+            setAutoCheck: vi.fn(),
+            setUpdateOnLaunch: vi.fn(),
+            openReleasePage: vi.fn().mockResolvedValue(idle),
+            getNotes: vi.fn().mockResolvedValue({
+                pending: [
+                    { version: VERSION, url: "", body: "- New" },
+                    { version: "1.12.35-intercom.6", url: "", body: "- Older" },
+                ],
+                whatsNew: [],
+            }),
+        };
+        const vm = new UpdateStatusViewModel({ api, subscribe: () => () => {}, showNotes });
+        await settled();
+        vm.onShowNotes();
+        await settled();
+        expect(showNotes).toHaveBeenCalledWith(VERSION, [
+            { version: VERSION, url: "", body: "- New" },
+            { version: "1.12.35-intercom.6", url: "", body: "- Older" },
+        ]);
+        expect(api.openReleasePage).not.toHaveBeenCalled();
+        vm.dispose();
+    });
+
+    it("opens the release page for What's new where there are no notes to show", async () => {
+        const showNotes = vi.fn();
+        const withoutNotes = setUp({ ...idle, phase: "ready", latestVersion: VERSION });
+        await settled();
+        withoutNotes.vm.onShowNotes();
+        expect(withoutNotes.api.openReleasePage).toHaveBeenCalledTimes(1);
+
+        const { api, vm } = setUp({ ...idle, phase: "ready", latestVersion: VERSION });
+        (api as UpdaterApi).getNotes = vi.fn().mockResolvedValue({ pending: [], whatsNew: [] });
+        await settled();
+        vm.onShowNotes();
+        await settled();
+        expect(showNotes).not.toHaveBeenCalled();
+        expect(api.openReleasePage).toHaveBeenCalledTimes(1);
+        withoutNotes.vm.dispose();
+        vm.dispose();
+    });
+
     it("reads the first words of release notes", () => {
         expect(notesSummary("\n\n## Heading here\n- x")).toBe("Heading here");
         expect(notesSummary("![pic](https://example.org/a.png)\n<sub>x</sub>\n1. `code` and *more*")).toBe(

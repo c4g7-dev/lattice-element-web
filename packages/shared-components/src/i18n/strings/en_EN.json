@@ -183,7 +183,7 @@
         "update_status": {
             "checking": "Checking for updates…",
             "details": "Details",
-            "downloading": "Downloading %(version)s",
+            "downloading_title": "Downloading update",
             "failed": "The update failed",
             "hide_details": "Hide details",
             "installing": "Restarting to update…",
@@ -191,14 +191,17 @@
             "later": "Later",
             "log_empty": "Nothing yet",
             "log_label": "Update steps",
-            "manual": "Lattice %(version)s is available",
+            "manual_title": "Update available",
             "progress": "Update progress",
-            "ready": "Lattice %(version)s is ready",
+            "ready_title": "Update ready",
             "release_page": "Release page",
             "restart": "Update",
             "retry": "Retry",
             "unpacking": "Unpacking…",
-            "verifying": "Verifying checksum…"
+            "verifying": "Verifying checksum…",
+            "version": "Lattice %(version)s",
+            "whats_new": "What's new",
+            "whats_new_in": "What's new in Lattice %(version)s"
         },
         "updater": {
             "all_releases": "All releases",

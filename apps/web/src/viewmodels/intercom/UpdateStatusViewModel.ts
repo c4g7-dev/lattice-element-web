@@ -11,13 +11,23 @@ import {
     type UpdateStatusViewSnapshot,
 } from "@element-hq/web-shared-components";
 
+import Modal from "../../Modal";
 import {
     getUpdaterApi,
     subscribeToUpdater,
     type UpdaterApi,
+    type UpdaterReleaseNotes,
     type UpdaterState,
     type UpdaterSubscribe,
 } from "../../intercom/updater/Updater";
+import { WhatsNewDialog } from "../../intercom/updater/WhatsNewDialog";
+
+/** Shows the notes of the releases an update would bring, newest first. */
+type ShowNotes = (version: string, notes: UpdaterReleaseNotes[]) => void;
+
+const showNotesDialog: ShowNotes = (version, notes) => {
+    Modal.createDialog(WhatsNewDialog, { version, notes });
+};
 
 interface Props {
     /** The desktop app's updater; undefined in a browser */
@@ -25,6 +35,8 @@ interface Props {
     subscribe?: UpdaterSubscribe;
     /** How the time of a step is shown; for tests */
     formatTime?: (date: Date) => string;
+    /** How the notes are shown; a dialog, "What's new in Lattice …" */
+    showNotes?: ShowNotes;
 }
 
 /**
@@ -137,5 +149,27 @@ export class UpdateStatusViewModel
 
     public onOpenReleasePage = (): void => {
         void this.api?.openReleasePage();
+    };
+
+    /**
+     * "What's new ›": the notes of every release the update brings, newest first, in the dialog
+     * that follows an update. Where the app has no notes to give, the release page instead.
+     */
+    public onShowNotes = (): void => {
+        const version = this.lastState?.latestVersion;
+        const api = this.api;
+        if (!version || !api) return;
+        if (!api.getNotes) {
+            void api.openReleasePage();
+            return;
+        }
+        api.getNotes().then(
+            (notes) => {
+                if (this.isDisposed) return;
+                if (notes.pending.length === 0) void api.openReleasePage();
+                else (this.props.showNotes ?? showNotesDialog)(version, notes.pending);
+            },
+            () => void api.openReleasePage(),
+        );
     };
 }
