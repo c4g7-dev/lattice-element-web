@@ -55,7 +55,9 @@ export class ElementAppPage {
      * Open room creation dialog.
      */
 
-    public async openCreateRoomDialog(roomKindname: "New room" | "New video room" = "New room"): Promise<Locator> {
+    public async openCreateRoomDialog(
+        roomKindname: "New room" | "New video room" | "New voice room" = "New room",
+    ): Promise<Locator> {
         await this.page
             .getByRole("navigation", { name: "Room list" })
             .getByLabel("Room options")

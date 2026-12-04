@@ -50,7 +50,7 @@ test.describe("Attachment tray", () => {
     test.use({ displayName: "Alice" });
 
     test.describe("in the composer", () => {
-        test.beforeEach(async ({ page, app }) => {
+        test.beforeEach(async ({ page, app, user: _user }) => {
             await app.client.createRoom({ name: "Pictures" });
             await openRoom(page, app, "Pictures");
         });
@@ -95,6 +95,17 @@ test.describe("Attachment tray", () => {
             ).toHaveCount(0);
         });
 
+        test("takes the last file out with Backspace in an empty composer", async ({ app }) => {
+            await app.setComposerInputFiles("room", [getSampleFilePath("riot.png"), getSampleFilePath("element.png")]);
+            const tray = trayOf(app);
+            await expect(tray.getByRole("listitem")).toHaveCount(2);
+
+            await app.getComposerField().press("Backspace");
+            await expect(tray.getByRole("listitem")).toHaveCount(1);
+            await expect(tray.getByText("riot.png")).toBeVisible();
+            await expect(tray.getByText("element.png")).not.toBeVisible();
+        });
+
         test("takes several pasted pictures at once", async ({ page, app }) => {
             await pasteFiles(app, [
                 { name: "riot.png", type: "image/png" },
@@ -126,7 +137,7 @@ test.describe("Attachment tray", () => {
     test.describe("in the rich text editor", () => {
         test.use({ labsFlags: ["feature_wysiwyg_composer"] });
 
-        test.beforeEach(async ({ page, app }) => {
+        test.beforeEach(async ({ page, app, user: _user }) => {
             await app.client.createRoom({ name: "Rich pictures" });
             await openRoom(page, app, "Rich pictures");
         });
@@ -141,6 +152,18 @@ test.describe("Attachment tray", () => {
             await expect(gallery(page, 2)).toBeVisible();
         });
 
+        test("sends the text as the gallery's caption", async ({ page, app }) => {
+            await app.setComposerInputFiles("room", [getSampleFilePath("riot.png"), getSampleFilePath("element.png")]);
+            await expect(trayOf(app).getByRole("listitem")).toHaveCount(2);
+            await app.getComposerField().click();
+            await app.getComposerField().pressSequentially("Two logos");
+            await app.getComposerField().press("Enter");
+            await expect(trayOf(app)).not.toBeVisible();
+            await expect(gallery(page, 2)).toBeVisible();
+            await expect(page.locator(".mx_RoomView_body").getByText("Two logos")).toBeVisible();
+            await expect(app.getComposerField()).toHaveText("");
+        });
+
         test("empties the tray with Escape", async ({ app }) => {
             await app.setComposerInputFiles("room", getSampleFilePath("riot.png"));
             await expect(trayOf(app).getByRole("listitem")).toHaveCount(1);
@@ -151,7 +174,7 @@ test.describe("Attachment tray", () => {
     });
 
     test.describe("in an encrypted room", () => {
-        test.beforeEach(async ({ page, app }) => {
+        test.beforeEach(async ({ page, app, user: _user }) => {
             await app.client.createRoom({
                 name: "Secret pictures",
                 initial_state: [
@@ -166,23 +189,29 @@ test.describe("Attachment tray", () => {
             await app.getComposerField().press("Enter");
             await expect(gallery(page, 2)).toBeVisible();
 
-            // Each picture went as an encrypted event with an encrypted file
-            const sent = await app.client.evaluate((client) => {
-                const room = client.getRooms().find((r) => r.name === "Secret pictures")!;
-                return room
-                    .getLiveTimeline()
-                    .getEvents()
-                    .filter((event) => event.getContent().msgtype === "m.image")
-                    .map((event) => ({
-                        encrypted: event.isEncrypted(),
-                        file: Boolean(event.getContent().file),
-                        url: event.getContent().url ?? null,
-                    }));
-            });
-            expect(sent).toEqual([
-                { encrypted: true, file: true, url: null },
-                { encrypted: true, file: true, url: null },
-            ]);
+            // Each picture went as an encrypted event with an encrypted file. The gallery is drawn from the
+            // local echoes, so the events are waited for until the server has them
+            await expect
+                .poll(
+                    async () =>
+                        app.client.evaluate((client) => {
+                            const room = client.getRooms().find((r) => r.name === "Secret pictures")!;
+                            return room
+                                .getLiveTimeline()
+                                .getEvents()
+                                .filter((event) => event.getContent().msgtype === "m.image" && !event.status)
+                                .map((event) => ({
+                                    encrypted: event.isEncrypted(),
+                                    file: Boolean(event.getContent().file),
+                                    url: event.getContent().url ?? null,
+                                }));
+                        }),
+                    { timeout: 20_000 },
+                )
+                .toEqual([
+                    { encrypted: true, file: true, url: null },
+                    { encrypted: true, file: true, url: null },
+                ]);
         });
     });
 });
