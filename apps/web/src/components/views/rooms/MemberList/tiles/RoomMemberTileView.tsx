@@ -19,6 +19,8 @@ import { InvitedIconView } from "./common/InvitedIconView";
 import { type MemberWithSeparator } from "../../../../viewmodels/memberlist/MemberListViewModel";
 import { DisambiguatedProfileViewModel } from "../../../../../viewmodels/room/timeline/event-tile/DisambiguatedProfileViewModel";
 import { useUserStatus } from "../../../../../hooks/useUserStatus";
+import { useMatrixClientContext } from "../../../../../contexts/MatrixClientContext";
+import { useRoleColour } from "../../../../../intercom/roles/useRoles";
 
 interface IProps {
     /**
@@ -49,6 +51,8 @@ export function RoomMemberTileView(props: IProps): JSX.Element {
     );
     const name = vm.name;
     const userStatus = useUserStatus(member.userId);
+    // Lattice: the colour of the member's roles; members without one keep the list's plain name
+    const roleColour = useRoleColour(useMatrixClientContext(), member.roomId, member.userId);
     const disambiguatedProfileVM = useCreateAutoDisposedViewModel(
         () =>
             new DisambiguatedProfileViewModel({
@@ -56,8 +60,12 @@ export function RoomMemberTileView(props: IProps): JSX.Element {
                 member,
                 withTooltip: true,
                 userStatus,
+                roleColour,
             }),
     );
+    useEffect(() => {
+        disambiguatedProfileVM.setRoleColour(roleColour);
+    }, [disambiguatedProfileVM, roleColour]);
     useEffect(() => {
         disambiguatedProfileVM.setMember(name, member);
     }, [disambiguatedProfileVM, member, name]);

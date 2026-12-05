@@ -38,6 +38,9 @@ import { type ThreePIDInvite } from "../../../models/rooms/ThreePIDInvite";
 import { type XOR } from "../../../@types/common";
 import { useTypedEventEmitter } from "../../../hooks/useEventEmitter";
 import { useRoomMemberCount } from "../../../hooks/useRoomMembers";
+import { useAppliedRoles } from "../../../intercom/roles/useRoles";
+import { type RoomRoles } from "../../../intercom/roles/RoleStore";
+import { groupByHoistedRole } from "../../../intercom/roles/RoleGroups";
 
 type Member = XOR<{ member: RoomMember }, { threePidInvite: ThreePIDInvite }>;
 
@@ -97,7 +100,51 @@ export function sdkRoomMemberToRoomMember(member: SdkRoomMember): Member {
 }
 
 export const SEPARATOR = "SEPARATOR";
-export type MemberWithSeparator = Member | typeof SEPARATOR;
+
+/**
+ * Lattice: the header of a group of the member list, one per role that is displayed separately
+ * and has members, then one for the joined members without such a role.
+ */
+export interface RoleGroupHeader {
+    roleGroup: {
+        /** The role's id, or `"rest"` for the members without a role displayed separately */
+        key: string;
+        /** The role's name; undefined for the members without a role displayed separately */
+        name?: string;
+        count: number;
+    };
+}
+
+export type MemberWithSeparator = Member | typeof SEPARATOR | RoleGroupHeader;
+
+/** Whether an item of the member list is the header of a group of a role. */
+export function isRoleGroupHeader(item: MemberWithSeparator): item is RoleGroupHeader {
+    return typeof item === "object" && "roleGroup" in item;
+}
+
+/**
+ * Lattice: puts the joined members into the groups of the roles displayed separately, in rank
+ * order, each member once under their highest such role, each group under a header with its
+ * count; the other joined members follow under a header of their own, then the invited as before.
+ * Without such roles, or without anybody in them, the list is left as it is.
+ */
+export function withRoleGroups(items: MemberWithSeparator[], roles: RoomRoles | null): MemberWithSeparator[] {
+    if (!roles || roles.hoisted.length === 0) return items;
+    const joined: Member[] = [];
+    const others: MemberWithSeparator[] = [];
+    for (const item of items) {
+        if (item !== SEPARATOR && !isRoleGroupHeader(item) && item.member && !item.member.isInvite) joined.push(item);
+        else others.push(item);
+    }
+    const { groups, rest } = groupByHoistedRole(joined, roles.roles, (item) => roles.rolesOf(item.member!.userId));
+    if (groups.length === 0) return items;
+    const grouped: MemberWithSeparator[] = [];
+    for (const { role, members } of groups) {
+        grouped.push({ roleGroup: { key: role.id, name: role.name, count: members.length } }, ...members);
+    }
+    if (rest.length > 0) grouped.push({ roleGroup: { key: "rest", count: rest.length } }, ...rest);
+    return [...grouped, ...others];
+}
 
 export interface MemberListViewState {
     members: MemberWithSeparator[];
@@ -253,6 +300,10 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
         if (memberMap.has(user.userId)) void loadMembers();
     });
 
+    // Lattice: the roles that apply to the room, followed as they change, group the members
+    const roles = useAppliedRoles(cli, roomId);
+    const members = useMemo(() => withRoleGroups(Array.from(memberMap.values()), roles), [memberMap, roles]);
+
     // Initial load of the memberlist
     useEffect(() => {
         (async () => {
@@ -267,7 +318,7 @@ export function useMemberListViewModel(roomId: string): MemberListViewState {
     }, [loadMembers]);
 
     return {
-        members: Array.from(memberMap.values()),
+        members,
         memberCount,
         search: loadMembers,
         shouldShowInvite,

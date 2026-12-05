@@ -6,14 +6,21 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { Form } from "@vector-im/compound-web";
-import React, { type JSX, useCallback } from "react";
-import { Flex, type VirtualizedListContext, FlatVirtualizedList } from "@element-hq/web-shared-components";
+import React, { type JSX, useCallback, useMemo } from "react";
+import {
+    Flex,
+    type VirtualizedListContext,
+    FlatVirtualizedList,
+    RoleGroupHeader,
+} from "@element-hq/web-shared-components";
 
 import {
+    isRoleGroupHeader,
     type MemberWithSeparator,
     SEPARATOR,
     useMemberListViewModel,
 } from "../../../viewmodels/memberlist/MemberListViewModel";
+import { MemberRolesMenu } from "../../../../intercom/roles/MemberRoles";
 import { RoomMemberTileView } from "./tiles/RoomMemberTileView";
 import { ThreePidInviteTileView } from "./tiles/ThreePidInviteTileView";
 import { MemberListHeaderView } from "./MemberListHeaderView";
@@ -39,9 +46,18 @@ const MemberListView: React.FC<IProps> = (props: IProps) => {
     const vm = useMemberListViewModel(props.roomId);
     const { isPresenceEnabled, memberCount } = vm;
 
+    // Lattice: the headers of the role groups are not members, so they are left out of the positions
+    const headersBefore = useMemo(() => {
+        let headers = 0;
+        return vm.members.map((item) => (isRoleGroupHeader(item) ? ++headers : headers));
+    }, [vm.members]);
+    const hasRoleGroups = headersBefore.length > 0 && headersBefore[headersBefore.length - 1] > 0;
+
     const getItemKey = useCallback((item: MemberWithSeparator): string => {
         if (item === SEPARATOR) {
             return "separator";
+        } else if (isRoleGroupHeader(item)) {
+            return `roleGroup-${item.roleGroup.key}`;
         } else if (item.member) {
             return `member-${item.member.userId}`;
         } else {
@@ -61,18 +77,22 @@ const MemberListView: React.FC<IProps> = (props: IProps) => {
             const focused = isRovingItem && context.focused;
             if (item === SEPARATOR) {
                 return <hr className="mx_MemberListView_separator" />;
+            } else if (isRoleGroupHeader(item)) {
+                return <RoleGroupHeader name={item.roleGroup.name} count={item.roleGroup.count} />;
             } else if (item.member) {
                 return (
-                    <RoomMemberTileView
-                        item={item}
-                        member={item.member}
-                        showPresence={isPresenceEnabled}
-                        focused={focused}
-                        tabIndex={isRovingItem ? 0 : -1}
-                        index={index}
-                        memberCount={memberCount}
-                        onFocus={onFocus}
-                    />
+                    <MemberRolesMenu roomId={props.roomId} userId={item.member.userId} name={item.member.name}>
+                        <RoomMemberTileView
+                            item={item}
+                            member={item.member}
+                            showPresence={isPresenceEnabled}
+                            focused={focused}
+                            tabIndex={isRovingItem ? 0 : -1}
+                            index={index - (headersBefore[index] ?? 0)}
+                            memberCount={memberCount}
+                            onFocus={onFocus}
+                        />
+                    </MemberRolesMenu>
                 );
             } else {
                 return (
@@ -81,18 +101,18 @@ const MemberListView: React.FC<IProps> = (props: IProps) => {
                         threePidInvite={item.threePidInvite}
                         focused={focused}
                         tabIndex={isRovingItem ? 0 : -1}
-                        memberIndex={index - 1} // Adjust as invites are below the separator
+                        memberIndex={index - 1 - (headersBefore[index] ?? 0)} // Adjust as invites are below the separator
                         memberCount={memberCount}
                         onFocus={onFocus}
                     />
                 );
             }
         },
-        [isPresenceEnabled, getItemKey, memberCount],
+        [isPresenceEnabled, getItemKey, memberCount, headersBefore, props.roomId],
     );
 
     const isItemFocusable = useCallback((item: MemberWithSeparator): boolean => {
-        return item !== SEPARATOR;
+        return item !== SEPARATOR && !isRoleGroupHeader(item);
     }, []);
 
     return (
@@ -115,7 +135,8 @@ const MemberListView: React.FC<IProps> = (props: IProps) => {
                     isItemFocusable={isItemFocusable}
                     role="listbox"
                     aria-label={_t("member_list|list_title")}
-                    fixedItemHeight={MEMBER_LIST_ITEM_HEIGHT}
+                    // The headers of role groups are lower than a member, so then the rows are measured
+                    fixedItemHeight={hasRoleGroups ? undefined : MEMBER_LIST_ITEM_HEIGHT}
                     increaseViewportBy={{
                         bottom: EXTENDED_VIEWPORT_HEIGHT,
                         top: EXTENDED_VIEWPORT_HEIGHT,
