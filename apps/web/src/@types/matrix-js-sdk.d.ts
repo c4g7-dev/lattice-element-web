@@ -16,6 +16,7 @@ import type { DeviceClientInformation } from "../utils/device/types.ts";
 import type { UserWidget } from "../utils/WidgetUtils-types.ts";
 import { type MediaPreviewConfig } from "./media_preview.ts";
 import { type INVITE_RULES_ACCOUNT_DATA_TYPE, type InviteConfigAccountData } from "./invite-rules.ts";
+import type { LatticeMemberRolesContent, LatticeRolesContent } from "../intercom/roles/LatticeRoles.ts";
 
 // Extend Matrix JS SDK types via Typescript declaration merging to support unspecced event fields and types
 declare module "matrix-js-sdk/src/types" {
@@ -50,6 +51,10 @@ declare module "matrix-js-sdk/src/types" {
             status: string;
         };
         "m.room.bot.options": IContent;
+
+        // Lattice's roles (spec-roles.md)
+        "io.lattice.roles": LatticeRolesContent;
+        "io.lattice.member_roles": LatticeMemberRolesContent;
     }
 
     export interface TimelineEvents {
