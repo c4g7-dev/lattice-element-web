@@ -504,7 +504,6 @@
         "integration_manager": "Integration manager",
         "joined": "Joined",
         "labs": "Labs",
-        "later": "Later",
         "legacy_voice_and_video_settings": "Legacy calls",
         "legal": "Legal",
         "light": "Light",
@@ -1385,6 +1384,9 @@
             "text_channel": "Text channel",
             "voice_channel": "Voice channel"
         },
+        "roles": {
+            "title": "Roles"
+        },
         "settings": {
             "dialog_title": "<strong>Settings:</strong> Lattice",
             "title": "Lattice"
@@ -1426,9 +1428,6 @@
         },
         "whats_new": {
             "title": "What's new in Lattice %(version)s"
-        },
-        "roles": {
-            "title": "Roles"
         }
     },
     "invite": {
@@ -2150,8 +2149,6 @@
         "joining": "Joining…",
         "joining_room": "Joining room…",
         "joining_space": "Joining space…",
-        "jump_read_marker": "Scroll to first unread message.",
-        "jump_to_bottom_button": "Scroll to most recent messages",
         "kick_reason": "Reason: %(reason)s",
         "kicked_by": "You were removed by %(memberName)s",
         "kicked_from_room_by": "You were removed from %(roomName)s by %(memberName)s",
