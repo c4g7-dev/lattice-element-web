@@ -7,6 +7,9 @@
 #   INTERCOM_DIST_DIR=dist-next   build beside a running app instead of replacing dist/
 #   INTERCOM_TARGET=win           build the Windows x64 installer: on Windows (Git Bash), or from
 #                                 Linux with wine, see README
+#   INTERCOM_VERSION=<version>    the release being built (tools/release.sh sets it); its picture
+#                                 for "What's new" is taken from the main repository around this
+#                                 fork (INTERCOM_ROOT, by default the fork's parent directory)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}"
@@ -20,6 +23,9 @@ fi
 rm -rf webapp webapp.asar
 cp -r ../web/webapp webapp
 cp intercom/config.json webapp/config.json
+# The picture of this release's notes, shown by "What's new" after the update; none where the
+# changelog is not there (see the script)
+intercom/whats-new-picture.sh "${INTERCOM_ROOT:-$(cd ../../.. && pwd)}" "${INTERCOM_VERSION:-}" webapp
 pnpm run asar-webapp
 rm -rf webapp
 

@@ -106,7 +106,8 @@ export function trimReleases(releases: unknown): GithubRelease[] {
             draft: r.draft || undefined,
             prerelease: r.prerelease || undefined,
             body: typeof r.body === "string" && r.body ? r.body.slice(0, NOTES_MAX_CHARS) : undefined,
-            published_at: typeof r.published_at === "string" && r.published_at ? r.published_at.slice(0, 40) : undefined,
+            published_at:
+                typeof r.published_at === "string" && r.published_at ? r.published_at.slice(0, 40) : undefined,
             assets: (Array.isArray(r.assets) ? r.assets : []).map((a) => ({
                 name: a.name,
                 browser_download_url: a.browser_download_url,
