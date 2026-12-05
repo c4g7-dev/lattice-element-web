@@ -65,6 +65,18 @@ describe("parseConnStats", () => {
         });
     });
 
+    it("reads what the server's budget lowers the share and the camera to", () => {
+        const limit = (serverLimit: unknown): unknown =>
+            parseConnStats({ quality: "good", detail: { server_limit: serverLimit } })?.detail?.serverLimit;
+        expect(limit({ share: 5_000_000, camera: 1_500_000 })).toEqual({ share: 5_000_000, camera: 1_500_000 });
+        expect(limit({ share: 5_000_000 })).toEqual({ share: 5_000_000 });
+        // What cannot be a bitrate is left out, and nothing left is no limit
+        expect(limit({ share: "5000000", camera: -1 })).toBeUndefined();
+        expect(limit({ share: 1e12, camera: 1_500_000 })).toEqual({ camera: 1_500_000 });
+        expect(limit("5000000")).toBeUndefined();
+        expect(limit(undefined)).toBeUndefined();
+    });
+
     it("shows nothing for what is no such message", () => {
         for (const garbage of [
             undefined,

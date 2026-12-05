@@ -397,6 +397,7 @@ describe("UserPanelViewModel", () => {
                 encrypted: true,
                 audio: { codec: "opus", bitrate: 32000 },
                 share: { width: 1920, height: 1080, fps: 30, bitrate: 2500000 },
+                serverLimit: { share: 2500000 },
             },
         });
         const connection = vm.getSnapshot().call?.connection;
@@ -412,6 +413,7 @@ describe("UserPanelViewModel", () => {
             encrypted: true,
             audio: { codec: "opus", bitrate: 32000 },
             share: { width: 1920, height: 1080, fps: 30, bitrate: 2500000 },
+            serverLimit: { share: 2500000 },
         });
 
         vm.onConnectionDetails(false);

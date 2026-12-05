@@ -36,6 +36,11 @@ export interface UserPanelConnection {
     audio?: { codec?: string; bitrate?: number };
     /** The screen share as it is sent, while there is one */
     share?: { width?: number; height?: number; fps?: number; bitrate?: number };
+    /**
+     * What the server's call budget lowers the screen share and the camera to, bits per second;
+     * only where it does
+     */
+    serverLimit?: { share?: number; camera?: number };
 }
 
 const GRAPH_WIDTH = 240;
@@ -225,6 +230,22 @@ export function ConnectionPopover({
             });
     }
     const hasGraph = connection?.pingHistory.some((value) => value !== null) === true;
+    // What the server holds our tracks to, said in a line each under the figures
+    const limits: { key: string; text: string }[] = [];
+    if (connection?.serverLimit?.share !== undefined)
+        limits.push({
+            key: "share",
+            text: _t("intercom|user_panel|connection|share_limited", {
+                value: bitrate(connection.serverLimit.share),
+            }),
+        });
+    if (connection?.serverLimit?.camera !== undefined)
+        limits.push({
+            key: "camera",
+            text: _t("intercom|user_panel|connection|camera_limited", {
+                value: bitrate(connection.serverLimit.camera),
+            }),
+        });
 
     return (
         <div
@@ -273,6 +294,16 @@ export function ConnectionPopover({
                             ))}
                         </dl>
                     )}
+                    {limits.map(({ key, text }) => (
+                        <p
+                            key={key}
+                            className={styles.limit}
+                            data-limit={key}
+                            data-testid="intercom-connection-server-limit"
+                        >
+                            {text}
+                        </p>
+                    ))}
                 </>
             ) : (
                 <p className={styles.none}>{_t("intercom|user_panel|connection|no_details")}</p>

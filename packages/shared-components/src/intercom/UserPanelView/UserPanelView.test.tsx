@@ -515,6 +515,22 @@ describe("UserPanelView, the details of the connection", () => {
         expect(card()!.textContent).not.toContain("Screen share");
     });
 
+    it("says what the server's call budget holds the share and the camera to", async () => {
+        const limited = { ...connection, serverLimit: { share: 5_000_000, camera: 1_500_000 } };
+        const vm = new LiveViewModel({ ...base, call: { ...call, quality: "good", connection: limited } });
+        render(<UserPanelView vm={vm} />);
+        await userEvent.click(trigger());
+        const lines = screen.getAllByTestId("intercom-connection-server-limit").map((line) => line.textContent);
+        expect(lines).toEqual([
+            "Screen share limited by the server to 5.0 Mbps",
+            "Camera limited by the server to 1.5 Mbps",
+        ]);
+
+        // Nothing where the budget leaves them alone
+        vm.setSnapshot({ ...base, call: { ...call, quality: "good", connection } });
+        expect(screen.queryByTestId("intercom-connection-server-limit")).toBeNull();
+    });
+
     it("closes with Escape, and gives the focus back to what opened it", async () => {
         const vm = new LiveViewModel({ ...base, call: { ...call, connection } });
         render(<UserPanelView vm={vm} />);

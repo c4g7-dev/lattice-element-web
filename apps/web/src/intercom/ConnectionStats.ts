@@ -29,6 +29,11 @@ export interface ConnDetail {
     encrypted?: boolean;
     audio?: { codec?: string; bitrate?: number };
     share?: { width?: number; height?: number; fps?: number; bitrate?: number };
+    /**
+     * What the server's budget (`io.lattice.media` in its well-known) lowers the screen share and
+     * the camera to, bits per second; only where it does.
+     */
+    serverLimit?: { share?: number; camera?: number };
 }
 
 /** How a call's connection is, as its widget tells it. */
@@ -78,6 +83,13 @@ export function parseConnStats(data: unknown): ConnStats | undefined {
     const detail = record(raw.detail);
     const audio = record(detail?.audio);
     const share = record(detail?.share);
+    const serverLimit = record(detail?.server_limit);
+    const limits =
+        serverLimit &&
+        compact({
+            share: figure(serverLimit.share, MAX_BITRATE),
+            camera: figure(serverLimit.camera, MAX_BITRATE),
+        });
     return compact({
         quality: raw.quality as ConnQuality,
         rttMs: figure(raw.rtt_ms, MAX_MS),
@@ -105,6 +117,7 @@ export function parseConnStats(data: unknown): ConnStats | undefined {
                         fps: figure(share.fps, 1000),
                         bitrate: figure(share.bitrate, MAX_BITRATE),
                     }),
+                serverLimit: limits && Object.keys(limits).length > 0 ? limits : undefined,
             }),
     });
 }
