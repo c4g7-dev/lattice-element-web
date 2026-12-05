@@ -516,7 +516,9 @@ export async function installUpdate(): Promise<void> {
         } else {
             const dir = installDir();
             const { backupDir } = await swapInstallDir(dir, stagingDirFor(dir));
-            const command = relaunchCommand(process.execPath, process.argv, process.env);
+            const window = global.mainWindow;
+            const windowShown = !!window && !window.isDestroyed() && window.isVisible();
+            const command = relaunchCommand(process.execPath, process.argv, process.env, { windowShown });
             log("install_linux", {
                 version: prepared.version,
                 backup: path.basename(backupDir),

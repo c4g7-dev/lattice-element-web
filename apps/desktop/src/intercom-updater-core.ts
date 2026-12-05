@@ -282,10 +282,24 @@ const ONE_SHOT_ARG = /^(intercom|com\.c4g7\.intercom|element|io\.element\.deskto
  *
  * A launcher script that exports `INTERCOM_LAUNCHER=<its own path>` is started again itself, with
  * the arguments it was given if it also exports them one per line in `INTERCOM_LAUNCHER_ARGS`, so
- * that whatever the launcher sets up (environment, switches) is set up again. Without a launcher
- * the executable is started with the same arguments. Links the app was opened with are left out.
+ * that whatever the launcher sets up (environment, switches) is set up again; one that does not
+ * export them is given Lattice's own switches (`--hidden`, `--profile`, …) from `argv`. Without a
+ * launcher the executable is started with the same arguments. Links the app was opened with are
+ * left out, and so is `--hidden` while the window is shown (`options.windowShown`).
  */
 export function relaunchCommand(
+    execPath: string,
+    argv: string[],
+    env: NodeJS.ProcessEnv,
+    options: { windowShown?: boolean } = {},
+): { execPath: string; args: string[] } {
+    const { execPath: target, args } = relaunchTarget(execPath, argv, env);
+    // Started with --hidden at login, the app stays in the tray when an update is installed on
+    // launch or from the tray; one installed from its open window comes back with the window
+    return { execPath: target, args: options.windowShown ? args.filter((a) => a !== "--hidden") : args };
+}
+
+function relaunchTarget(
     execPath: string,
     argv: string[],
     env: NodeJS.ProcessEnv,

@@ -455,6 +455,30 @@ describe("with files", () => {
             ).toEqual([]);
         });
 
+        it("leaves --hidden out when the update is installed from the open window", () => {
+            const launcher = path.join(tmp, "intercom-launcher");
+            fs.writeFileSync(launcher, "#!/bin/sh\n", { mode: 0o755 });
+            const atLogin = [exec, "--disable-quic", "--hidden", "--profile", "work"];
+            expect(relaunchCommand(exec, atLogin, { INTERCOM_LAUNCHER: launcher }, { windowShown: true }).args).toEqual(
+                ["--profile", "work"],
+            );
+            expect(
+                relaunchCommand(
+                    exec,
+                    atLogin,
+                    { INTERCOM_LAUNCHER: launcher, INTERCOM_LAUNCHER_ARGS: "--hidden\n" },
+                    { windowShown: true },
+                ).args,
+            ).toEqual([]);
+            expect(relaunchCommand(exec, atLogin, {}, { windowShown: true }).args).toEqual([
+                "--disable-quic",
+                "--profile",
+                "work",
+            ]);
+            // In the tray, it stays there
+            expect(relaunchCommand(exec, atLogin, {}, { windowShown: false }).args).toContain("--hidden");
+        });
+
         it("does without a launcher that is not there, not executable or not an absolute path", () => {
             const notExecutable = path.join(tmp, "plain");
             fs.writeFileSync(notExecutable, "", { mode: 0o644 });

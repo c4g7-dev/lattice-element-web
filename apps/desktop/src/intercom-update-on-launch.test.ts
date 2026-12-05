@@ -68,6 +68,8 @@ vi.mock("electron", () => {
         ipcMain: { handle: electron.handle },
         net: { fetch: electron.fetch },
         shell: { openExternal: vi.fn() },
+        // No page is open before the main window: nothing holds the restart
+        webContents: { getAllWebContents: (): unknown[] => [] },
     };
 });
 vi.mock("./build-config.js", () => ({

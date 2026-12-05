@@ -158,6 +158,7 @@ describe.runIf(process.platform === "linux")("the updater, from the check to the
         });
         (global as unknown as { mainWindow: unknown }).mainWindow = {
             isDestroyed: () => false,
+            isVisible: () => true,
             webContents: { send: electron.send },
         };
     });
@@ -231,6 +232,32 @@ describe.runIf(process.platform === "linux")("the updater, from the check to the
         await updater.checkForUpdate();
         await updater.installUpdate();
         expect(electron.relaunch).toHaveBeenCalledWith({ execPath: launcher, args: ["--profile", "work"] });
+    });
+
+    it("stays in the tray after an update installed while the window is hidden, not when it is shown", async () => {
+        const launcher = path.join(tmp, "launcher.sh");
+        fs.writeFileSync(launcher, "#!/bin/sh\n", { mode: 0o755 });
+        process.env.INTERCOM_LAUNCHER = launcher;
+        process.env.INTERCOM_LAUNCHER_ARGS = "--hidden\n";
+        const window = global.mainWindow as unknown as { isVisible: () => boolean };
+        window.isVisible = () => false;
+        const updater = await load();
+        updater.initUpdater(true);
+        await updater.checkForUpdate();
+        await updater.installUpdate();
+        expect(electron.relaunch).toHaveBeenLastCalledWith({ execPath: launcher, args: ["--hidden"] });
+    });
+
+    it("comes back with its window after an update installed from the open window", async () => {
+        const launcher = path.join(tmp, "launcher.sh");
+        fs.writeFileSync(launcher, "#!/bin/sh\n", { mode: 0o755 });
+        process.env.INTERCOM_LAUNCHER = launcher;
+        process.env.INTERCOM_LAUNCHER_ARGS = "--hidden\n";
+        const updater = await load();
+        updater.initUpdater(true);
+        await updater.checkForUpdate();
+        await updater.installUpdate();
+        expect(electron.relaunch).toHaveBeenLastCalledWith({ execPath: launcher, args: [] });
     });
 
     // InterCom: the web app holds its window open while an upload or a call runs, which cancelled
