@@ -17,6 +17,13 @@ Please see LICENSE files in the repository root for full details.
  *
  * On Windows the two usual shortcuts are registered globally while a call is on. On Linux the
  * same can be asked of the XDG GlobalShortcuts portal with --global-shortcuts-portal.
+ *
+ * Push to talk is two switches, `--ptt-down` when the key goes down and `--ptt-up` when it comes up,
+ * for a compositor that runs a command on each (Hyprland: `bind` and `bindr`). Electron's global
+ * shortcuts only say that a key was pressed, never that it was let go, so they cannot do push to
+ * talk. The two commands are two processes that start one after the other and may reach the
+ * running instance in the other order on a quick tap: each says when it was started, and the call
+ * drops a press older than the release it already had.
  */
 
 import { app, globalShortcut, ipcMain } from "electron";
@@ -32,6 +39,8 @@ const ACTION_SWITCHES = {
     "--mute": "mute",
     "--unmute": "unmute",
     "--leave-call": "leave-call",
+    "--ptt-down": "ptt-down",
+    "--ptt-up": "ptt-up",
 } as const;
 
 export type CallAction = (typeof ACTION_SWITCHES)[keyof typeof ACTION_SWITCHES];
@@ -60,24 +69,42 @@ export function parseCallAction(argv: readonly unknown[]): CallAction | undefine
     return undefined;
 }
 
+/** What a call action carries besides its name: for push to talk, when the command was started. */
+export interface CallActionDetail {
+    /** When the process that asked for it started, in milliseconds since 1970 */
+    at?: number;
+}
+
 /** Pass an action on to the web app, which knows the call. */
-export function sendCallAction(action: CallAction, source: string): boolean {
+export function sendCallAction(action: CallAction, source: string, detail?: CallActionDetail): boolean {
     const webContents = global.mainWindow?.webContents;
     const delivered = !!webContents && !webContents.isDestroyed();
     // The source goes along: the web app's diagnostics say where a change of mute or deafen came from
-    if (delivered) webContents.send(CALL_ACTION_CHANNEL, action, source);
+    if (delivered) webContents.send(CALL_ACTION_CHANNEL, action, source, detail ?? {});
     logDiagnostics("call_action", { action, source, delivered });
     return delivered;
 }
 
 /**
+ * What a second instance hands the running one besides its command line (Electron's
+ * `requestSingleInstanceLock(additionalData)`): when it was started, which orders the presses and
+ * releases of push to talk.
+ */
+export function secondInstanceData(timeOrigin: number = performance.timeOrigin): { intercomStartedAt: number } {
+    return { intercomStartedAt: timeOrigin };
+}
+
+/**
  * Handle the command line of a second instance.
+ * @param additionalData what it handed over besides, see {@link secondInstanceData}
  * @returns whether it was a call action, in which case the window is left as it is
  */
-export function handleSecondInstanceCallAction(commandLine: readonly unknown[]): boolean {
+export function handleSecondInstanceCallAction(commandLine: readonly unknown[], additionalData?: unknown): boolean {
     const action = parseCallAction(commandLine);
     if (action === undefined) return false;
-    sendCallAction(action, "command-line");
+    const startedAt = (additionalData as { intercomStartedAt?: unknown } | null | undefined)?.intercomStartedAt;
+    const at = typeof startedAt === "number" && Number.isFinite(startedAt) ? startedAt : undefined;
+    sendCallAction(action, "command-line", at === undefined ? undefined : { at });
     return true;
 }
 

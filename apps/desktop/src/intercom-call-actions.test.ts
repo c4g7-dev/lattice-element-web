@@ -13,6 +13,7 @@ import {
     handleSecondInstanceCallAction,
     initCallShortcuts,
     parseCallAction,
+    secondInstanceData,
     sendCallAction,
     wantsGlobalShortcuts,
 } from "./intercom-call-actions.js";
@@ -46,6 +47,8 @@ describe("parseCallAction", () => {
         ["--mute", "mute"],
         ["--unmute", "unmute"],
         ["--leave-call", "leave-call"],
+        ["--ptt-down", "ptt-down"],
+        ["--ptt-up", "ptt-up"],
     ])("reads %s", (flag, action) => {
         expect(parseCallAction([...base, flag])).toBe(action);
         expect(parseCallAction([flag, ...base])).toBe(action);
@@ -84,12 +87,38 @@ describe("parseCallAction", () => {
 describe("a second instance's command line", () => {
     it("sends its action to the web app and says it was one", () => {
         expect(handleSecondInstanceCallAction(["intercom", "--toggle-deafen"])).toBe(true);
-        expect(send).toHaveBeenCalledWith("intercomCallAction", "toggle-deafen", "command-line");
+        expect(send).toHaveBeenCalledWith("intercomCallAction", "toggle-deafen", "command-line", {});
         expect(logDiagnostics).toHaveBeenCalledWith("call_action", {
             action: "toggle-deafen",
             source: "command-line",
             delivered: true,
         });
+    });
+
+    it("passes on when push to talk's command was started, which orders a quick tap's press and release", () => {
+        expect(secondInstanceData(1_765_000_000_123.25)).toEqual({ intercomStartedAt: 1_765_000_000_123.25 });
+        // What a process hands over is the time it started at, by default
+        expect(secondInstanceData().intercomStartedAt).toBe(performance.timeOrigin);
+        expect(
+            handleSecondInstanceCallAction(["intercom", "--ptt-down"], { intercomStartedAt: 1_765_000_000_100 }),
+        ).toBe(true);
+        expect(handleSecondInstanceCallAction(["intercom", "--ptt-up"], { intercomStartedAt: 1_765_000_000_180 })).toBe(
+            true,
+        );
+        expect(send).toHaveBeenNthCalledWith(1, "intercomCallAction", "ptt-down", "command-line", {
+            at: 1_765_000_000_100,
+        });
+        expect(send).toHaveBeenNthCalledWith(2, "intercomCallAction", "ptt-up", "command-line", {
+            at: 1_765_000_000_180,
+        });
+    });
+
+    it("leaves out a start time that is not one", () => {
+        for (const data of [undefined, null, {}, { intercomStartedAt: "now" }, { intercomStartedAt: NaN }]) {
+            send.mockClear();
+            expect(handleSecondInstanceCallAction(["intercom", "--ptt-up"], data)).toBe(true);
+            expect(send).toHaveBeenCalledWith("intercomCallAction", "ptt-up", "command-line", {});
+        }
     });
 
     it("leaves every other command line to the usual handling", () => {
@@ -144,7 +173,7 @@ describe("global shortcuts", () => {
                 "CommandOrControl+Shift+D",
             ]);
             vi.mocked(globalShortcut.register).mock.calls[1][1]();
-            expect(send).toHaveBeenCalledWith("intercomCallAction", "toggle-deafen", "global-shortcut");
+            expect(send).toHaveBeenCalledWith("intercomCallAction", "toggle-deafen", "global-shortcut", {});
 
             onAction({}, { action: "something_else" });
             onAction({}, undefined);

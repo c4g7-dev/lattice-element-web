@@ -157,6 +157,11 @@ export function getArgs(protocolHandler: ProtocolHandler): Args {
                 `                         Act on the call of the Lattice that is already running, and exit. For\n` +
                 `                         global shortcuts, bind them in the compositor or desktop.`,
         );
+        console.log(
+            `  --ptt-down, --ptt-up: Push to talk in the call of the Lattice that is already running: the first\n` +
+                `                         when the key goes down, the second when it comes up (Hyprland: bind and\n` +
+                `                         bindr). Needs Settings → Voice & Video → Input mode: Push to talk.`,
+        );
         console.log("  --no-global-shortcuts: Windows: do not take Ctrl+Shift+M and Ctrl+Shift+D while in a call.");
         console.log(
             "  --global-shortcuts-portal: Linux: ask the XDG GlobalShortcuts portal for the same (experimental).",

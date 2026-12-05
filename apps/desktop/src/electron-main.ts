@@ -55,7 +55,12 @@ import { initShareAudio } from "./intercom-share-audio.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
-import { handleSecondInstanceCallAction, initCallShortcuts, parseCallAction } from "./intercom-call-actions.js";
+import {
+    handleSecondInstanceCallAction,
+    initCallShortcuts,
+    parseCallAction,
+    secondInstanceData,
+} from "./intercom-call-actions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -106,7 +111,8 @@ process.on("uncaughtException", function (error: Error): void {
     console.log("Unhandled exception", error);
 });
 
-const gotLock = app.requestSingleInstanceLock();
+// InterCom: says when this process started, which orders push to talk's --ptt-down and --ptt-up
+const gotLock = app.requestSingleInstanceLock(secondInstanceData());
 if (!gotLock) {
     console.log("Other instance detected: exiting");
     app.exit();
@@ -479,9 +485,9 @@ function beforeQuit(): void {
 app.on("before-quit", beforeQuit);
 autoUpdater.on("before-quit-for-update", beforeQuit);
 
-app.on("second-instance", (ev, commandLine, workingDirectory) => {
+app.on("second-instance", (ev, commandLine, workingDirectory, additionalData) => {
     // InterCom: `intercom --toggle-mute` and the like act on the call and leave the window alone
-    if (handleSecondInstanceCallAction(commandLine)) return;
+    if (handleSecondInstanceCallAction(commandLine, additionalData)) return;
 
     // If other instance launched with --hidden then skip showing window
     if (commandLine.includes("--hidden")) return;
