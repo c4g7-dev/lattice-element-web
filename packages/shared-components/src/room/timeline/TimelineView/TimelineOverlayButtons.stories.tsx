@@ -27,6 +27,7 @@ const TimelineOverlayButtonsWrapper = ({
     onJumpToReadMarker,
     onMarkAllAsRead,
     onJumpToLive,
+    onJumpToStart,
     scrollNow,
     farFromBottom,
     ...snapshot
@@ -40,6 +41,7 @@ const TimelineOverlayButtonsWrapper = ({
         onJumpToReadMarker,
         onMarkAllAsRead,
         onJumpToLive,
+        onJumpToStart,
     };
     return <TimelineOverlayButtons snapshot={snapshot} vm={vm} scrollNow={scrollNow} farFromBottom={farFromBottom} />;
 };
@@ -67,6 +69,7 @@ const meta = {
         onJumpToReadMarker: fn(),
         onMarkAllAsRead: fn(),
         onJumpToLive: fn(),
+        onJumpToStart: fn(),
         scrollNow: fn(),
     },
     // The overlay absolutely fills its positioned parent; give it a sized box to sit in.
