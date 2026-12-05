@@ -15,22 +15,26 @@ import { CloseIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import ToastStore, { type IToast } from "../../stores/ToastStore";
 import { _t } from "../../languageHandler";
-import { getOrCreateMasterContainer } from "../views/elements/PersistedElement";
+import PersistedElement, { getOrCreateMasterContainer } from "../views/elements/PersistedElement";
 
 /** Lattice: the id of the container the toasts are drawn in. */
 export const TOAST_HOST_ID = "mx_ToastContainer_host";
 
 /**
- * Lattice: the container of the toasts, a child of the body that follows the container of the
- * persisted elements (calls and other widgets) directly.
+ * Lattice: the container of the toasts, a child of the body next to the container of the
+ * persisted elements (calls and other widgets): straight after it, and straight before it while
+ * one of them has the whole window for a dialog or menu of its own.
  *
  * The app (`#matrixchat`) and the persisted elements' container are stacking contexts of their
  * own, the second after the first: whatever is drawn inside the app is under a call wherever the
  * two meet, whatever z-index it has. A toast is wider than a narrow room list and reaches into the
  * room, so half of it, with its buttons, was under the call. Here it comes after the persisted
- * elements and is over them, also while one of them has the whole window for a dialog of its
- * own. The containers of dialogs and menus are made later or raised by their own rules, and
- * stay over the toasts as before.
+ * elements and is over them. A dialog or menu of the call (its share dialog, its settings) is
+ * drawn by the call, which then covers the whole window (`PersistedElement.setOverlay`): it is to
+ * be over the toasts, as the app's own dialogs are, so the toasts go under the persisted elements
+ * for as long. Only the toasts' container moves: moving the persisted elements' would load the
+ * call's frame again. The containers of dialogs and menus are made later or raised by their own
+ * rules, and stay over the toasts as before.
  */
 export function getOrCreateToastHost(): HTMLDivElement {
     let host = document.getElementById(TOAST_HOST_ID) as HTMLDivElement | null;
@@ -39,8 +43,12 @@ export function getOrCreateToastHost(): HTMLDivElement {
         host = document.createElement("div");
         host.id = TOAST_HOST_ID;
     }
-    // Straight after the persisted elements, wherever either of the two was put since
-    if (master.nextSibling !== host) master.after(host);
+    // Next to the persisted elements, wherever either of the two was put since
+    if (PersistedElement.hasOverlay()) {
+        if (master.previousSibling !== host) master.before(host);
+    } else if (master.nextSibling !== host) {
+        master.after(host);
+    }
     return host;
 }
 
@@ -56,13 +64,20 @@ export default class ToastContainer extends React.Component<EmptyObject, IState>
         };
     }
 
+    // Lattice: moves the toasts under a call that has the whole window, and back over it
+    private stopFollowingOverlay?: () => void;
+
     public componentDidMount(): void {
         ToastStore.sharedInstance().on("update", this.onToastStoreUpdate);
         this.onToastStoreUpdate();
+        this.stopFollowingOverlay = PersistedElement.onOverlayChange(() => {
+            if (document.getElementById(TOAST_HOST_ID)) getOrCreateToastHost();
+        });
     }
 
     public componentWillUnmount(): void {
         ToastStore.sharedInstance().removeListener("update", this.onToastStoreUpdate);
+        this.stopFollowingOverlay?.();
     }
 
     private onToastStoreUpdate = (): void => {

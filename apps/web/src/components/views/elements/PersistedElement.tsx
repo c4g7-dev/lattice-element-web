@@ -206,7 +206,30 @@ export default class PersistedElement extends React.Component<IProps> {
             return true;
         }
         PersistedElement.refresh(persistKey);
+        PersistedElement.overlayChanged();
         return true;
+    }
+
+    // Lattice: told whenever a tree starts or stops covering the window
+    private static overlayListeners = new Set<() => void>();
+
+    /**
+     * Lattice: registers what is told whenever a tree starts or stops covering the window (the
+     * toasts go under it while it does, see `getOrCreateToastHost`).
+     * @returns what removes the registration again
+     */
+    public static onOverlayChange(listener: () => void): () => void {
+        PersistedElement.overlayListeners.add(listener);
+        return () => PersistedElement.overlayListeners.delete(listener);
+    }
+
+    /** Lattice: whether a tree covers the window now, for a dialog or menu of its own. */
+    public static hasOverlay(): boolean {
+        return PersistedElement.overlaid.size > 0;
+    }
+
+    private static overlayChanged(): void {
+        for (const listener of PersistedElement.overlayListeners) listener();
     }
 
     // InterCom: told when a tree loses the whole window without having been asked to give it back
@@ -227,7 +250,9 @@ export default class PersistedElement extends React.Component<IProps> {
     }
 
     private static revokeOverlay(persistKey: string): void {
-        if (PersistedElement.overlaid.delete(persistKey)) PersistedElement.overlayRevoked.get(persistKey)?.();
+        if (!PersistedElement.overlaid.delete(persistKey)) return;
+        PersistedElement.overlayRevoked.get(persistKey)?.();
+        PersistedElement.overlayChanged();
     }
 
     public static isOverlay(persistKey: string): boolean {
