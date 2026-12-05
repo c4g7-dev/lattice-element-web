@@ -194,7 +194,7 @@ export function WhatsNewView({ vm }: Readonly<{ vm: WhatsNewViewModel }>): JSX.E
                     {_t("intercom|whats_new|full_notes")}
                     <ChevronRightIcon width="18px" height="18px" aria-hidden />
                 </a>
-                <Button size="sm" kind="primary" autoFocus onClick={vm.onDismiss}>
+                <Button size="md" kind="primary" autoFocus onClick={vm.onDismiss}>
                     {_t("intercom|whats_new|got_it")}
                 </Button>
             </footer>
