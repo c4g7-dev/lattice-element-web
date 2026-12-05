@@ -417,7 +417,7 @@ describe("with files", () => {
             fs.writeFileSync(launcher, "#!/bin/sh\n", { mode: 0o755 });
             expect(relaunchCommand(exec, argv, { INTERCOM_LAUNCHER: launcher })).toEqual({
                 execPath: launcher,
-                args: [],
+                args: ["--profile", "work"],
             });
             expect(
                 relaunchCommand(exec, argv, {
@@ -425,6 +425,34 @@ describe("with files", () => {
                     INTERCOM_LAUNCHER_ARGS: "--profile\nwork\nintercom://x\n",
                 }),
             ).toEqual({ execPath: launcher, args: ["--profile", "work"] });
+        });
+
+        it("keeps the app hidden after an update on launch through a launcher that does not pass its arguments on", () => {
+            const launcher = path.join(tmp, "intercom-launcher");
+            fs.writeFileSync(launcher, "#!/bin/sh\n", { mode: 0o755 });
+            // As ~/.local/bin/intercom starts it at login: its own switches first, then what it was given
+            const atLogin = [
+                exec,
+                "--ozone-platform-hint=auto",
+                "--password-store=basic",
+                "--disable-quic",
+                "--hidden",
+            ];
+            expect(relaunchCommand(exec, atLogin, { INTERCOM_LAUNCHER: launcher })).toEqual({
+                execPath: launcher,
+                args: ["--hidden"],
+            });
+            const withProfile = [exec, "--disable-quic", "--profile-dir=/tmp/p", "--no-update", "--profile", "work"];
+            expect(relaunchCommand(exec, withProfile, { INTERCOM_LAUNCHER: launcher }).args).toEqual([
+                "--profile-dir=/tmp/p",
+                "--no-update",
+                "--profile",
+                "work",
+            ]);
+            // What the launcher says it was given is taken as it is
+            expect(
+                relaunchCommand(exec, atLogin, { INTERCOM_LAUNCHER: launcher, INTERCOM_LAUNCHER_ARGS: "" }).args,
+            ).toEqual([]);
         });
 
         it("does without a launcher that is not there, not executable or not an absolute path", () => {

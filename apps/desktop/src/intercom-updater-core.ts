@@ -293,10 +293,36 @@ export function relaunchCommand(
     const launcher = env.INTERCOM_LAUNCHER;
     if (launcher && path.isAbsolute(launcher) && isExecutableFile(launcher)) {
         const given = env.INTERCOM_LAUNCHER_ARGS;
-        const args = given === undefined ? [] : given.split("\n").filter(Boolean);
+        // A launcher that does not say what it was given adds its own switches itself, which are
+        // not to be passed twice; Lattice's own switches it cannot know are kept, or an app started
+        // with --hidden at login would open its window after an update on launch
+        const args = given === undefined ? appSwitches(argv.slice(1)) : given.split("\n").filter(Boolean);
         return { execPath: launcher, args: args.filter((a) => !ONE_SHOT_ARG.test(a)) };
     }
     return { execPath, args: argv.slice(1).filter((a) => !ONE_SHOT_ARG.test(a)) };
+}
+
+/** Lattice's switches that change how it starts, from args.ts: the flags, and those with a value. */
+const APP_FLAGS = new Set(["--hidden", "--no-update"]);
+const APP_SWITCHES_WITH_VALUE = new Set(["--profile", "--profile-dir"]);
+
+/** The switches of {@link APP_FLAGS} and {@link APP_SWITCHES_WITH_VALUE} among `args`, with their values. */
+function appSwitches(args: string[]): string[] {
+    const kept: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        const name = arg.split("=", 1)[0];
+        if (APP_FLAGS.has(arg)) {
+            kept.push(arg);
+        } else if (APP_SWITCHES_WITH_VALUE.has(name)) {
+            if (arg.includes("=")) {
+                kept.push(arg);
+            } else if (i + 1 < args.length) {
+                kept.push(arg, args[++i]);
+            }
+        }
+    }
+    return kept;
 }
 
 function isExecutableFile(file: string): boolean {
