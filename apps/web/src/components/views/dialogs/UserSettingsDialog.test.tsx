@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import React, { type ReactElement } from "react";
 import { vi, describe, it, expect, beforeEach, type MockedObject } from "vitest";
-import { render, screen, waitFor } from "test-utils-rtl";
+import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import { ClientEvent, MatrixEvent, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import {
     getMockClientWithEventEmitter,
@@ -281,6 +281,64 @@ describe("<UserSettingsDialog />", () => {
 
         await waitFor(() => {
             expect(container.querySelector(".mx_SettingsDialog_tabLabelsAlert")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("Lattice: the whole window", () => {
+        it("groups the menu under User settings, App settings and Lattice, Lattice's tab last", () => {
+            SdkConfig.add({ show_labs_settings: true });
+            const { container } = render(getComponent());
+
+            const menu = [...container.querySelectorAll(".mx_TabbedView_tabHeading, .mx_TabbedView_tabLabel")];
+            expect(menu.map((item) => (item.getAttribute("role") === "tab" ? "" : "# ") + item.textContent)).toEqual([
+                "# User settings",
+                "Account",
+                "Devices",
+                "Appearance",
+                "Notifications",
+                "Preferences",
+                "Keyboard",
+                "Sidebar",
+                "Security & Privacy",
+                "Encryption",
+                "# App settings",
+                "Labs",
+                "Help & About",
+                "# Lattice",
+                "Lattice",
+            ]);
+        });
+
+        it("shows the tab's name above it, and is still named after the settings", () => {
+            render(getComponent({ initialTabId: UserTab.Appearance }));
+
+            expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toHaveClass(
+                "mx_TabbedView_panelTitle",
+            );
+            expect(screen.getByRole("dialog")).toHaveAccessibleName("Settings: Appearance");
+        });
+
+        it("closes on Escape once it has gone", () => {
+            vi.useFakeTimers();
+            try {
+                const onFinished = vi.fn();
+                const { container } = render(getComponent({ onFinished }));
+                expect(container.querySelector(".mx_UserSettingsDialog")).toHaveClass("mx_SettingsLayer");
+                act(() => {
+                    vi.advanceTimersByTime(150);
+                });
+                expect(container.querySelector(".mx_UserSettingsDialog")).toHaveClass("mx_SettingsLayer_open");
+
+                fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+                expect(container.querySelector(".mx_UserSettingsDialog")).toHaveClass("mx_SettingsLayer_closing");
+                expect(onFinished).not.toHaveBeenCalled();
+                act(() => {
+                    vi.advanceTimersByTime(150);
+                });
+                expect(onFinished).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
         });
     });
 });

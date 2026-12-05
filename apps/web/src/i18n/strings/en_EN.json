@@ -1389,6 +1389,9 @@
         },
         "settings": {
             "dialog_title": "<strong>Settings:</strong> Lattice",
+            "group_app": "App settings",
+            "group_lattice": "Lattice",
+            "group_user": "User settings",
             "title": "Lattice"
         },
         "updater": {

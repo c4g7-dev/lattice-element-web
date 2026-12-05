@@ -9,6 +9,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React from "react";
+import classNames from "classnames";
 import { RoomEvent, type Room, RoomStateEvent, type MatrixEvent, EventType } from "matrix-js-sdk/src/matrix";
 import {
     AdminIcon,
@@ -48,12 +49,16 @@ import { type SDKContextClass } from "../../../contexts/SDKContextClass";
 import { RoomSettingsTab } from "./RoomSettingsDialog-tab.ts";
 import SdkConfig from "../../../SdkConfig";
 import { hasRolesTab, RolesSettingsTab } from "../../../intercom/roles/RolesSettingsTab";
+import { SETTINGS_LAYER_ICONS_ONLY_BELOW, useSettingsLayer } from "../../../intercom/settings/SettingsLayer";
+import { roomSettingsHeading } from "../../../intercom/settings/SettingsMenuHeadings";
 
 interface IProps {
     roomId: string;
     onFinished: (success?: boolean) => void;
     initialTabId?: RoomSettingsTab;
     sdkContext: SDKContextClass;
+    // Lattice: the classes of the full-window layer (see WrappedRoomSettingsDialog)
+    layerClassName?: string;
 }
 
 interface IState {
@@ -247,7 +252,7 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
         return (
             <SDKContext.Provider value={this.props.sdkContext}>
                 <BaseDialog
-                    className="mx_RoomSettingsDialog"
+                    className={classNames("mx_RoomSettingsDialog", this.props.layerClassName)}
                     hasCancel={true}
                     onFinished={this.props.onFinished}
                     title={_t("room_settings|title", { roomName })}
@@ -258,6 +263,8 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
                             activeTabId={this.state.activeTabId}
                             screenName="RoomSettings"
                             onChange={this.onTabChange}
+                            tabHeading={roomSettingsHeading(this.state.room)}
+                            labelsHiddenBelow={SETTINGS_LAYER_ICONS_ONLY_BELOW}
                         />
                     </div>
                 </BaseDialog>
@@ -266,10 +273,14 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
     }
 }
 
-const WrappedRoomSettingsDialog: React.FC<IProps> = (props) => (
-    <ErrorBoundary>
-        <RoomSettingsDialog {...props} />
-    </ErrorBoundary>
-);
+const WrappedRoomSettingsDialog: React.FC<IProps> = (props) => {
+    // Lattice: the whole window, the menu down the side under the room's name
+    const layer = useSettingsLayer(props.onFinished);
+    return (
+        <ErrorBoundary>
+            <RoomSettingsDialog {...props} onFinished={layer.close} layerClassName={layer.className} />
+        </ErrorBoundary>
+    );
+};
 
 export default WrappedRoomSettingsDialog;

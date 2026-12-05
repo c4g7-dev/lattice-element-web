@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "test-utils-rtl";
+import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import {
     EventTimeline,
     EventType,
@@ -27,6 +27,8 @@ import MatrixClientContext from "../../../contexts/MatrixClientContext";
 import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
 import DMRoomMap from "../../../utils/DMRoomMap";
+import defaultDispatcher from "../../../dispatcher/dispatcher";
+import { Action } from "../../../dispatcher/actions";
 
 describe("<RoomSettingsDialog />", () => {
     const userId = "@alice:server.org";
@@ -179,6 +181,55 @@ describe("<RoomSettingsDialog />", () => {
             fireEvent.click(screen.getByText("Polls"));
 
             expect(container.querySelector(".mx_SettingsTab")).toMatchSnapshot();
+        });
+    });
+
+    describe("Lattice: the whole window", () => {
+        it("shows the room's name above the menu, and is still named after the settings", () => {
+            const { container } = getComponent();
+
+            const list = container.querySelector("[role=tablist]")!;
+            expect(list.firstElementChild).toHaveClass("mx_TabbedView_tabHeading");
+            expect(list.firstElementChild).toHaveTextContent(room.name);
+            expect(container.querySelectorAll(".mx_TabbedView_tabHeading")).toHaveLength(1);
+            expect(screen.getByRole("dialog")).toHaveAccessibleName(`Room Settings - ${room.name}`);
+        });
+
+        it("closes on Escape once it has gone", () => {
+            vi.useFakeTimers();
+            try {
+                const onFinished = vi.fn();
+                const { container } = getComponent(onFinished);
+                expect(container.querySelector(".mx_RoomSettingsDialog")).toHaveClass("mx_SettingsLayer");
+
+                fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+                expect(container.querySelector(".mx_RoomSettingsDialog")).toHaveClass("mx_SettingsLayer_closing");
+                expect(onFinished).not.toHaveBeenCalled();
+                act(() => {
+                    vi.advanceTimersByTime(150);
+                });
+                expect(onFinished).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it("passes on what a tab closes it with", () => {
+            vi.useFakeTimers();
+            try {
+                const onFinished = vi.fn();
+                getComponent(onFinished);
+                // The room's view went away under the settings (the room was left)
+                act(() => {
+                    defaultDispatcher.dispatch({ action: Action.ViewHomePage }, true);
+                });
+                act(() => {
+                    vi.advanceTimersByTime(150);
+                });
+                expect(onFinished).toHaveBeenCalledWith(true);
+            } finally {
+                vi.useRealTimers();
+            }
         });
     });
 });

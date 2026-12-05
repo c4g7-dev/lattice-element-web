@@ -1,0 +1,371 @@
+/*
+Copyright 2026 InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * Full-window settings (src/intercom/settings/): User, Space and Room settings take the whole window
+ * rather than a popup over the app. On the left a darker surface with the menu against its right
+ * edge; on the right the tab, at most 740 px wide, scrolling on its own; a round close button at the
+ * top right with "ESC" under it.
+ *
+ * They are still BaseDialogs opened as Modal's static dialog: the wrapper, frame and box of the
+ * dialog give way to its root, `.mx_SettingsLayer`, which fills the window. The dialog's own title
+ * stays as its accessible name and is only hidden from sight: the menu says where one is.
+ */
+
+/* --- The layer -------------------------------------------------------------------------- */
+
+/* No backdrop: there is nothing around the layer to dim or to click */
+.mx_Dialog_wrapper:has(> .mx_Dialog_border > .mx_Dialog > .mx_SettingsLayer) > .mx_Dialog_background {
+    display: none;
+}
+
+:root:root .mx_Dialog_border:has(> .mx_Dialog > .mx_SettingsLayer) {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+}
+
+:root:root .mx_Dialog:has(> .mx_SettingsLayer) {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+}
+
+:root:root .mx_SettingsLayer {
+    /* Worked out here, under the body that holds the custom theme's colours */
+    --ic-settings-sidebar-bg: var(--roomlist-background-color, var(--cpd-color-bg-subtle-secondary));
+    --ic-settings-content-bg: var(--timeline-background-color, var(--cpd-color-bg-canvas-default));
+    --ic-settings-menu-width: 220px;
+    --ic-settings-top: 60px;
+    --ic-settings-close-size: 36px;
+    --ic-settings-close-inset: 20px;
+
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    color: var(--cpd-color-text-primary);
+    background-color: var(--ic-settings-content-bg);
+    animation: mx_SettingsLayer_in 150ms cubic-bezier(0, 0, 0.2, 1) both;
+
+    &.mx_SettingsLayer_closing {
+        animation: mx_SettingsLayer_out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+        pointer-events: none;
+    }
+}
+
+@keyframes mx_SettingsLayer_in {
+    from {
+        opacity: 0;
+        transform: scale(1.03);
+    }
+}
+
+@keyframes mx_SettingsLayer_out {
+    to {
+        opacity: 0;
+        transform: scale(1.03);
+    }
+}
+
+@keyframes mx_SettingsLayer_fadeIn {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes mx_SettingsLayer_fadeOut {
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion) {
+    :root:root .mx_SettingsLayer {
+        animation-name: mx_SettingsLayer_fadeIn;
+
+        &.mx_SettingsLayer_closing {
+            animation-name: mx_SettingsLayer_fadeOut;
+        }
+    }
+}
+
+/* The dialog's title ("Settings: Account") names it for screen readers, out of sight */
+:root:root .mx_SettingsLayer > .mx_Dialog_header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+:root:root .mx_SettingsLayer > .mx_SettingsDialog_content,
+:root:root .mx_SettingsLayer > .mx_SpaceSettingsDialog_content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+/* The menu on the left, the tab on the right */
+:root:root .mx_SettingsLayer .mx_TabbedView {
+    position: static;
+    inset: auto;
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    margin: 0;
+    padding: 0;
+}
+
+/* --- The menu --------------------------------------------------------------------------- */
+
+/* A third of the window, at least the menu's width, the menu against its right edge */
+:root:root .mx_SettingsLayer .mx_TabbedView_tabLabels {
+    position: static;
+    flex: 1 1 0;
+    min-width: max-content;
+    width: auto;
+    max-width: none;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin: 0;
+    padding: var(--ic-settings-top) var(--cpd-space-2x) var(--ic-settings-top) var(--cpd-space-5x);
+    overflow-y: auto;
+    background-color: var(--ic-settings-sidebar-bg);
+    border-inline-end: var(--cpd-border-width-1) solid var(--roomlist-separator-color, var(--cpd-color-gray-400));
+    /* Rows on this surface, as the room list's: one step lighter when pointed at, two when open */
+    --cpd-color-bg-action-tertiary-hovered: var(--cpd-color-gray-200);
+    --cpd-color-bg-action-tertiary-selected: var(--cpd-color-gray-400);
+}
+
+:root:root .mx_SettingsLayer .mx_TabbedView_tabLabel,
+:root:root .mx_SettingsLayer .mx_TabbedView_tabHeading {
+    flex: none;
+    box-sizing: border-box;
+    width: var(--ic-settings-menu-width);
+}
+
+:root:root .mx_SettingsLayer .mx_TabbedView_tabLabel {
+    min-block-size: 36px;
+    border-radius: var(--ic-radius-md, 8px);
+    padding-inline: var(--cpd-space-3x);
+
+    &:hover {
+        background-color: var(--cpd-color-bg-action-tertiary-hovered);
+    }
+
+    &.mx_TabbedView_tabLabel_active {
+        background-color: var(--cpd-color-bg-action-tertiary-selected);
+        color: var(--cpd-color-text-primary);
+    }
+}
+
+/* The heading of a group of tabs: small, in capitals */
+:root:root .mx_SettingsLayer .mx_TabbedView_tabHeading {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-1-5x) var(--cpd-space-3x);
+    margin-block-start: var(--cpd-space-4x);
+    font: var(--cpd-font-body-xs-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--cpd-color-text-secondary);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    &:first-child {
+        margin-block-start: 0;
+    }
+}
+
+/* Space and Room settings: the space's or room's avatar and name */
+.mx_SettingsLayer_roomHeading {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+}
+
+.mx_SettingsLayer_roomAvatar {
+    display: flex;
+    flex: none;
+}
+
+.mx_SettingsLayer_roomName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Encryption's dot (recovery is not set up), at the end of its row */
+:root:root .mx_SettingsLayer .mx_SettingsDialog_tabLabelsAlert::after {
+    top: 50%;
+    right: var(--cpd-space-4x);
+    transform: translateY(-50%);
+}
+
+/* --- The tab ---------------------------------------------------------------------------- */
+
+/* At least twice the menu's share; the tab at most 740 px wide, to the left, under its title */
+:root:root .mx_SettingsLayer .mx_TabbedView_tabPanel {
+    flex: 2 1 0;
+    min-width: 0;
+    margin: 0;
+}
+
+:root:root .mx_SettingsLayer .mx_TabbedView_tabPanelContent {
+    box-sizing: border-box;
+    /* At the right, room for the close button, which stays where it is while the tab scrolls */
+    padding: var(--ic-settings-top) calc(var(--ic-settings-close-size) + 2 * var(--ic-settings-close-inset))
+        var(--cpd-space-20x) var(--cpd-space-10x);
+
+    > * {
+        max-width: 740px;
+    }
+}
+
+:root:root .mx_SettingsLayer .mx_TabbedView .mx_SettingsTab {
+    min-width: 0;
+    padding: 0;
+}
+
+:root:root .mx_SettingsLayer .mx_TabbedView_panelTitle {
+    margin-block-end: var(--cpd-space-6x);
+}
+
+/* --- Close ------------------------------------------------------------------------------ */
+
+:root:root .mx_SettingsLayer > .mx_Dialog_cancelButton {
+    top: var(--ic-settings-top);
+    right: var(--ic-settings-close-inset);
+    box-sizing: border-box;
+    width: var(--ic-settings-close-size);
+    height: var(--ic-settings-close-size);
+    padding: var(--cpd-space-1-5x);
+    border: 2px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 50%;
+    background-color: transparent;
+    transition:
+        background-color 0.1s,
+        border-color 0.1s;
+
+    svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    &:hover {
+        background-color: var(--cpd-color-bg-subtle-secondary);
+        border-color: var(--cpd-color-border-interactive-hovered);
+
+        svg {
+            color: var(--cpd-color-icon-primary);
+        }
+    }
+
+    /* The key that does the same */
+    &::after {
+        content: "ESC";
+        position: absolute;
+        top: calc(100% + var(--cpd-space-2x));
+        left: 50%;
+        transform: translateX(-50%);
+        font: var(--cpd-font-body-xs-semibold);
+        color: var(--cpd-color-text-secondary);
+        pointer-events: none;
+    }
+}
+
+/* Toasts of the tab (Account's "Copied"…) over the tab rather than over the menu */
+:root:root .mx_SettingsLayer > .mx_SettingsDialog_toastContainer {
+    pointer-events: none;
+
+    > * {
+        pointer-events: auto;
+    }
+}
+
+/* --- Narrow windows --------------------------------------------------------------------- */
+
+/* The menu's own width, no more */
+@media (width < 900px) {
+    :root:root .mx_SettingsLayer .mx_TabbedView_tabLabels {
+        flex: none;
+    }
+}
+
+/* Icons only (with their names on pointing), and less room around the tab; SETTINGS_LAYER_ICONS_ONLY_BELOW */
+@media (width < 640px) {
+    :root:root .mx_SettingsLayer {
+        --ic-settings-menu-width: 40px;
+        --ic-settings-close-inset: 12px;
+    }
+
+    :root:root .mx_SettingsLayer .mx_TabbedView_tabLabels {
+        align-items: center;
+        padding-inline: var(--cpd-space-2x);
+    }
+
+    :root:root .mx_SettingsLayer .mx_TabbedView_tabLabel {
+        justify-content: center;
+        padding-inline: 0;
+
+        .mx_TabbedView_tabLabel_text {
+            display: none;
+        }
+
+        svg {
+            margin-right: 0;
+        }
+    }
+
+    /* A group's heading becomes a line between groups; the room's keeps its avatar */
+    :root:root .mx_SettingsLayer .mx_TabbedView_tabHeading {
+        justify-content: center;
+        padding: 0;
+        font-size: 0;
+        min-block-size: var(--cpd-space-4x);
+
+        &:not(:first-child)::before {
+            content: "";
+            inline-size: 100%;
+            border-block-start: var(--cpd-border-width-1) solid var(--cpd-color-separator-secondary);
+        }
+    }
+
+    .mx_SettingsLayer_roomName {
+        display: none;
+    }
+
+    :root:root .mx_SettingsLayer .mx_SettingsDialog_tabLabelsAlert::after {
+        top: var(--cpd-space-1x);
+        right: var(--cpd-space-1x);
+        transform: none;
+    }
+
+    :root:root .mx_SettingsLayer .mx_TabbedView_tabPanelContent {
+        padding-inline-start: var(--cpd-space-5x);
+    }
+}
