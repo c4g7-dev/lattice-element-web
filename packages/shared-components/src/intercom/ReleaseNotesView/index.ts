@@ -9,3 +9,11 @@ export type { NotesBlock, NotesInline, NotesListItem } from "./releaseNotes";
 export { isSafeNotesLink, parseReleaseNotes } from "./releaseNotes";
 export type { ReleaseNotesEntry } from "./ReleaseNotesView";
 export { ReleaseNotesView } from "./ReleaseNotesView";
+export type {
+    HighlightCategory,
+    NotesPicture,
+    ReleaseChange,
+    ReleaseHighlight,
+    ReleaseHighlights,
+} from "./releaseHighlights";
+export { firstNotesPicture, notesPictureFile, parseReleaseHighlights } from "./releaseHighlights";
