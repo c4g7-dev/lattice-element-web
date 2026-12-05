@@ -329,17 +329,28 @@ describe("UrlPreviewGroupViewModel", () => {
         });
 
         it("should limit bundled previews and reveal the rest when the limit is toggled", async () => {
+            // Lattice: three are shown, so a fourth goes over the limit
+            const BUNDLE_PREVIEW_FOUR = {
+                ...BUNDLE_PREVIEW_THREE,
+                "matched_url": "https://example.org/4",
+                "og:url": "https://example.org/4",
+            };
             const { vm, client } = getViewModel({
                 urlPreviewKind: "preferbundled",
                 content: {
                     msgtype: MsgType.Text,
-                    body: `${BUNDLE_PREVIEW_ONE.matched_url} ${BUNDLE_PREVIEW_TWO.matched_url} ${BUNDLE_PREVIEW_THREE.matched_url}`,
-                    [BUNDLED_LINK_PREVIEWS]: [BUNDLE_PREVIEW_ONE, BUNDLE_PREVIEW_TWO, BUNDLE_PREVIEW_THREE],
+                    body: `${BUNDLE_PREVIEW_ONE.matched_url} ${BUNDLE_PREVIEW_TWO.matched_url} ${BUNDLE_PREVIEW_THREE.matched_url} ${BUNDLE_PREVIEW_FOUR.matched_url}`,
+                    [BUNDLED_LINK_PREVIEWS]: [
+                        BUNDLE_PREVIEW_ONE,
+                        BUNDLE_PREVIEW_TWO,
+                        BUNDLE_PREVIEW_THREE,
+                        BUNDLE_PREVIEW_FOUR,
+                    ],
                 },
             });
             const msg = document.createElement("div");
             msg.innerHTML =
-                '<a href="https://example.org/1">Test1</a><a href="https://example.org/2">Test2</a><a href="https://example.org/3">Test3</a>';
+                '<a href="https://example.org/1">Test1</a><a href="https://example.org/2">Test2</a><a href="https://example.org/3">Test3</a><a href="https://example.org/4">Test4</a>';
             await vm.updateEventElement(msg);
 
             let snapshot = vm.getSnapshot();
@@ -349,7 +360,7 @@ describe("UrlPreviewGroupViewModel", () => {
 
             await vm.onTogglePreviewLimit();
             snapshot = vm.getSnapshot();
-            expect(snapshot.previews).toHaveLength(3);
+            expect(snapshot.previews).toHaveLength(4);
             expect(snapshot.previewsLimited).toBe(false);
             expect(client.getUrlPreview).not.toHaveBeenCalled();
         });

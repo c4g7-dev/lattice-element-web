@@ -2,6 +2,7 @@
 
 exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€¦(3) } 1`] = `
 {
+  "additionalBundleContent": undefined,
   "author": undefined,
   "description": undefined,
   "image": undefined,
@@ -16,6 +17,9 @@ exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€
 
 exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€¦(4) } 1`] = `
 {
+  "additionalBundleContent": {
+    "og:site_name": "Site name",
+  },
   "author": undefined,
   "description": undefined,
   "image": undefined,
@@ -30,6 +34,7 @@ exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€
 
 exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€¦(4) } 2`] = `
 {
+  "additionalBundleContent": undefined,
   "author": undefined,
   "description": undefined,
   "image": undefined,
@@ -44,6 +49,9 @@ exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€
 
 exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€¦(4) } 3`] = `
 {
+  "additionalBundleContent": {
+    "og:site_name": "Cool site",
+  },
   "author": undefined,
   "description": undefined,
   "image": undefined,
@@ -58,6 +66,10 @@ exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€
 
 exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€¦(7) } 1`] = `
 {
+  "additionalBundleContent": {
+    "og:image:height": "500",
+    "og:image:width": 500,
+  },
   "author": undefined,
   "description": undefined,
   "image": {
@@ -82,6 +94,10 @@ exports[`UrlPreviewFetcher > handles different kinds of opengraph responses { â€
 
 exports[`UrlPreviewFetcher > should preview a URL with media 1`] = `
 {
+  "additionalBundleContent": {
+    "og:image:height": 128,
+    "og:image:width": 128,
+  },
   "author": undefined,
   "description": undefined,
   "image": {

@@ -5,6 +5,9 @@ exports[`UrlPreviewGroupViewModel > should deduplicate multiple versions of the 
   "overPreviewLimit": false,
   "previews": [
     {
+      "additionalBundleContent": {
+        "og:site_name": "Example.org",
+      },
       "author": undefined,
       "description": "This is a description",
       "image": undefined,
@@ -35,6 +38,9 @@ exports[`UrlPreviewGroupViewModel > should handle being hidden and shown by the 
   "overPreviewLimit": false,
   "previews": [
     {
+      "additionalBundleContent": {
+        "og:site_name": "Example.org",
+      },
       "author": undefined,
       "description": "This is a description",
       "image": undefined,
@@ -74,6 +80,10 @@ exports[`UrlPreviewGroupViewModel > should ignore media when mediaVisible is fal
   "overPreviewLimit": false,
   "previews": [
     {
+      "additionalBundleContent": {
+        "og:image:height": 128,
+        "og:image:width": 128,
+      },
       "author": undefined,
       "description": undefined,
       "image": undefined,
@@ -95,6 +105,9 @@ exports[`UrlPreviewGroupViewModel > should preview a single valid URL 1`] = `
   "overPreviewLimit": false,
   "previews": [
     {
+      "additionalBundleContent": {
+        "og:site_name": "Example.org",
+      },
       "author": undefined,
       "description": "This is a description",
       "image": undefined,
