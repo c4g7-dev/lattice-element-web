@@ -17,6 +17,7 @@ import classNames from "classnames";
 import styles from "./CallEventTileView.module.css";
 import { type ViewModel, useViewModel } from "../../core/viewmodel";
 import { useI18n } from "../../core/i18n/i18nContext";
+import { _td } from "../../core/i18n/i18n";
 import { type RenderIntercomAvatar, renderIntercomAvatar } from "../IntercomAvatar/IntercomAvatar";
 import { type CallTileState, callTileTitle, formatCallClock, stackCallParticipants } from "./callTile";
 
@@ -84,12 +85,12 @@ const ICONS = {
 };
 
 const BUTTON_LABELS = {
-    join: "intercom|call_tile|join",
-    leave: "intercom|call_tile|leave",
-    accept: "intercom|call_tile|accept",
-    decline: "intercom|call_tile|decline",
-    call_back: "intercom|call_tile|call_back",
-} as const;
+    join: _td("intercom|call_tile|join"),
+    leave: _td("intercom|call_tile|leave"),
+    accept: _td("intercom|call_tile|accept"),
+    decline: _td("intercom|call_tile|decline"),
+    call_back: _td("intercom|call_tile|call_back"),
+};
 
 /** The time since `startedAt`, counted anew every second. */
 function useElapsed(startedAt: number | undefined): number | undefined {

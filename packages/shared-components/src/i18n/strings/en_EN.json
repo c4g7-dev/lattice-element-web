@@ -269,7 +269,6 @@
                 "now": "now",
                 "open_diagnostics": "Open diagnostics",
                 "packet_loss": "Packet loss",
-                "percent": "%(value)s %",
                 "ping": "Ping",
                 "poor": "Poor",
                 "received": "Received",

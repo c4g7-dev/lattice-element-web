@@ -133,6 +133,24 @@ interface ConnectionPopoverProps {
     onOpenDiagnostics: () => void;
 }
 
+/**
+ * A percentage to one decimal in the user's locale, with the sign set apart from the number as
+ * Lattice writes it ("0.3 %"). Where the locale already puts a space there, or the sign first, it
+ * is left as the locale has it.
+ */
+function formatPercent(value: number, language: string): string {
+    const parts = new Intl.NumberFormat(language, {
+        style: "percent",
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    }).formatToParts(value / 100);
+    return parts
+        .map((part, i) =>
+            part.type === "percentSign" && i > 0 && parts[i - 1].type !== "literal" ? ` ${part.value}` : part.value,
+        )
+        .join("");
+}
+
 /** The details of the call's connection, in a card over the user panel. */
 export function ConnectionPopover({
     id,
@@ -143,10 +161,9 @@ export function ConnectionPopover({
     connection,
     onOpenDiagnostics,
 }: Readonly<ConnectionPopoverProps>): JSX.Element {
-    const { translate: _t } = useI18n();
+    const { translate: _t, language } = useI18n();
     const ms = (value: number): string => _t("intercom|user_panel|connection|ms", { value: Math.round(value) });
-    const percent = (value: number): string =>
-        _t("intercom|user_panel|connection|percent", { value: value.toFixed(1) });
+    const percent = (value: number): string => formatPercent(value, language);
     const bitrate = (value: number): string =>
         value >= 1_000_000
             ? _t("intercom|user_panel|connection|mbps", { value: (value / 1_000_000).toFixed(1) })
