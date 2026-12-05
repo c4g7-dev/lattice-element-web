@@ -46,6 +46,7 @@ import { installPushToTalkKey } from "../../intercom/PushToTalkKey";
 import { VoiceStateStore, VoiceStateStoreEvent } from "../../intercom/VoiceStateStore";
 import { type VoiceState } from "../../intercom/VoiceState";
 import { startWhatsNew, tellUpdaterWhenOnline } from "../../intercom/updater/WhatsNew";
+import { startInviteDeepLinks } from "../../intercom/invites/InviteDeepLinks";
 import { IPCManager } from "./IPCManager";
 import { _t } from "../../languageHandler";
 import { BadgeOverlayRenderer } from "../../favicon";
@@ -212,6 +213,8 @@ export default class ElectronPlatform extends BasePlatform {
         // InterCom: what is new, once after an update; and the network coming back, as a reason to look
         startWhatsNew();
         tellUpdaterWhenOnline();
+        // Lattice: `lattice://invite?url=…` opens "Join with an invite link"
+        startInviteDeepLinks();
 
         this.electron.on("openDesktopCapturerSourcePicker", async () => {
             const { finished } = Modal.createDialog(DesktopCapturerSourcePicker);

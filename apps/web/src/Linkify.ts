@@ -33,6 +33,8 @@ import { Action } from "./dispatcher/actions";
 import { type ViewUserPayload } from "./dispatcher/payloads/ViewUserPayload";
 import { type ViewRoomPayload } from "./dispatcher/payloads/ViewRoomPayload";
 import { MatrixClientPeg } from "./MatrixClientPeg";
+import { openInviteLinkFromClick } from "./intercom/invites/InviteLinkClicks";
+import { isLatticeInviteLink } from "./intercom/invites/InviteLinks";
 
 const COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 const MEDIA_API_MXC_REGEX = /\/_matrix\/media\/r0\/(?:download|thumbnail)\/(.+?)\/(.+?)(?:[?/]|$)/;
@@ -185,6 +187,15 @@ function onAliasClick(event: MouseEvent, roomAlias: string): void {
  * @returns Event listenenrs compatible with linkifyjs.
  */
 function urlEventListeners(href: string): LinkEventListener {
+    // Lattice: an invite link opens "Join with an invite link" rather than the browser
+    if (isLatticeInviteLink(href)) {
+        return {
+            click: function (e: MouseEvent) {
+                e.preventDefault();
+                openInviteLinkFromClick(href);
+            },
+        };
+    }
     // intercept local permalinks to users and show them like userids (in userinfo of current room)
     try {
         const permalink = parsePermalink(href);

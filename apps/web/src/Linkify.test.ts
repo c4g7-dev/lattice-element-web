@@ -10,10 +10,11 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, it, expect, vi } from "vitest";
 
-import { roomAliasEventListeners, transformTags, userIdEventListeners } from "./Linkify";
+import { LinkedTextConfiguration, roomAliasEventListeners, transformTags, userIdEventListeners } from "./Linkify";
 import dispatcher from "./dispatcher/dispatcher";
 import { Action } from "./dispatcher/actions";
 import * as permalinkUtils from "./utils/permalinks/Permalinks";
+import * as inviteLinkClicks from "./intercom/invites/InviteLinkClicks";
 
 describe("linkify-matrix", () => {
     describe("roomalias plugin", () => {
@@ -53,6 +54,17 @@ describe("linkify-matrix", () => {
                 }),
             );
         });
+    });
+
+    it("opens a Lattice invite link in the app", () => {
+        const opened = vi.spyOn(inviteLinkClicks, "openInviteLinkFromClick").mockReturnValue(true);
+        const handlers = LinkedTextConfiguration.urlListener("https://matrix.example.org/invite/Ab3dE9xY");
+        const event = new MouseEvent("click");
+        event.preventDefault = vi.fn();
+        handlers!.click(event);
+        expect(event.preventDefault).toHaveBeenCalled();
+        expect(opened).toHaveBeenCalledWith("https://matrix.example.org/invite/Ab3dE9xY");
+        opened.mockRestore();
     });
 
     it("keeps application permalinks local", () => {
