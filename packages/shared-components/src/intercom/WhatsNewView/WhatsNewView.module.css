@@ -44,7 +44,8 @@
     height: auto;
     max-height: 280px;
     object-fit: cover;
-    object-position: center;
+    /* The release's pictures are screenshots, which say most at their top: a tall one shows its top */
+    object-position: center top;
     border-bottom: var(--cpd-border-width-1) solid var(--whats-new-hairline);
     user-select: none;
 }
