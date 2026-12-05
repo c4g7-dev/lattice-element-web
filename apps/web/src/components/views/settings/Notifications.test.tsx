@@ -317,6 +317,8 @@ describe("<Notifications />", () => {
         }),
         setAccountData: vi.fn(),
         sendReadReceipt: vi.fn(),
+        // Lattice: Mark as read moves the fully read marker too (utils/notifications.ts)
+        setRoomReadMarkers: vi.fn().mockResolvedValue({}),
         supportsThreads: vi.fn().mockReturnValue(true),
         isInitialSyncComplete: vi.fn().mockReturnValue(false),
         addPushRule: vi.fn().mockResolvedValue({}),
