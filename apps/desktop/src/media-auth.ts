@@ -7,6 +7,8 @@ Please see LICENSE files in the repository root for full details.
 
 import { type BrowserWindow, ipcMain, session } from "electron";
 
+import { withYouTubeEmbedReferer } from "./intercom-embed-referer.js";
+
 /**
  * Check for feature support from the server.
  * This requires asking the renderer process for supported versions.
@@ -77,6 +79,11 @@ export function setupMediaAuth(window: BrowserWindow): void {
 
     session.defaultSession.webRequest.onBeforeSendHeaders(async (req, callback) => {
         try {
+            // Lattice: YouTube's player in a link card names the app as its Referer (a session has
+            // one such handler, so it is here), see intercom-embed-referer.ts
+            const embedHeaders = withYouTubeEmbedReferer(req);
+            if (embedHeaders) return callback({ requestHeaders: embedHeaders });
+
             const url = new URL(req.url);
             if (!url.pathname.startsWith("/_matrix/client/v1/media")) {
                 return callback({}); // invoke unmodified
