@@ -49,6 +49,7 @@ import { type OpenSpotlightPayload } from "../../../dispatcher/payloads/OpenSpot
 import { useSettingValue } from "../../../hooks/useSettings.ts";
 import { UIFeature } from "../../../settings/UIFeature.ts";
 import SpacePillButton from "../../structures/SpacePillButton.tsx";
+import { showJoinInviteDialog } from "../../../intercom/invites/JoinInviteDialog";
 
 /**
  * Creates a space.
@@ -282,6 +283,11 @@ const SpaceCreateMenu: React.FC<{
         });
     };
 
+    const onJoinWithLinkClick = (): void => {
+        onFinished();
+        showJoinInviteDialog();
+    };
+
     let body;
     if (visibility === null) {
         body = (
@@ -302,11 +308,17 @@ const SpaceCreateMenu: React.FC<{
                     onClick={() => setVisibility(Visibility.Private)}
                 />
 
-                {supportsSpaceFiltering && (
-                    <AccessibleButton kind="primary_outline" onClick={onSearchClick}>
-                        {_t("create_space|search_public_button")}
+                {/* Lattice: joining a space someone sent an invite link to sits beside searching */}
+                <div className="mx_SpaceCreateMenu_otherWays">
+                    {supportsSpaceFiltering && (
+                        <AccessibleButton kind="primary_outline" onClick={onSearchClick}>
+                            {_t("create_space|search_public_button")}
+                        </AccessibleButton>
+                    )}
+                    <AccessibleButton kind="primary_outline" onClick={onJoinWithLinkClick}>
+                        {_t("intercom|invites|join_title")}
                     </AccessibleButton>
-                )}
+                </div>
             </React.Fragment>
         );
     } else {
