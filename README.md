@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Lattice fork** (formerly InterCom) — see https://github.com/c4g7-dev/InterCom. Not affiliated with or endorsed by Element.
+> **Lattice fork** (formerly InterCom) — see https://github.com/c4g7-dev/Lattice. Not affiliated with or endorsed by Element.
 >
 > The `intercom` branch rebrands Element Web / Desktop as Lattice and adds a flat theme, Discord-like
 > channels, call pop-out windows, screen share audio capture, hardware video decoding, a self-updater

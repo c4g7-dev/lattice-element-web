@@ -35,10 +35,11 @@ see was renamed. What stays, so that an update is an update and nobody is signed
   bindings, pinned taskbar icons, the autostart entry and firewall rules point to it.
 - The version numbers: 1.12.35-intercom.N. Every install compares them, old ones can read
   nothing else, and the tags are what the releases are found by.
-- The releases' repository, github.com/c4g7-dev/InterCom, for now: installs up to .14 take a
-  release's files only from URLs under that name. From .15 on the app takes them under
-  c4g7-dev/Lattice as well (UPDATE_REPOS in src/intercom-updater-core.ts), so the repository can
-  be renamed once the installs out there are that new.
+- The releases' repository was github.com/c4g7-dev/InterCom until 1.12.36-intercom.20 and is
+  c4g7-dev/Lattice since; GitHub redirects the old name. Installs up to .14 take a release's
+  files only from URLs under the old name and find no update since the rename. From .15 on the
+  app takes them under either name (UPDATE_REPOS in src/intercom-updater-core.ts); from .21 on it
+  asks under the new one.
 - The files of a release exist under both names (Lattice-…, InterCom-…) for as long as there are
   installs that look for the old one; the app takes Lattice-… where it is there.
 
@@ -126,7 +127,7 @@ except that the diagnostics log names the files that were taken and those that w
 Updates
 -------
 
-A release build updates itself from the releases of github.com/c4g7-dev/InterCom
+A release build updates itself from the releases of github.com/c4g7-dev/Lattice
 (src/intercom-updater.ts, src/intercom-updater-core.ts). It asks the GitHub API for the releases
 30 s after it started and every 6 hours, takes the newest tag of the form v<Element
 version>-intercom.<n> (drafts, pre-releases and the android-v… releases are passed over), downloads
