@@ -5,4 +5,13 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
+export type {
+    WhatsNewCategory,
+    WhatsNewEarlierRelease,
+    WhatsNewItem,
+    WhatsNewSection,
+    WhatsNewViewActions,
+    WhatsNewViewModel,
+    WhatsNewViewSnapshot,
+} from "./WhatsNewView";
 export { WhatsNewView } from "./WhatsNewView";
