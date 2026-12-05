@@ -17,6 +17,8 @@ import type { UserWidget } from "../utils/WidgetUtils-types.ts";
 import { type MediaPreviewConfig } from "./media_preview.ts";
 import { type INVITE_RULES_ACCOUNT_DATA_TYPE, type InviteConfigAccountData } from "./invite-rules.ts";
 import type { LatticeMemberRolesContent, LatticeRolesContent } from "../intercom/roles/LatticeRoles.ts";
+import type { LatticeWelcomeContent } from "../intercom/welcome/LatticeWelcome.ts";
+import type { WelcomeSeenContent } from "../intercom/welcome/WelcomeSeen.ts";
 
 // Extend Matrix JS SDK types via Typescript declaration merging to support unspecced event fields and types
 declare module "matrix-js-sdk/src/types" {
@@ -55,6 +57,8 @@ declare module "matrix-js-sdk/src/types" {
         // Lattice's roles (spec-roles.md)
         "io.lattice.roles": LatticeRolesContent;
         "io.lattice.member_roles": LatticeMemberRolesContent;
+        // Lattice's welcome screen of a space (spec-welcome.md)
+        "io.lattice.welcome": LatticeWelcomeContent;
     }
 
     export interface TimelineEvents {
@@ -100,6 +104,9 @@ declare module "matrix-js-sdk/src/types" {
 
         // Indicate whether recovery is enabled or disabled
         "io.element.recovery": { enabled: boolean };
+
+        // Lattice: the spaces whose welcome screens were seen (spec-welcome.md)
+        "io.lattice.welcome_seen": WelcomeSeenContent;
     }
 
     export interface AudioContent {
