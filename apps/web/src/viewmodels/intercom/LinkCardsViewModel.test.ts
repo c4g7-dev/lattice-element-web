@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import type { UrlPreview } from "shared-types";
@@ -70,6 +70,10 @@ describe("LinkCardsViewModel", () => {
     beforeEach(() => {
         previews = new FakePreviews();
         store = new MiniPlayerStore(new MatrixDispatcher(), () => null as unknown as MatrixClient);
+    });
+
+    afterEach(() => {
+        store.dispose();
     });
 
     const make = (visible = true, canHide = false): LinkCardsViewModel =>

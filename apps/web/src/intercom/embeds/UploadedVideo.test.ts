@@ -51,6 +51,7 @@ describe("handOffUploadedVideo", () => {
     });
 
     afterEach(() => {
+        store.dispose();
         vi.restoreAllMocks();
     });
 

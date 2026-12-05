@@ -8,8 +8,7 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventEmitter } from "events";
-import { type MatrixClient, type Room, RoomEvent } from "matrix-js-sdk/src/matrix";
+import { type MatrixClient, type Room, RoomEvent, TypedEventEmitter } from "matrix-js-sdk/src/matrix";
 
 import { MatrixDispatcher } from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
@@ -30,17 +29,21 @@ const video = (eventId: string, link = "https://youtu.be/aB3_-xY9zQw", roomId = 
 
 describe("MiniPlayerStore", () => {
     let dispatcher: MatrixDispatcher;
-    let client: EventEmitter;
+    let client: TypedEventEmitter<
+        RoomEvent.MyMembership,
+        { [RoomEvent.MyMembership]: (room: Room, membership: string) => void }
+    >;
     let store: MiniPlayerStore;
 
     beforeEach(() => {
         vi.useFakeTimers();
         dispatcher = new MatrixDispatcher();
-        client = new EventEmitter();
+        client = new TypedEventEmitter();
         store = new MiniPlayerStore(dispatcher, () => client as unknown as MatrixClient);
     });
 
     afterEach(() => {
+        store.dispose();
         vi.useRealTimers();
     });
 

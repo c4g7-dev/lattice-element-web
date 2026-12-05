@@ -81,6 +81,9 @@ function PlayingVideo(): JSX.Element | null {
                     // The page itself sends no Referer; YouTube's player wants one (see intercom-embed-referer.ts
                     // in the desktop app for the packaged app's own origin)
                     referrerPolicy="strict-origin-when-cross-origin"
+                    // The player is another site's, so its own origin is what it needs; the sandbox
+                    // still keeps it from navigating the app or opening anything but popups
+                    // oxlint-disable-next-line react/iframe-missing-sandbox
                     sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
                 />
             ) : (

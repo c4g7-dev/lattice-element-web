@@ -90,12 +90,20 @@ export class MiniPlayerStore {
     private client?: MatrixClient;
     private media: HTMLVideoElement | HTMLIFrameElement | null = null;
     private frame: HTMLElement | null = null;
+    private readonly dispatcherRef: string;
 
     public constructor(
         private readonly dispatcher: MatrixDispatcher = defaultDispatcher,
         private readonly getClient: () => MatrixClient | null = () => MatrixClientPeg.get(),
     ) {
-        dispatcher.register(this.onAction);
+        this.dispatcherRef = dispatcher.register(this.onAction);
+    }
+
+    /** Stops the video and stops listening (the app's store lives as long as the app). */
+    public dispose(): void {
+        this.close();
+        this.dispatcher.unregister(this.dispatcherRef);
+        this.listeners.clear();
     }
 
     public subscribe = (listener: () => void): (() => void) => {
@@ -109,7 +117,7 @@ export class MiniPlayerStore {
         const next = { ...this.state, ...changes };
         if ((Object.keys(changes) as (keyof MiniPlayerState)[]).every((key) => next[key] === this.state[key])) return;
         this.state = next;
-        for (const listener of [...this.listeners]) listener();
+        for (const listener of this.listeners) listener();
     }
 
     /**
@@ -176,7 +184,7 @@ export class MiniPlayerStore {
         const place: MiniPlayerPlace = host || this.firstAnchorTimer ? "card" : "window";
         if (forceEmit) {
             this.state = { ...this.state, host, place };
-            for (const listener of [...this.listeners]) listener();
+            for (const listener of this.listeners) listener();
         } else {
             this.setState({ host, place });
         }

@@ -7,15 +7,23 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type MatrixClient } from "matrix-js-sdk/src/matrix";
 
 import { VideoMiniPlayerViewModel } from "./VideoMiniPlayerViewModel";
 import { MiniPlayerStore } from "../../intercom/embeds/MiniPlayerStore";
 import { MatrixDispatcher } from "../../dispatcher/dispatcher";
 
-const newStore = (): MiniPlayerStore =>
-    new MiniPlayerStore(new MatrixDispatcher(), () => null as unknown as MatrixClient);
+const made: MiniPlayerStore[] = [];
+const newStore = (): MiniPlayerStore => {
+    const store = new MiniPlayerStore(new MatrixDispatcher(), () => null as unknown as MatrixClient);
+    made.push(store);
+    return store;
+};
+
+afterEach(() => {
+    for (const store of made.splice(0)) store.dispose();
+});
 
 describe("VideoMiniPlayerViewModel", () => {
     it("shows what plays; a video site's player has no play button of the app's", () => {
@@ -31,6 +39,7 @@ describe("VideoMiniPlayerViewModel", () => {
             frame: true,
         });
         expect(vm.getSnapshot()).toEqual({ title: "A jam jar station", providerName: "YouTube", paused: undefined });
+        vm.dispose();
     });
 
     it("has play and pause for the app's own player", () => {
@@ -48,6 +57,7 @@ describe("VideoMiniPlayerViewModel", () => {
         expect(vm.getSnapshot().paused).toBe(false);
         store.setPaused(true);
         expect(vm.getSnapshot().paused).toBe(true);
+        vm.dispose();
     });
 
     it("hands its buttons to the store", () => {
@@ -64,5 +74,6 @@ describe("VideoMiniPlayerViewModel", () => {
         vm.onFullScreen();
         vm.onClose();
         for (const spy of Object.values(spies)) expect(spy).toHaveBeenCalledTimes(1);
+        vm.dispose();
     });
 });
