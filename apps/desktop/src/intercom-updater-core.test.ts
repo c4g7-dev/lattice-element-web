@@ -408,7 +408,12 @@ describe("with files", () => {
         });
 
         it("leaves out the link the app was opened with", () => {
-            const withLink = [...argv, "intercom://vector/webapp/?loginToken=secret", "com.c4g7.intercom:/callback"];
+            const withLink = [
+                ...argv,
+                "intercom://vector/webapp/?loginToken=secret",
+                "com.c4g7.intercom:/callback",
+                "lattice://invite?url=https%3A%2F%2Fmatrix.example.org%2Finvite%2FAb3dE9xY",
+            ];
             expect(relaunchCommand(exec, withLink, {}).args).toEqual(argv.slice(1));
         });
 

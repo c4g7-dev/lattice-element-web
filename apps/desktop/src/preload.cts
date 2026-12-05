@@ -39,6 +39,8 @@ const CHANNELS = [
     "intercomCallAction",
     // InterCom: the state of the updater, pushed when it changes
     "intercomUpdater",
+    // Lattice: the app was opened with `lattice://invite?url=…`
+    "latticeInvite",
 ];
 
 contextBridge.exposeInMainWorld("electron", {
@@ -100,6 +102,11 @@ contextBridge.exposeInMainWorld("electron", {
             ipcRenderer.invoke("intercomShareAudio", "prepareShareSource", sinkName),
         releaseShareSource: (sinkName?: string) =>
             ipcRenderer.invoke("intercomShareAudio", "releaseShareSource", sinkName),
+    },
+
+    // Lattice: the invite link of `lattice://invite?url=…`, see intercom-invite-links.ts
+    latticeInvite: {
+        take: () => ipcRenderer.invoke("latticeInvite"),
     },
 
     // InterCom: updates from the GitHub releases, see intercom-updater.ts

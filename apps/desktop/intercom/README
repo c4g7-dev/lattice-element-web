@@ -43,6 +43,17 @@ see was renamed. What stays, so that an update is an update and nobody is signed
 - The files of a release exist under both names (Lattice-…, InterCom-…) for as long as there are
   installs that look for the old one; the app takes Lattice-… where it is there.
 
+Invite links (from 1.12.36-intercom.21)
+---------------------------------------
+
+The app also registers the scheme lattice, beside the old ones: the invite page's "Open in
+Lattice" opens lattice://invite?url=<https://<host>/invite/<code>>, which opens "Join with an
+invite link" filled in (src/intercom-invite-links.ts). It is registered where intercom is:
+electron-builder's protocols in build.json (CFBundleURLTypes on macOS, the MimeType of the .desktop
+file in the .deb), and app.setAsDefaultProtocolClient when the app starts (the registry on
+Windows, xdg-settings on Linux). A desktop entry of one's own for the tar.gz needs
+x-scheme-handler/lattice in its MimeType, and Exec=... %U.
+
 The tray icon on Linux is the mark alone, in white (build/tray-mono.png); INTERCOM_TRAY_ICON=colour
 gives the app's icon instead, for a light panel. On Windows it is the app's icon.
 

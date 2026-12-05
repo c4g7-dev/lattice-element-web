@@ -276,7 +276,7 @@ export async function swapInstallDir(installDir: string, stagedDir: string): Pro
 }
 
 /** URL schemes the app is opened with for a single action (sign-in callbacks, links). */
-const ONE_SHOT_ARG = /^(intercom|com\.c4g7\.intercom|element|io\.element\.desktop|vector):/i;
+const ONE_SHOT_ARG = /^(intercom|com\.c4g7\.intercom|lattice|element|io\.element\.desktop|vector):/i;
 
 /**
  * How to start the app again after an update, with the switches it was started with.

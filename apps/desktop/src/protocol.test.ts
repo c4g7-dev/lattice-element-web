@@ -11,10 +11,12 @@ import EventEmitter from "node:events";
 import { app } from "electron";
 
 import ProtocolHandler from "./protocol.js";
+import { takeInviteDeepLink } from "./intercom-invite-links.js";
 
 const TEST_PROTOCOL = "test.proto";
 const TEST_SESSION_ID = "test_session_id";
 const USER_DATA_DIR = "/Users/name/Library/Application Support/Element";
+const INVITE = "https://matrix.example.org/invite/Ab3dE9xY";
 
 vi.mock("node:fs", () => ({ default: memfs }));
 vi.mock("electron", () => {
@@ -119,6 +121,46 @@ describe("ProtocolHandler", () => {
         expect(global.mainWindow!.loadURL).toHaveBeenCalledWith(expectedUri);
     });
 
+    it.each(["darwin", "linux", "win32"] as const)(
+        "passes an invite link to the web app on %s without navigating",
+        (platform) => {
+            vi.spyOn(process, "platform", "get").mockReturnValue(platform);
+            const send = vi.fn();
+            vi.stubGlobal("mainWindow", {
+                loadURL: vi.fn(),
+                webContents: { send },
+                isMinimized: () => true,
+                restore: vi.fn(),
+                show: vi.fn(),
+                focus: vi.fn(),
+            });
+
+            new ProtocolHandler(TEST_PROTOCOL);
+            const incomingUri = `lattice://invite?url=${encodeURIComponent(INVITE)}`;
+            if (platform === "darwin") {
+                app.emit("open-url", new Event("test"), incomingUri);
+            } else {
+                app.emit("second-instance", new Event("test"), ["/path/to/app", incomingUri]);
+            }
+
+            expect(global.mainWindow!.loadURL).not.toHaveBeenCalled();
+            expect(send).toHaveBeenCalledWith("latticeInvite");
+            expect(global.mainWindow!.restore).toHaveBeenCalled();
+            expect(takeInviteDeepLink()).toBe(INVITE);
+            expect(takeInviteDeepLink()).toBeNull();
+        },
+    );
+
+    it("keeps an invite link macOS sends before the window is there", () => {
+        vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+        vi.stubGlobal("mainWindow", undefined);
+
+        new ProtocolHandler(TEST_PROTOCOL);
+        app.emit("open-url", new Event("test"), `lattice://invite?url=${encodeURIComponent(INVITE)}`);
+
+        expect(takeInviteDeepLink()).toBe(INVITE);
+    });
+
     it("should safely deal with wrong protocol deeplinks", () => {
         vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
         vi.stubGlobal("mainWindow", {
@@ -151,6 +193,30 @@ describe("ProtocolHandler", () => {
             const args = ["--no-update"];
             expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith(TEST_PROTOCOL, "/bin/element-desktop", args);
             expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith("intercom", "/bin/element-desktop", args);
+            expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith("lattice", "/bin/element-desktop", args);
+        });
+
+        it("keeps an invite link the app was started with, and loads the web app as usual", () => {
+            vi.stubGlobal("mainWindow", {
+                loadURL: vi.fn(),
+                webContents: { send: vi.fn() },
+                isMinimized: () => false,
+                show: vi.fn(),
+                focus: vi.fn(),
+            });
+
+            const handler = new ProtocolHandler(TEST_PROTOCOL);
+            const hasDeeplink = handler.initialise({
+                userDataPath: "/data",
+                devtools: false,
+                update: false,
+                hidden: false,
+                positional: ["/bin/element-desktop", `lattice://invite?url=${encodeURIComponent(INVITE)}`],
+            });
+
+            expect(hasDeeplink).toBe(false);
+            expect(global.mainWindow!.loadURL).not.toHaveBeenCalled();
+            expect(takeInviteDeepLink()).toBe(INVITE);
         });
 
         it("should handle deeplink", () => {
