@@ -311,16 +311,15 @@ export function ConnectionPopover({
                             ))}
                         </dl>
                     )}
-                    {limits.map(({ key, text }) => (
-                        <p
-                            key={key}
-                            className={styles.limit}
-                            data-limit={key}
-                            data-testid="intercom-connection-server-limit"
-                        >
-                            {text}
-                        </p>
-                    ))}
+                    {limits.length > 0 && (
+                        <div className={styles.limits}>
+                            {limits.map(({ key, text }) => (
+                                <p key={key} data-limit={key} data-testid="intercom-connection-server-limit">
+                                    {text}
+                                </p>
+                            ))}
+                        </div>
+                    )}
                 </>
             ) : (
                 <p className={styles.none}>{_t("intercom|user_panel|connection|no_details")}</p>

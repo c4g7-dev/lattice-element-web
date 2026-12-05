@@ -186,12 +186,18 @@
     direction: rtl;
 }
 
-/* What the server's call budget holds a track to: a note under the figures */
-.limit {
-    margin: 0;
-    padding: 0 var(--cpd-space-3x) var(--cpd-space-2x);
+/* What the server's call budget holds a track to: notes under the figures, a line each */
+.limits {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+    padding: 0 var(--cpd-space-3x) var(--cpd-space-3x);
     color: var(--cpd-color-text-secondary);
     font: var(--cpd-font-body-xs-regular);
+}
+
+.limits p {
+    margin: 0;
 }
 
 .none {
