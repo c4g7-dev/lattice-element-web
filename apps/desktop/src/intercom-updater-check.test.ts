@@ -34,6 +34,7 @@ function release(tag: string, files: string[] = []): Record<string, unknown> {
         prerelease: false,
         body: `- **Notes of ${tag}**`,
         body_html: "<p>markup</p>".repeat(500),
+        published_at: "2026-12-05T18:04:11Z",
         author: { login: "somebody" },
         assets: files.map((name) => ({
             name,
@@ -98,8 +99,15 @@ describe("fetchReleasesCached", () => {
         ]);
 
         // Kept with the notes, which "What's new" shows without a connection
-        expect(h.cache.value).toMatchObject({ url: releasesUrl(RELEASES_PAGE_SIZE), etag: 'W/"one"', notes: true });
+        expect(h.cache.value).toMatchObject({
+            url: releasesUrl(RELEASES_PAGE_SIZE),
+            etag: 'W/"one"',
+            notes: true,
+            dates: true,
+        });
         expect(h.cache.value!.releases[0].body).toBe("- **Notes of v1.12.35-intercom.6**");
+        // And with the day it was published, which "What's new" shows under its title
+        expect(h.cache.value!.releases[0].published_at).toBe("2026-12-05T18:04:11Z");
         const kept = JSON.stringify(h.cache.value);
         expect(kept).not.toContain("markup");
         expect(kept).not.toContain("somebody");
@@ -215,6 +223,18 @@ describe("fetchReleasesCached", () => {
         const check = await h.check();
         expect(check).toMatchObject({ status: 200, cached: false });
         expect(h.cache.value).toMatchObject({ etag: 'W/"two"', notes: true });
+    });
+
+    it("asks anew when the kept answer has no dates (kept by 1.12.36-intercom.19 or older)", async () => {
+        const h = harness((_url, headers) => {
+            expect(headers["If-None-Match"]).toBeUndefined();
+            return new Response(JSON.stringify([desktop(6)]), { headers: { etag: 'W/"two"' } });
+        });
+        h.cache.value = { url: releasesUrl(RELEASES_PAGE_SIZE), etag: 'W/"one"', notes: true, releases: [] };
+        const check = await h.check();
+        expect(check).toMatchObject({ status: 200, cached: false });
+        expect(check.releases[0].published_at).toBe("2026-12-05T18:04:11Z");
+        expect(h.cache.value).toMatchObject({ etag: 'W/"two"', notes: true, dates: true });
     });
 
     it("says so when the answer is not a list of releases", async () => {
@@ -360,6 +380,7 @@ describe("trimReleases", () => {
                 draft: true,
                 prerelease: undefined,
                 body: "- **Notes of v1.12.35-intercom.6**",
+                published_at: "2026-12-05T18:04:11Z",
                 assets: [
                     "InterCom-1.12.35-intercom.6-linux-x64.tar.gz",
                     "InterCom-Setup-1.12.35-intercom.6-x64.exe",

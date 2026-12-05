@@ -71,6 +71,8 @@ export interface GithubRelease {
     prerelease?: boolean;
     /** The release's notes, as Markdown: the section of CHANGELOG.md */
     body?: string;
+    /** When the release was published, e.g. `2026-12-05T18:04:11Z` */
+    published_at?: string;
     assets?: Array<{ name: string; browser_download_url: string; size?: number }>;
 }
 
