@@ -26,6 +26,8 @@ import {
 import { leaveSpace } from "../../../utils/leave-behaviour";
 import { shouldShowComponent } from "../../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../../settings/UIFeature";
+import { hasWelcomeToShow } from "../../../intercom/welcome/LatticeWelcome";
+import { showWelcomeDialog } from "../../../intercom/welcome/WelcomeDialog";
 
 vi.mock("../../../customisations/helpers/UIComponents", () => ({
     shouldShowComponent: vi.fn(),
@@ -42,6 +44,14 @@ vi.mock("../../../utils/space", () => ({
 
 vi.mock("../../../utils/leave-behaviour", () => ({
     leaveSpace: vi.fn(),
+}));
+
+vi.mock("../../../intercom/welcome/LatticeWelcome", () => ({
+    hasWelcomeToShow: vi.fn(),
+}));
+
+vi.mock("../../../intercom/welcome/WelcomeDialog", () => ({
+    showWelcomeDialog: vi.fn(),
 }));
 
 describe("<SpaceContextMenu />", () => {
@@ -217,6 +227,26 @@ describe("<SpaceContextMenu />", () => {
 
             await userEvent.click(screen.getByTestId("new-subspace-option"));
             expect(showCreateNewSubspace).toHaveBeenCalledWith(space);
+            expect(onFinished).toHaveBeenCalled();
+        });
+    });
+    describe("Lattice: the welcome screen", () => {
+        it("is not in the menu of a space without one to show", () => {
+            renderComponent();
+            expect(screen.queryByTestId("welcome-option")).not.toBeInTheDocument();
+        });
+
+        it("is in the menu of a space with one, for everyone, and opens it", async () => {
+            vi.mocked(hasWelcomeToShow).mockReturnValue(true);
+            const space = makeMockSpace();
+            const onFinished = vi.fn();
+            renderComponent({ space, onFinished });
+
+            expect(screen.getByTestId("welcome-option")).toHaveTextContent("Welcome screen");
+            await userEvent.click(screen.getByTestId("welcome-option"));
+
+            expect(hasWelcomeToShow).toHaveBeenCalledWith(space);
+            expect(showWelcomeDialog).toHaveBeenCalledWith(mockClient, space);
             expect(onFinished).toHaveBeenCalled();
         });
     });

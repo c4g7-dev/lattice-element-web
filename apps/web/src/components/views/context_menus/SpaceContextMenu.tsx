@@ -15,6 +15,7 @@ import {
     LeaveIcon,
     SearchIcon,
     PreferencesIcon,
+    RaisedHandSolidIcon,
     UserAddIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -41,6 +42,8 @@ import { shouldShowComponent } from "../../../customisations/helpers/UIComponent
 import { UIComponent } from "../../../settings/UIFeature";
 import PosthogTrackers from "../../../PosthogTrackers";
 import { type ViewRoomPayload } from "../../../dispatcher/payloads/ViewRoomPayload";
+import { hasWelcomeToShow } from "../../../intercom/welcome/LatticeWelcome";
+import { showWelcomeDialog } from "../../../intercom/welcome/WelcomeDialog";
 
 interface IProps extends IContextMenuProps {
     space?: Room;
@@ -111,6 +114,27 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
                 className="mx_IconizedContextMenu_option_red"
                 label={_t("space|leave_dialog_action")}
                 onClick={onLeaveClick}
+            />
+        );
+    }
+
+    // Lattice: the space's welcome screen again, for everyone, where it has one to show
+    let welcomeOption: JSX.Element | null = null;
+    if (hasWelcomeToShow(space)) {
+        const onWelcomeClick = (ev: ButtonEvent): void => {
+            ev.preventDefault();
+            ev.stopPropagation();
+
+            void showWelcomeDialog(cli, space);
+            onFinished();
+        };
+
+        welcomeOption = (
+            <IconizedContextMenuOption
+                data-testid="welcome-option"
+                icon={<RaisedHandSolidIcon />}
+                label={_t("intercom|welcome|menu_item")}
+                onClick={onWelcomeClick}
             />
         );
     }
@@ -251,6 +275,7 @@ const SpaceContextMenu: React.FC<IProps> = ({ space, hideHeader, onFinished, ...
                     label={canAddRooms ? _t("space|context_menu|manage_and_explore") : _t("space|context_menu|explore")}
                     onClick={onExploreRoomsClick}
                 />
+                {welcomeOption}
                 <IconizedContextMenuOption
                     icon={<PreferencesIcon />}
                     label={_t("common|preferences")}

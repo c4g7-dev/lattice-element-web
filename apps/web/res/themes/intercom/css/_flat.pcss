@@ -161,6 +161,20 @@ Please see LICENSE files in the repository root for full details.
 }
 
 /*
+ * A space's welcome screen (src/intercom/welcome/WelcomeDialog.tsx): as What's new, no padding and
+ * no header of the dialog's own; the view has its gutters, its title and its close button.
+ */
+:root:root .mx_IntercomWelcomeDialog_wrapper .mx_Dialog {
+    padding: 0;
+    overflow: hidden;
+}
+
+.mx_IntercomWelcomeDialog > .mx_Dialog_header,
+.mx_IntercomWelcomeDialog > .mx_Dialog_cancelButton {
+    display: none;
+}
+
+/*
  * Lattice's mark where the app starts or a call is being joined (src/intercom/LatticeLoading.tsx):
  * the mark in the middle, what is going on in a quiet line under it.
  */
