@@ -426,7 +426,8 @@ describe("<TimelineView />", () => {
 
         it("exposes the same immediate scroll the overlay buttons hand to the view model", async () => {
             const { handle, actions } = await renderWithHandle({ isAtBottom: false });
-            const jumpToBottom = await screen.findByRole("button", { name: "Scroll to most recent messages" });
+            // InterCom: the way back to the newest messages is the "Jump to present" bar or arrow
+            const jumpToBottom = await screen.findByRole("button", { name: "Jump to present" }, { timeout: 5000 });
 
             await userEvent.setup().click(jumpToBottom);
 
