@@ -79,6 +79,8 @@ describe("call actions", () => {
             "toggle-diagnostics",
             "stay-in-call",
             "leave-call",
+            "ptt-down",
+            "ptt-up",
         ]) {
             expect(isCallAction(action)).toBe(true);
         }
@@ -163,6 +165,27 @@ describe("call actions", () => {
             });
         }
         window.localStorage.removeItem("intercom_alone_timeout");
+    });
+
+    it("passes push to talk to the call, with where it came from and when", async () => {
+        setCalls([fakeCall("a"), fakeCall("b")]);
+        await expect(performCallAction("ptt-down", "keyboard", { at: 1_765_000_000_100.5 })).resolves.toBe(2);
+        await expect(performCallAction("ptt-up", "desktop:command-line", { at: 1_765_000_000_180 })).resolves.toBe(2);
+        for (const { send } of calls) {
+            expect(send.mock.calls).toEqual([
+                [CALL_ACTION_WIDGET_ACTION, { action: "ptt-down", source: "host-key", at: 1_765_000_000_100.5 }],
+                [CALL_ACTION_WIDGET_ACTION, { action: "ptt-up", source: "command-line", at: 1_765_000_000_180 }],
+            ]);
+        }
+        // A time that is not one is left out; the call then takes the press as it comes
+        await performCallAction("ptt-down", "desktop:command-line", { at: "soon" });
+        await performCallAction("ptt-up", "desktop:command-line");
+        expect(calls[0].send.mock.calls.slice(2)).toEqual([
+            [CALL_ACTION_WIDGET_ACTION, { action: "ptt-down", source: "command-line" }],
+            [CALL_ACTION_WIDGET_ACTION, { action: "ptt-up", source: "command-line" }],
+        ]);
+        // Not mute: the app's own state is left alone
+        expect(voicePerform).not.toHaveBeenCalled();
     });
 
     it("does nothing without a call, and nothing for what is not an action", async () => {

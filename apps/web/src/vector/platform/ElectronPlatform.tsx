@@ -42,6 +42,7 @@ import DesktopCapturerSourcePicker from "../../components/views/elements/Desktop
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { SeshatIndexManager } from "./SeshatIndexManager";
 import { installCallShortcuts, performCallAction } from "../../intercom/CallActions";
+import { installPushToTalkKey } from "../../intercom/PushToTalkKey";
 import { VoiceStateStore, VoiceStateStoreEvent } from "../../intercom/VoiceStateStore";
 import { type VoiceState } from "../../intercom/VoiceState";
 import { startWhatsNew, tellUpdaterWhenOnline } from "../../intercom/updater/WhatsNew";
@@ -187,11 +188,15 @@ export default class ElectronPlatform extends BasePlatform {
 
         // InterCom: mute, deafen, camera and leave, from a global shortcut or from `intercom --toggle-mute`
         // run by a key binding of the compositor, and from the keyboard while the window has the focus
-        this.electron.on("intercomCallAction", (ev, action, source) => {
-            // The desktop app says what asked it: its command line, a global shortcut or the tray
-            void performCallAction(action, typeof source === "string" ? `desktop:${source}` : "desktop");
+        this.electron.on("intercomCallAction", (ev, action, source, detail) => {
+            // The desktop app says what asked it: its command line, a global shortcut or the tray;
+            // and for push to talk, when the command was started
+            void performCallAction(action, typeof source === "string" ? `desktop:${source}` : "desktop", detail);
         });
         installCallShortcuts();
+        // Lattice: push to talk's key while the app's own page has the focus (the call's frame
+        // listens for it itself)
+        installPushToTalkKey();
         // InterCom: the tray shows and changes mute and deafen, so the desktop app is told how they stand
         const tellVoiceState = (state: VoiceState): void => {
             this.electron.send("app_onAction", {

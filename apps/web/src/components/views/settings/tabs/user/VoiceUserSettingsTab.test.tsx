@@ -115,10 +115,15 @@ describe("<VoiceUserSettingsTab />", () => {
     });
 
     it("renders audio processing settings", () => {
-        const { getByRole } = render(getComponent());
+        const { getByRole, queryByRole } = render(getComponent());
         expect(getByRole("switch", { name: "Automatically adjust the microphone volume" })).toBeTruthy();
-        expect(getByRole("switch", { name: "Noise suppression" })).toBeTruthy();
         expect(getByRole("switch", { name: "Echo cancellation" })).toBeTruthy();
+        // Lattice: the call's voice settings in place of the noise suppression switch
+        expect(queryByRole("switch", { name: "Noise suppression" })).toBeNull();
+        expect(getByRole("radio", { name: /^Voice activity/ })).toBeChecked();
+        expect(getByRole("radio", { name: /^Push to talk/ })).toBeTruthy();
+        expect(getByRole("radio", { name: /^Standard/ })).toBeChecked();
+        expect(getByRole("radio", { name: /^Strong/ })).toBeTruthy();
     });
 
     it("sets and displays audio processing settings", () => {
@@ -129,11 +134,16 @@ describe("<VoiceUserSettingsTab />", () => {
         const { getByRole } = render(getComponent());
 
         getByRole("switch", { name: "Automatically adjust the microphone volume" }).click();
-        getByRole("switch", { name: "Noise suppression" }).click();
         getByRole("switch", { name: "Echo cancellation" }).click();
+        // The app's own switch (voice messages, legacy calls) follows the call's noise suppression
+        getByRole("radio", { name: /^Strong/ }).click();
 
         expect(MediaDeviceHandler.setAudioAutoGainControl).toHaveBeenCalledWith(true);
         expect(MediaDeviceHandler.setAudioEchoCancellation).toHaveBeenCalledWith(false);
         expect(MediaDeviceHandler.setAudioNoiseSuppression).toHaveBeenCalledWith(true);
+        expect(localStorage.getItem("matrix-setting-intercom-noise-suppression")).toBe('"strong"');
+        getByRole("radio", { name: /^Off/ }).click();
+        expect(MediaDeviceHandler.setAudioNoiseSuppression).toHaveBeenLastCalledWith(false);
+        localStorage.clear();
     });
 });

@@ -30,7 +30,14 @@ export type CallAction =
     | "toggle-diagnostics"
     /** Stays in a private call the user was left alone in: its countdown starts over */
     | "stay-in-call"
-    | "leave-call";
+    | "leave-call"
+    /**
+     * Push to talk's key goes down or comes up: from the key while the app's own page has the
+     * focus (see {@link installPushToTalkKey}), or `intercom --ptt-down` / `--ptt-up` run by the
+     * compositor's key binding
+     */
+    | "ptt-down"
+    | "ptt-up";
 
 const CALL_ACTIONS = new Set<string>([
     "toggle-mute",
@@ -43,6 +50,8 @@ const CALL_ACTIONS = new Set<string>([
     "toggle-diagnostics",
     "stay-in-call",
     "leave-call",
+    "ptt-down",
+    "ptt-up",
 ]);
 
 export function isCallAction(value: unknown): value is CallAction {
@@ -90,17 +99,29 @@ export function voiceSourceFor(source: string): VoiceSource {
     }
 }
 
+/** What a call action carries besides its name: for push to talk, when the key moved. */
+export interface CallActionDetail {
+    /** When the key went down or up, or the command that says so was started, in ms since 1970 */
+    at?: number;
+}
+
+function isPushToTalkAction(action: CallAction): action is "ptt-down" | "ptt-up" {
+    return action === "ptt-down" || action === "ptt-up";
+}
+
 /**
  * Carry a call action out. Mute and deafen are the app's own state, which holds with or without
  * a call (see {@link VoiceStateStore}); everything else goes to every call the user is in (which
  * is one, as a rule).
+ * @param detail what came with it: for push to talk, when the key moved
  * @returns how many calls it reached; 0 where there is no call, which is not an error
  */
-export async function performCallAction(action: unknown, source: string): Promise<number> {
+export async function performCallAction(action: unknown, source: string, detail?: unknown): Promise<number> {
     if (!isCallAction(action)) {
         logger.warn(`Ignoring unknown call action from ${source}`);
         return 0;
     }
+    if (isPushToTalkAction(action)) return pushToTalk(action, source, detail);
     if (isVoiceAction(action)) {
         // The store tells the calls, plays the cue and writes the diagnostics record
         VoiceStateStore.instance.perform(action, voiceSourceFor(source));
@@ -126,6 +147,34 @@ export async function performCallAction(action: unknown, source: string): Promis
     }
     // The desktop app writes the console's diagnostics lines to its log
     logger.log(`[intercom-diag] ${JSON.stringify({ type: "call_action_host", action, source, calls: reached })}`);
+    return reached;
+}
+
+/**
+ * Tells the calls that push to talk's key went down or up. The call keeps a press per source
+ * (the key on this page, or the command line) and drops one older than the last it had of the
+ * same source: two commands started one after the other on a quick tap can arrive the other way
+ * round. Many a second while somebody talks, so not written to the diagnostics.
+ */
+async function pushToTalk(action: "ptt-down" | "ptt-up", source: string, detail: unknown): Promise<number> {
+    const at = (detail as CallActionDetail | null | undefined)?.at;
+    const data = {
+        action,
+        // The call knows two: the key on this page, and everything the desktop app passes on
+        source: source === "keyboard" ? "host-key" : "command-line",
+        ...(typeof at === "number" && Number.isFinite(at) && { at }),
+    };
+    let reached = 0;
+    for (const call of CallStore.instance.connectedCalls) {
+        const messaging = WidgetMessagingStore.instance.getMessagingForUid(WidgetUtils.getWidgetUid(call.widget));
+        if (!messaging?.widgetApi) continue;
+        try {
+            await messaging.widgetApi.transport.send(CALL_ACTION_WIDGET_ACTION, data);
+            reached++;
+        } catch (e) {
+            logger.warn(`Push to talk (${action}) from ${source} failed`, e);
+        }
+    }
     return reached;
 }
 

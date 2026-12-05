@@ -162,3 +162,105 @@ Please see LICENSE files in the repository root for full details.
     font: var(--cpd-font-body-md-regular);
     color: var(--cpd-color-text-secondary);
 }
+
+/*
+ * Settings → Voice & Video, Lattice's voice settings (src/intercom/VoiceSettingsSection.tsx): as
+ * the call's own (its src/settings/VoiceSettings.module.css).
+ */
+.mx_LatticeVoice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-6x);
+}
+
+.mx_LatticeVoice_hint {
+    margin: 0;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-secondary);
+}
+
+/* The level, -100 dB at the left to 0 dB at the right, and the threshold on it */
+.mx_LatticeVoice_meter {
+    position: relative;
+    block-size: 8px;
+    border-radius: 4px;
+    background-color: var(--cpd-color-bg-subtle-primary);
+    overflow: hidden;
+}
+
+.mx_LatticeVoice_level {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-radius: 4px;
+    background-color: var(--cpd-color-icon-tertiary);
+    transition: width 60ms linear;
+}
+
+/* The voice would go through */
+.mx_LatticeVoice_level_open {
+    background-color: var(--cpd-color-icon-success-primary);
+}
+
+.mx_LatticeVoice_threshold {
+    position: absolute;
+    inset-block: 0;
+    inline-size: 2px;
+    margin-inline-start: -1px;
+    background-color: var(--cpd-color-text-primary);
+}
+
+.mx_LatticeVoice_sliderRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+}
+
+.mx_LatticeVoice_slider {
+    flex: 1;
+    margin: 0;
+    accent-color: var(--cpd-color-bg-action-primary-rest);
+}
+
+/* The meter, and under it the slider that sets its line, in one column as wide as each other */
+.mx_LatticeVoice_track {
+    flex: 1;
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+}
+
+/* The slider's thumb travels its width less its own (16px): the meter keeps to the same span */
+.mx_LatticeVoice_track_manual .mx_LatticeVoice_meter {
+    margin-inline: 8px;
+}
+
+.mx_LatticeVoice_value {
+    min-inline-size: 5em;
+    text-align: end;
+    font: var(--cpd-font-body-sm-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--cpd-color-text-secondary);
+}
+
+.mx_LatticeVoice_binding {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+}
+
+.mx_LatticeVoice_key {
+    min-inline-size: 12em;
+}
+
+.mx_LatticeVoice_key_recording {
+    border-color: var(--cpd-color-border-interactive-hovered);
+    color: var(--cpd-color-text-secondary);
+}
+
+@media (prefers-reduced-motion) {
+    .mx_LatticeVoice_level {
+        transition: none;
+    }
+}

@@ -26,6 +26,8 @@ import { SettingsSection } from "../../shared/SettingsSection";
 import { SettingsSubsection } from "../../shared/SettingsSubsection";
 import MatrixClientContext from "../../../../../contexts/MatrixClientContext";
 import SdkConfig from "../../../../../SdkConfig";
+import { VoiceSettingsSection } from "../../../../../intercom/VoiceSettingsSection";
+import { type NoiseSuppressionLevel } from "../../../../../intercom/VoiceSettings";
 
 interface IState {
     mediaDevices: IMediaDevices | null;
@@ -172,6 +174,12 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
         });
     };
 
+    // Lattice: the app's own switch (voice messages, legacy calls) follows the call's choice
+    private onLatticeNoiseSuppressionChanged = async (level: NoiseSuppressionLevel): Promise<void> => {
+        await MediaDeviceHandler.setAudioNoiseSuppression(level !== "off");
+        this.setState({ audioNoiseSuppression: MediaDeviceHandler.getAudioNoiseSuppression() });
+    };
+
     private onEchoCancellationChanged: ChangeEventHandler<HTMLInputElement> = async (event) => {
         const enable = event.target.checked;
         await MediaDeviceHandler.setAudioEchoCancellation(enable);
@@ -275,13 +283,22 @@ export default class VoiceUserSettingsTab extends React.Component<EmptyObject, I
                     )}
                     {(allowLegacyCalls || elementCallEnabled) && (
                         <SettingsSection heading={_t("settings|voip|voice_processing")}>
-                            <SettingsToggleInput
-                                name="voice-noise-suppression"
-                                label={_t("settings|voip|noise_suppression")}
-                                helpMessage={_t("settings|voip|noise_suppression_description")}
-                                checked={this.state.audioNoiseSuppression}
-                                onChange={this.onNoiseSuppressionChanged}
-                            />
+                            {elementCallEnabled ? (
+                                // Lattice: voice activity or push to talk, and noise suppression
+                                // Off, Standard or Strong, as in the call's own settings
+                                <VoiceSettingsSection
+                                    globalPushToTalk={window.electron !== undefined}
+                                    onNoiseSuppressionChange={this.onLatticeNoiseSuppressionChanged}
+                                />
+                            ) : (
+                                <SettingsToggleInput
+                                    name="voice-noise-suppression"
+                                    label={_t("settings|voip|noise_suppression")}
+                                    helpMessage={_t("settings|voip|noise_suppression_description")}
+                                    checked={this.state.audioNoiseSuppression}
+                                    onChange={this.onNoiseSuppressionChanged}
+                                />
+                            )}
                             <SettingsToggleInput
                                 name="voice-echo-cancellation"
                                 label={_t("settings|voip|echo_cancellation")}
