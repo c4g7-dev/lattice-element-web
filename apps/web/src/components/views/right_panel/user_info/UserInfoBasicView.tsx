@@ -18,6 +18,7 @@ import { IgnoreToggleButton } from "./UserInfoIgnoreButtonView";
 import Spinner from "../../elements/Spinner";
 import { UserInfoAdminToolsContainer } from "./UserInfoAdminToolsContainer";
 import { UserInfoBasicOptionsView } from "./UserInfoBasicOptionsView";
+import { MemberRolesSection } from "../../../../intercom/roles/MemberRoles";
 
 /**
  * There are two types of components that can be displayed in the right panel concerning userinfo
@@ -81,6 +82,15 @@ export const UserInfoBasicView: React.FC<{
             <UserInfoBasicOptionsView room={room} member={member}>
                 {memberDetails}
             </UserInfoBasicOptionsView>
+            {/* Lattice: a checkbox per role, for users who may give roles */}
+            {room && (member as RoomMember).roomId && (
+                <MemberRolesSection
+                    key={`${room.roomId}|${member.userId}`}
+                    roomId={room.roomId}
+                    userId={member.userId}
+                    name={(member as RoomMember).name || member.userId}
+                />
+            )}
             {adminToolsContainer}
             {!vm.isMe && (
                 <Container>

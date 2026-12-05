@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 import React, { type JSX } from "react";
 import { type User, type RoomMember } from "matrix-js-sdk/src/matrix";
 import { Heading, Tooltip, Text } from "@vector-im/compound-web";
-import { Flex, StatusTextView } from "@element-hq/web-shared-components";
+import { Flex, roleColourProps, StatusTextView } from "@element-hq/web-shared-components";
 
 import { useUserfoHeaderViewModel } from "../../../viewmodels/right_panel/user_info/UserInfoHeaderViewModel";
 import MemberAvatar from "../../avatars/MemberAvatar";
@@ -17,6 +17,9 @@ import PresenceLabel from "../../rooms/PresenceLabel";
 import CopyableText from "../../elements/CopyableText";
 import { UserInfoHeaderVerificationView } from "./UserInfoHeaderVerificationView";
 import { useUserStatus } from "../../../../hooks/useUserStatus";
+import { useMatrixClientContext } from "../../../../contexts/MatrixClientContext";
+import { useRoleColour } from "../../../../intercom/roles/useRoles";
+import { MemberRoleChips } from "../../../../intercom/roles/MemberRoles";
 
 export interface UserInfoHeaderViewProps {
     member: Member;
@@ -35,6 +38,8 @@ export const UserInfoHeaderView: React.FC<UserInfoHeaderViewProps> = ({
     const avatarUrl = (member as User).avatarUrl;
     const displayName = (member as RoomMember).rawDisplayName;
     const userStatus = useUserStatus(member.userId);
+    // Lattice: the colour of the member's roles in the room, and the roles as chips under the name
+    const nameColouring = roleColourProps(useRoleColour(useMatrixClientContext(), roomId, member.userId), "text");
 
     let presenceLabel: JSX.Element | undefined;
 
@@ -72,9 +77,23 @@ export const UserInfoHeaderView: React.FC<UserInfoHeaderViewProps> = ({
                 <Flex direction="column" align="center" className="mx_UserInfo_profile">
                     <Heading size="sm" weight="semibold" as="h1" dir="auto">
                         <Flex className="mx_UserInfo_profile_name" direction="row-reverse" align="center">
-                            {displayName}
+                            {nameColouring ? (
+                                <span className={nameColouring.className} style={nameColouring.style}>
+                                    {displayName}
+                                </span>
+                            ) : (
+                                displayName
+                            )}
                         </Flex>
                     </Heading>
+                    {roomId && (
+                        <MemberRoleChips
+                            key={`${roomId}|${member.userId}`}
+                            roomId={roomId}
+                            userId={member.userId}
+                            name={displayName || member.userId}
+                        />
+                    )}
                     {userStatus && <StatusTextView status={userStatus} />}
                     {presenceLabel}
                     {vm.timezoneInfo && (
