@@ -41,6 +41,7 @@ export class WelcomeTestClient extends RolesTestClient {
     public isInitialSyncComplete = (): boolean =>
         this.syncState === SyncState.Prepared || this.syncState === SyncState.Syncing;
     public isGuest = (): boolean => false;
+    public mxcUrlToHttp = (mxc: string): string => `https://example.org/_matrix/media/v3/download/${mxc.slice(6)}`;
 
     /** Puts account data in place and emits it, as a sync would. */
     public putAccountData(type: string, content: object): void {

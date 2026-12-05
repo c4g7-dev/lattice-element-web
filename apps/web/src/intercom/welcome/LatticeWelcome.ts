@@ -189,6 +189,18 @@ export function welcomeToShow(
 }
 
 /**
+ * Whether a space has a welcome screen to show, for its menu's "Welcome screen". Never fails: a
+ * space that cannot be looked at has none.
+ */
+export function hasWelcomeToShow(space: Room): boolean {
+    try {
+        return welcomeToShow(space) !== null;
+    } catch {
+        return false;
+    }
+}
+
+/**
  * The entry of `channels` for a channel: the entry it was read from, with the fields this app does
  * not know kept, and its own fields as they are now (no `emoji` for a channel without one).
  */
