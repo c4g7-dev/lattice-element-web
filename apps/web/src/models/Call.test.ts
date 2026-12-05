@@ -840,6 +840,29 @@ describe("ElementCall", () => {
             window.localStorage.removeItem("intercom_alone_timeout");
         });
 
+        it("gives the server's egress budget from its well-known to a call (InterCom)", async () => {
+            const egressBudget = (call: Call | null): string | null => {
+                if (!(call instanceof ElementCall)) throw new Error("Failed to create call");
+                return new URLSearchParams(new URL(call.widget.url).hash.slice(1)).get("intercomEgressBudgetMbps");
+            };
+            const wellKnown = vi.spyOn(client, "getClientWellKnown");
+            wellKnown.mockReturnValue({ "io.lattice.media": { server_egress_budget_mbps: 80 } });
+            ElementCall.create(room);
+            expect(egressBudget(Call.get(room))).toBe("80");
+            Call.get(room)?.destroy();
+
+            // A value that is not a budget is left out, as is a well-known without one
+            wellKnown.mockReturnValue({ "io.lattice.media": { server_egress_budget_mbps: "80" } });
+            ElementCall.create(room);
+            expect(egressBudget(Call.get(room))).toBeNull();
+            Call.get(room)?.destroy();
+
+            wellKnown.mockReturnValue({});
+            ElementCall.create(room);
+            expect(egressBudget(Call.get(room))).toBeNull();
+            wellKnown.mockRestore();
+        });
+
         it("requests correct intent when joining a non-DM call", async () => {
             roomSession.memberships = [{} as CallMembership]; // Remote party is already there
             ElementCall.create(room);

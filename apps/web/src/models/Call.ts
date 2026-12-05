@@ -43,6 +43,7 @@ import { getCurrentLanguage } from "../languageHandler";
 import { Anonymity, PosthogAnalytics } from "../PosthogAnalytics";
 import { isVideoRoom } from "../utils/video-rooms";
 import { ALONE_TIMEOUT_URL_PARAM, aloneTimeoutParam } from "../intercom/AloneTimeout";
+import { EGRESS_BUDGET_URL_PARAM, serverEgressBudget } from "../intercom/ServerEgressBudget";
 import { FontWatcher } from "../settings/watchers/FontWatcher";
 import { type JitsiCallMemberContent, JitsiCallMemberEventType } from "../call-types";
 import SdkConfig from "../SdkConfig.ts";
@@ -926,6 +927,11 @@ export class ElementCall extends Call {
         // (their setting) instead of the call ending the moment the other side leaves
         const aloneTimeout = aloneTimeoutParam(room);
         if (aloneTimeout !== undefined) params.append(ALONE_TIMEOUT_URL_PARAM, aloneTimeout);
+        // InterCom: the homeserver's call budget (`io.lattice.media` in its well-known), which the
+        // call divides between the viewers of the screen share and the camera; without it, nothing
+        // changes
+        const egressBudget = serverEgressBudget(client);
+        if (egressBudget !== undefined) params.append(EGRESS_BUDGET_URL_PARAM, String(egressBudget));
 
         const rageshakeSubmitUrl = SdkConfig.get("bug_report_endpoint_url");
         if (rageshakeSubmitUrl && rageshakeSubmitUrl !== BugReportEndpointURLLocal) {
