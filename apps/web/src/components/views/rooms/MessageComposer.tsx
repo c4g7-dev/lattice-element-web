@@ -68,6 +68,7 @@ import RoomReplacedSvg from "../../../../res/img/room_replaced.svg";
 import { MessageComposerUrlPreviewWrapper } from "./MessageComposerUrlPreview";
 import { MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer/MessageComposerUrlPreviewViewModel";
 import { useScopedRoomContext } from "../../../contexts/ScopedRoomContext";
+import { useComposerLooksUpPreviews } from "../../../intercom/embeds/ComposerPreviews";
 import PlatformPeg from "../../../PlatformPeg";
 import { ModuleApi } from "../../../modules/Api";
 
@@ -813,7 +814,9 @@ export class MessageComposer extends React.Component<IProps, IState> {
 const MessageComposerWithMatrixClient = withMatrixClientHOC(MessageComposer);
 
 export default function MessageComposerWrapper(props: Omit<IProps, "mxClient" | "urlPreviewVm">): JSX.Element {
-    const { showUrlPreview } = useScopedRoomContext("showUrlPreview");
+    const { showUrlPreview: showInChat, isRoomEncrypted } = useScopedRoomContext("showUrlPreview", "isRoomEncrypted");
+    // Lattice: no lookup in an encrypted chat for a preview that is not sent (see ComposerPreviews.ts)
+    const showUrlPreview = useComposerLooksUpPreviews(showInChat, isRoomEncrypted);
     const client = useMatrixClientContext();
     const urlPreviewVm = useCreateAutoDisposedViewModel(
         () =>

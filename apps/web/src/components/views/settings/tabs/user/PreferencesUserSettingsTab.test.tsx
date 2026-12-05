@@ -202,9 +202,9 @@ describe("PreferencesUserSettingsTab", () => {
         });
     });
 
-    describe("bundled url previews only", () => {
-        const LABEL = "Only show bundled previews in encrypted rooms";
-
+    // Lattice: Chat, with Lattice's switches of link previews in place of upstream's (see
+    // LinkPreviewSettings.test.tsx); the one for encrypted chats no longer waits for a lab
+    describe("link previews", () => {
         beforeEach(() => {
             MatrixClientBackedController.matrixClient = getMockClientWithEventEmitter({
                 ...mockClientMethodsServer(),
@@ -212,25 +212,13 @@ describe("PreferencesUserSettingsTab", () => {
             });
         });
 
-        afterEach(() => {
-            vi.restoreAllMocks();
-        });
-
-        // The setting only makes sense alongside the bundle lab flag, so it stays hidden until
-        // that flag is on rather than showing a control that cannot do anything.
-        it("is not offered when the bundle feature is disabled", () => {
+        it("offers Lattice's three switches under Chat", () => {
             renderTab();
-            expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
-        });
-
-        it("is offered when the bundle feature is enabled", () => {
-            const original = SettingsStore.getValue;
-            vi.spyOn(SettingsStore, "getValue").mockImplementation((setting, ...rest) =>
-                setting === "feature_msc4095_url_preview_bundle" ? true : original(setting, ...rest),
-            );
-
-            renderTab();
-            expect(screen.getByText(LABEL)).toBeInTheDocument();
+            expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+            expect(screen.getByLabelText("Link previews")).toBeInTheDocument();
+            expect(screen.getByLabelText("In encrypted chats: only previews made by the sender")).toBeInTheDocument();
+            expect(screen.getByLabelText("Send previews with my links")).toBeInTheDocument();
+            expect(screen.queryByText("Only show bundled previews in encrypted rooms")).not.toBeInTheDocument();
         });
     });
 });
