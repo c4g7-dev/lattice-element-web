@@ -6,6 +6,7 @@
  */
 import {
     BaseViewModel,
+    type RoleColour,
     type DisambiguatedProfileViewActions,
     type DisambiguatedProfileViewSnapshot,
     type DisambiguatedProfileViewModel as DisambiguatedProfileViewModelInterface,
@@ -59,6 +60,11 @@ export interface DisambiguatedProfileViewModelProps {
      */
     colored?: boolean;
     /**
+     * Lattice: the colour of the member's highest coloured role, which replaces the colour derived
+     * from their user ID. Undefined where no role gives them one.
+     */
+    roleColour?: RoleColour;
+    /**
      * Whether to emphasize the display name.
      */
     emphasizeDisplayName?: boolean;
@@ -84,15 +90,15 @@ export class DisambiguatedProfileViewModel
     private static readonly computeSnapshot = (
         props: DisambiguatedProfileViewModelProps,
     ): DisambiguatedProfileViewSnapshot => {
-        const { member, fallbackName, colored, emphasizeDisplayName, withTooltip, userStatus } = props;
+        const { member, fallbackName, colored, roleColour, emphasizeDisplayName, withTooltip, userStatus } = props;
 
         // Compute display name
         const displayName = member?.rawDisplayName || fallbackName;
         const mxid = member?.userId;
 
-        // Compute color class if coloring is enabled
+        // Compute color class if coloring is enabled; a role's colour takes the place of the class
         let colorClass: string | undefined;
-        if (colored && mxid) {
+        if (colored && mxid && !roleColour) {
             colorClass = getUserNameColorClass(mxid);
         }
 
@@ -118,6 +124,7 @@ export class DisambiguatedProfileViewModel
         return {
             displayName,
             colorClass,
+            ...(roleColour ? { roleColour } : {}),
             displayIdentifier,
             title,
             emphasizeDisplayName,
@@ -137,6 +144,18 @@ export class DisambiguatedProfileViewModel
         this.props.fallbackName = fallbackName;
 
         this.snapshot.set(DisambiguatedProfileViewModel.computeSnapshot(this.props));
+    }
+
+    /** Lattice: sets the colour the member's roles give them, or undefined for none. */
+    public setRoleColour(roleColour?: RoleColour): void {
+        this.props.roleColour = roleColour;
+        this.snapshot.merge({
+            roleColour,
+            colorClass:
+                this.props.colored && this.props.member?.userId && !roleColour
+                    ? getUserNameColorClass(this.props.member.userId)
+                    : undefined,
+        });
     }
 
     public setUserStatus(userStatus?: UserStatus): void {

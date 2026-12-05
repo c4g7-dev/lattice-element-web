@@ -11,6 +11,7 @@ import { Text, Tooltip } from "@vector-im/compound-web";
 
 import { type ViewModel, useViewModel } from "../../../../../core/viewmodel";
 import { useEventPresentationAttributes } from "../../../EventPresentation/EventPresentationContext";
+import { type RoleColour, roleColourProps } from "../../../../../intercom/RoleColour";
 import styles from "./DisambiguatedProfile.module.css";
 
 /**
@@ -26,6 +27,11 @@ export interface DisambiguatedProfileViewSnapshot {
      * Undefined if coloring is not enabled.
      */
     colorClass?: string;
+    /**
+     * Lattice: the colour of the member's highest coloured role, which takes the place of
+     * `colorClass`. Undefined where no role gives them a colour.
+     */
+    roleColour?: RoleColour;
     /**
      * The formatted user identifier to display when disambiguation is needed.
      * Undefined if disambiguation is not required.
@@ -91,11 +97,13 @@ interface DisambiguatedProfileViewProps {
  */
 export function DisambiguatedProfileView({ vm, className }: Readonly<DisambiguatedProfileViewProps>): JSX.Element {
     const eventPresentationAttributes = useEventPresentationAttributes();
-    const { displayName, colorClass, displayIdentifier, title, emphasizeDisplayName, userStatus } = useViewModel(vm);
+    const { displayName, colorClass, roleColour, displayIdentifier, title, emphasizeDisplayName, userStatus } =
+        useViewModel(vm);
 
     const userStatusEmoji = userStatus && userStatus.emoji;
+    const roleColouring = roleColourProps(roleColour, "text");
 
-    const displayNameClasses = classNames(colorClass, {
+    const displayNameClasses = classNames(roleColouring?.className ?? colorClass, {
         [styles.disambiguatedProfile_displayName]: emphasizeDisplayName,
         mx_DisambiguatedProfile_displayName: emphasizeDisplayName,
     });
@@ -120,7 +128,7 @@ export function DisambiguatedProfileView({ vm, className }: Readonly<Disambiguat
             tabIndex={vm.onClick ? 0 : undefined}
             {...eventPresentationAttributes}
         >
-            <span className={displayNameClasses} dir="auto">
+            <span className={displayNameClasses} style={roleColouring?.style} dir="auto">
                 {displayName}
             </span>
             {userStatus && (

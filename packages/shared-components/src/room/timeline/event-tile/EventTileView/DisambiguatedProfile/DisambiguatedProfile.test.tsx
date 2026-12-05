@@ -219,4 +219,23 @@ describe("DisambiguatedProfileView", () => {
         const profileContainer = getProfileContainer("Classed User");
         expect(profileContainer).toHaveClass("custom-profile", "another-class");
     });
+
+    it("draws the name in a role's colour instead of the user's colour", () => {
+        const vm = new DisambiguatedProfileViewModel({
+            displayName: "Role User",
+            colorClass: "mx_Username_color3",
+            roleColour: { dark: "#6a59b8", light: "#3a2f6b" },
+        });
+
+        render(<DisambiguatedProfileView vm={vm} />);
+        const displayNameElement = screen.getByText("Role User");
+        expect(displayNameElement).not.toHaveClass("mx_Username_color3");
+        expect(getComputedStyle(displayNameElement).color).toBe("rgb(58, 47, 107)");
+        document.body.classList.add("cpd-theme-dark");
+        try {
+            expect(getComputedStyle(displayNameElement).color).toBe("rgb(106, 89, 184)");
+        } finally {
+            document.body.classList.remove("cpd-theme-dark");
+        }
+    });
 });

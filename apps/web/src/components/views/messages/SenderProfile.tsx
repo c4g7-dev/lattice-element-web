@@ -15,6 +15,8 @@ import {
     type MemberInfo,
 } from "../../../viewmodels/room/timeline/event-tile/DisambiguatedProfileViewModel";
 import { useUserStatus } from "../../../hooks/useUserStatus";
+import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
+import { useRoleColour } from "../../../intercom/roles/useRoles";
 
 interface IProps {
     /** Stable sender ID for the profile. */
@@ -39,6 +41,8 @@ export default function SenderProfile(props: IProps): JSX.Element {
     const isEmote = props.isEmote;
     const onClick = props.onClick;
     const withTooltip = props.withTooltip;
+    // Lattice: the colour of the sender's roles in the room, where any apply
+    const roleColour = useRoleColour(useMatrixClientContext(), member?.roomId, senderId);
 
     const disambiguatedProfileVM = useCreateAutoDisposedViewModel(
         () =>
@@ -47,12 +51,16 @@ export default function SenderProfile(props: IProps): JSX.Element {
                 onClick,
                 member,
                 colored: true,
+                roleColour,
                 emphasizeDisplayName: true,
                 withTooltip,
                 userStatus,
             }),
     );
 
+    useEffect(() => {
+        disambiguatedProfileVM.setRoleColour(roleColour);
+    }, [disambiguatedProfileVM, roleColour]);
     useEffect(() => {
         disambiguatedProfileVM.setUserStatus(userStatus);
     }, [disambiguatedProfileVM, userStatus]);
