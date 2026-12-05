@@ -28,6 +28,13 @@ export interface ReleaseNotes {
     body: string;
     /** The release's page */
     url: string;
+    /** When the release was published, as GitHub gives it (e.g. `2026-12-05T18:04:11Z`); absent where that is not known */
+    date?: string;
+}
+
+/** Whether GitHub's time of publication is one: an ISO 8601 time that can be read. */
+function isPublished(at: string | undefined): at is string {
+    return typeof at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(at) && !Number.isNaN(Date.parse(at));
 }
 
 /** The most releases whose notes are shown at once. */
@@ -69,6 +76,7 @@ export function selectNotes(
             url: isReleaseUrl(release.html_url)
                 ? release.html_url
                 : `https://github.com/${UPDATE_REPO}/releases/tag/${release.tag_name}`,
+            ...(isPublished(release.published_at) ? { date: release.published_at } : {}),
         }));
 }
 

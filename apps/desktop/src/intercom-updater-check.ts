@@ -50,6 +50,8 @@ export interface ReleaseCache {
     releases: GithubRelease[];
     /** Whether the releases were kept with their notes; an answer kept by 1.12.35-intercom.12 or older has none and is asked for anew */
     notes?: boolean;
+    /** Whether the releases were kept with the day they were published; an answer kept by 1.12.36-intercom.19 or older has none and is asked for anew */
+    dates?: boolean;
 }
 
 /** What a check found, and how long it took. */
@@ -104,6 +106,8 @@ export function trimReleases(releases: unknown): GithubRelease[] {
             draft: r.draft || undefined,
             prerelease: r.prerelease || undefined,
             body: typeof r.body === "string" && r.body ? r.body.slice(0, NOTES_MAX_CHARS) : undefined,
+            published_at:
+                typeof r.published_at === "string" && r.published_at ? r.published_at.slice(0, 40) : undefined,
             assets: (Array.isArray(r.assets) ? r.assets : []).map((a) => ({
                 name: a.name,
                 browser_download_url: a.browser_download_url,
@@ -119,6 +123,7 @@ function isUsableCache(cache: ReleaseCache | undefined, url: string): cache is R
         typeof cache.etag === "string" &&
         cache.etag.length > 0 &&
         cache.notes === true &&
+        cache.dates === true &&
         Array.isArray(cache.releases)
     );
 }
@@ -281,7 +286,7 @@ export async function fetchReleasesCached(deps: ReleaseCheckDeps): Promise<Relea
         }
         const etag = response.headers.get("etag");
         // Kept for the next check; a profile that cannot be written to only costs the next one its shortcut
-        if (etag) await deps.writeCache({ url, etag, releases, notes: true }).catch(() => {});
+        if (etag) await deps.writeCache({ url, etag, releases, notes: true, dates: true }).catch(() => {});
         return { releases, status: response.status, cached: false, bytes: text.length, headersMs };
     };
 

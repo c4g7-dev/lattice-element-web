@@ -372,10 +372,16 @@
             "sharing_screen": "Sharing a screen"
         },
         "whats_new": {
-            "all_notes": "All release notes",
+            "also_in": "Also in <v>%(version)s</v>",
+            "changes": "What changed",
+            "fixed": "Fixed",
+            "full_notes": "Full release notes",
             "got_it": "Got it",
-            "subtitle": "Lattice was updated. Here is what changed.",
-            "title": "What's new in Lattice %(version)s"
+            "heading": "What's new",
+            "improved": "Improved",
+            "new": "New",
+            "nothing": "The full release notes say what changed.",
+            "version_date": "%(version)s · %(date)s"
         }
     },
     "keyboard": {

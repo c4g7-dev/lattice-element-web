@@ -53,6 +53,8 @@ export interface UpdaterReleaseNotes {
     body: string;
     /** The release's page */
     url: string;
+    /** When the release was published (e.g. `2026-12-05T18:04:11Z`); absent before 1.12.36-intercom.20, and where not known */
+    date?: string;
 }
 
 /** The notes the desktop app has; see apps/desktop/src/intercom-updater-notes.ts. */

@@ -109,7 +109,11 @@ function inlineOf(text: string, marks: Marks = {}, depth = 0): NotesInline[] {
     return out;
 }
 
-function inlineOfLines(lines: string[]): NotesInline[] {
+/**
+ * Lines of the notes that make one paragraph or item, as runs of text: pictures and tags taken
+ * out, the lines joined with a space, the marks read.
+ */
+export function parseNotesInline(lines: string[]): NotesInline[] {
     const text = lines
         .map((line) => plain(line).trim())
         .filter(Boolean)
@@ -146,7 +150,7 @@ export function parseReleaseNotes(markdown: string): NotesBlock[] {
     const flushParagraph = (): void => {
         if (paragraph.length) {
             const captionOnly = paragraph.every((line) => CAPTION.test(line));
-            const inline = captionOnly ? [] : inlineOfLines(paragraph);
+            const inline = captionOnly ? [] : parseNotesInline(paragraph);
             if (inline.length) blocks.push({ type: "paragraph", inline });
         }
         paragraph = [];
@@ -154,7 +158,7 @@ export function parseReleaseNotes(markdown: string): NotesBlock[] {
     const flushList = (): void => {
         if (list) {
             const items = list.items
-                .map((item) => ({ inline: inlineOfLines(item.lines), depth: item.depth }))
+                .map((item) => ({ inline: parseNotesInline(item.lines), depth: item.depth }))
                 .filter((item) => item.inline.length);
             if (items.length) blocks.push({ type: "list", ordered: list.ordered, items });
         }
@@ -190,7 +194,7 @@ export function parseReleaseNotes(markdown: string): NotesBlock[] {
         const heading = HEADING.exec(line);
         if (heading) {
             flush();
-            const inline = inlineOfLines([heading[1]]);
+            const inline = parseNotesInline([heading[1]]);
             if (inline.length) blocks.push({ type: "heading", inline });
             continue;
         }

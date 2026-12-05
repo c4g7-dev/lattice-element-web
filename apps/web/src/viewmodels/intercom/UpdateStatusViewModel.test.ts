@@ -262,4 +262,26 @@ describe("UpdateStatusViewModel", () => {
         expect(notesSummary("")).toBeUndefined();
         expect(notesSummary(undefined)).toBeUndefined();
     });
+
+    it("reads the first highlight of notes that have them", () => {
+        const notes = [
+            "![pic](https://example.org/a.png)",
+            "",
+            "<sub>x</sub>",
+            "",
+            "### Highlights",
+            "",
+            "- Fixed: **Not a highlight.** A colon is not its form.",
+            "- New · **Roles with colours.** Names take the colour of a member's `highest` role.",
+            "- Fixed · **The tray at login.** Fixed.",
+            "",
+            "### Details",
+            "",
+            "- **Roles.** Long.",
+        ].join("\n");
+        expect(notesSummary(notes)).toBe("Roles with colours. Names take the colour of a member's highest role.");
+        expect(notesSummary("### Highlights\n\n- Improved · **Is it faster?**")).toBe("Is it faster?");
+        // Without a highlight in its form, the first words after the headings
+        expect(notesSummary("### Highlights\n\n- **A bullet.** Words.\n\n### Details")).toBe("A bullet. Words.");
+    });
 });

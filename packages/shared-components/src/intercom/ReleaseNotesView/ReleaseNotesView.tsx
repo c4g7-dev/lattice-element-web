@@ -32,7 +32,8 @@ interface ReleaseNotesViewProps {
     className?: string;
 }
 
-function Inline({ runs }: { runs: NotesInline[] }): JSX.Element {
+/** Runs of the notes' text with their marks: bold, emphasis, code, and links that open outside the app. */
+export function NotesText({ runs }: Readonly<{ runs: NotesInline[] }>): JSX.Element {
     return (
         <>
             {runs.map((run, i) => {
@@ -60,7 +61,7 @@ function Block({ block }: { block: NotesBlock }): JSX.Element {
         case "heading":
             return (
                 <p className={styles.heading}>
-                    <Inline runs={block.inline} />
+                    <NotesText runs={block.inline} />
                 </p>
             );
         case "list": {
@@ -70,7 +71,7 @@ function Block({ block }: { block: NotesBlock }): JSX.Element {
                     {block.items.map((item, i) => (
                         // oxlint-disable-next-line react/no-array-index-key -- the items of a list never change places
                         <li key={i} className={item.depth ? styles.nested : undefined}>
-                            <Inline runs={item.inline} />
+                            <NotesText runs={item.inline} />
                         </li>
                     ))}
                 </List>
@@ -81,7 +82,7 @@ function Block({ block }: { block: NotesBlock }): JSX.Element {
         default:
             return (
                 <p>
-                    <Inline runs={block.inline} />
+                    <NotesText runs={block.inline} />
                 </p>
             );
     }

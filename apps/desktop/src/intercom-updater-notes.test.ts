@@ -40,6 +40,23 @@ describe("selectNotes", () => {
         expect(selectNotes(RELEASES, v(13), v(13))).toEqual([]);
     });
 
+    it("gives the day a release was published, where GitHub gave one that can be read", () => {
+        const dated = [
+            release(13, { published_at: "2026-12-05T18:04:11Z" }),
+            release(12, { published_at: "yesterday" }),
+            release(11, { published_at: "" }),
+            release(10, { body: "- Notes of .10", published_at: "2026-13-45T99:00:00Z" }),
+        ];
+        const notes = selectNotes(dated, v(9), v(13));
+        expect(notes[0]).toEqual({
+            version: v(13),
+            body: "- Notes of .13",
+            url: `${PAGE}/tag/v${v(13)}`,
+            date: "2026-12-05T18:04:11Z",
+        });
+        expect(notes.slice(1).map((n) => "date" in n)).toEqual([false, false, false]);
+    });
+
     it("leaves out drafts, pre-releases, Android's releases and releases without notes", () => {
         expect(selectNotes(RELEASES, v(7), undefined).map((n) => n.version)).toEqual([v(13), v(12), v(11), v(8)]);
     });
