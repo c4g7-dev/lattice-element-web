@@ -1426,6 +1426,9 @@
         },
         "whats_new": {
             "title": "What's new in Lattice %(version)s"
+        },
+        "roles": {
+            "title": "Roles"
         }
     },
     "invite": {

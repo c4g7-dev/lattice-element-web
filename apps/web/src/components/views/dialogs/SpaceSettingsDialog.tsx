@@ -12,6 +12,7 @@ import {
     AdminIcon,
     AdvancedSettingsIcon,
     SettingsSolidIcon,
+    UserProfileIcon,
     VisibilityOnIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
@@ -28,11 +29,14 @@ import AdvancedRoomSettingsTab from "../settings/tabs/room/AdvancedRoomSettingsT
 import RolesRoomSettingsTab from "../settings/tabs/room/RolesRoomSettingsTab";
 import { Action } from "../../../dispatcher/actions";
 import { type NonEmptyArray } from "../../../@types/common";
+import { hasRolesTab, RolesSettingsTab } from "../../../intercom/roles/RolesSettingsTab";
 
 export enum SpaceSettingsTab {
     General = "SPACE_GENERAL_TAB",
     Visibility = "SPACE_VISIBILITY_TAB",
     Roles = "SPACE_ROLES_TAB",
+    // Lattice: its roles with colours
+    LatticeRoles = "SPACE_LATTICE_ROLES_TAB",
     Advanced = "SPACE_ADVANCED_TAB",
 }
 
@@ -68,6 +72,14 @@ const SpaceSettingsDialog: React.FC<IProps> = ({ matrixClient: cli, space, onFin
                     closeSettingsFn={onFinished}
                 />,
             ),
+            hasRolesTab(cli, space)
+                ? new Tab(
+                      SpaceSettingsTab.LatticeRoles,
+                      _td("intercom|roles|title"),
+                      <UserProfileIcon key={SpaceSettingsTab.LatticeRoles} />,
+                      <RolesSettingsTab key={SpaceSettingsTab.LatticeRoles} client={cli} room={space} />,
+                  )
+                : null,
             new Tab(
                 SpaceSettingsTab.Roles,
                 _td("room_settings|permissions|title"),

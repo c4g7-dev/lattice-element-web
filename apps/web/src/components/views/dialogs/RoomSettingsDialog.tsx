@@ -20,6 +20,7 @@ import {
     NotificationsIcon,
     AdvancedSettingsIcon,
     TreeIcon,
+    UserProfileIcon,
 } from "@vector-im/compound-design-tokens/assets/web/icons";
 
 import TabbedView, { Tab } from "../../structures/TabbedView";
@@ -46,6 +47,7 @@ import { SDKContext } from "../../../contexts/SDKContext";
 import { type SDKContextClass } from "../../../contexts/SDKContextClass";
 import { RoomSettingsTab } from "./RoomSettingsDialog-tab.ts";
 import SdkConfig from "../../../SdkConfig";
+import { hasRolesTab, RolesSettingsTab } from "../../../intercom/roles/RolesSettingsTab";
 
 interface IProps {
     roomId: string;
@@ -167,6 +169,18 @@ class RoomSettingsDialog extends React.Component<IProps, IState> {
                 "RoomSettingsSecurityPrivacy",
             ),
         );
+        // Lattice: the roles with colours of a room that belongs to no space; a space's rooms take theirs
+        const client = MatrixClientPeg.safeGet();
+        if (hasRolesTab(client, this.state.room)) {
+            tabs.push(
+                new Tab(
+                    RoomSettingsTab.LatticeRoles,
+                    _td("intercom|roles|title"),
+                    <UserProfileIcon />,
+                    <RolesSettingsTab client={client} room={this.state.room} />,
+                ),
+            );
+        }
         tabs.push(
             new Tab(
                 RoomSettingsTab.Roles,
