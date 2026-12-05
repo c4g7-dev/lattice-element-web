@@ -1,0 +1,29 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+/*
+ * A role's colour comes in two shades, each readable on its theme's background; the theme the
+ * app is in picks one, so switching themes needs nothing from the app. The class is doubled so
+ * that the role's colour wins over the plain colour of the element it is put on.
+ */
+.text.text {
+    color: var(--lattice-role-colour-light);
+
+    :global(.cpd-theme-dark) &,
+    :global(.cpd-theme-dark-hc) & {
+        color: var(--lattice-role-colour-dark);
+    }
+}
+
+.dot.dot {
+    background-color: var(--lattice-role-colour-light);
+
+    :global(.cpd-theme-dark) &,
+    :global(.cpd-theme-dark-hc) & {
+        background-color: var(--lattice-role-colour-dark);
+    }
+}

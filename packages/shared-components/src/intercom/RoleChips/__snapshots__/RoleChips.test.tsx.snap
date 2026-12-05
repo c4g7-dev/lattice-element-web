@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`RoleChips > matches its snapshot 1`] = `
+<div>
+  <ul
+    aria-label="Roles"
+    class="RoleChips-module_chips"
+  >
+    <li
+      class="RoleChips-module_chip"
+    >
+      <span
+        aria-hidden="true"
+        class="RoleChips-module_dot RoleChips-module_noColour"
+      />
+      <span
+        class="RoleChips-module_name"
+      >
+        Regulars
+      </span>
+    </li>
+  </ul>
+</div>
+`;

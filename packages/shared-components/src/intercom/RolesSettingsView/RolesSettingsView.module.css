@@ -1,0 +1,406 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-4x);
+    max-width: 640px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cpd-space-4x);
+}
+
+.description {
+    color: var(--cpd-color-text-secondary);
+}
+
+.error {
+    color: var(--cpd-color-text-critical-primary);
+}
+
+.empty {
+    padding: var(--cpd-space-6x) 0;
+    color: var(--cpd-color-text-secondary);
+    text-align: center;
+}
+
+/* The list of roles */
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: var(--cpd-space-1x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+    list-style: none;
+}
+
+.row {
+    position: relative;
+    border-radius: 8px;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-action-secondary-hovered);
+    }
+}
+
+.rowMain {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-height: 44px;
+    padding: 0 var(--cpd-space-2x) 0 var(--cpd-space-1x);
+}
+
+.dragging {
+    opacity: 0.4;
+}
+
+/* A line where the dragged role would land */
+.dropBefore::before,
+.dropAfter::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--cpd-space-2x);
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--cpd-color-bg-accent-rest);
+}
+
+.dropBefore::before {
+    top: -2px;
+}
+
+.dropAfter::after {
+    bottom: -2px;
+}
+
+.handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--cpd-color-icon-tertiary);
+    cursor: grab;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--cpd-color-icon-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -2px;
+    }
+}
+
+.rowDot {
+    width: 12px;
+    height: 12px;
+}
+
+.rowName {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.hoist {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    cursor: pointer;
+}
+
+.count {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--cpd-space-1x);
+    min-width: 40px;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-medium);
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.confirm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-1x) var(--cpd-space-2x) var(--cpd-space-2x);
+    padding: var(--cpd-space-3x) var(--cpd-space-4x);
+    border: 1px solid var(--cpd-color-border-critical-primary);
+    border-radius: 12px;
+    background-color: var(--cpd-color-bg-canvas-default);
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+}
+
+/* The editor of a role */
+
+.editorHeader {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    margin-inline-start: calc(-1 * var(--cpd-space-3x));
+}
+
+.editorTitle {
+    margin: 0;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-5x);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+}
+
+.label {
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+}
+
+.input {
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-primary);
+    border-radius: 8px;
+    background-color: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+
+    &:focus {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -1px;
+        border-color: transparent;
+    }
+}
+
+.invalid {
+    border-color: var(--cpd-color-border-critical-primary);
+}
+
+.swatches {
+    display: grid;
+    grid-template-columns: repeat(13, 32px);
+    gap: var(--cpd-space-2x);
+}
+
+.swatch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: 2px;
+    }
+}
+
+.chosen {
+    box-shadow:
+        0 0 0 2px var(--cpd-color-bg-canvas-default),
+        0 0 0 4px var(--cpd-color-text-primary);
+}
+
+/* No colour: an empty square crossed by a line */
+.noColourSwatch {
+    border: 1px solid var(--cpd-color-border-interactive-primary);
+    background: linear-gradient(
+        to top right,
+        transparent calc(50% - 1px),
+        var(--cpd-color-icon-critical-primary) calc(50% - 1px),
+        var(--cpd-color-icon-critical-primary) calc(50% + 1px),
+        transparent calc(50% + 1px)
+    );
+}
+
+.custom {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+}
+
+.colourPicker {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--cpd-color-border-interactive-primary);
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+
+    &::-webkit-color-swatch-wrapper {
+        padding: 3px;
+    }
+
+    &::-webkit-color-swatch {
+        border: none;
+        border-radius: 5px;
+    }
+}
+
+.customLabel {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+.hexInput {
+    width: 112px;
+    font-family: var(--cpd-font-family-mono);
+}
+
+.toggleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cpd-space-4x);
+}
+
+.toggleText {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+}
+
+.preview {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-3x) var(--cpd-space-4x);
+    border-radius: 12px;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+}
+
+.previewName {
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+}
+
+.deleteButton {
+    margin-inline-start: auto;
+}
+
+/* The members of a role */
+
+.members {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    padding-top: var(--cpd-space-4x);
+    border-top: 1px solid var(--cpd-color-separator-primary);
+}
+
+.memberList {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.memberRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+    min-height: 44px;
+    padding: 0 var(--cpd-space-2x);
+    border-radius: 8px;
+
+    &:hover {
+        background-color: var(--cpd-color-bg-action-secondary-hovered);
+    }
+}
+
+.memberText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.memberName,
+.memberId {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.memberName {
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-medium);
+}
+
+.memberId {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+}
+
+.addMembers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    margin-top: var(--cpd-space-2x);
+}
+
+.addButton {
+    flex: none;
+}

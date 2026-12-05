@@ -141,6 +141,50 @@
             "started_by": "%(name)s started a call",
             "you_started": "You started a call"
         },
+        "roles": {
+            "assign_failed": "The role could not be changed. Try again.",
+            "chips_label": "Roles",
+            "group_header": "%(name)s — %(count)s",
+            "group_rest": "Members — %(count)s",
+            "section_title": "Roles",
+            "settings": {
+                "add": "Add",
+                "add_members": "Add members",
+                "colour_label": "Colour",
+                "create": "Create role",
+                "custom_colour": "Custom colour",
+                "custom_invalid": "Use a colour like #6875f5.",
+                "delete_confirm_body": {
+                    "one": "%(count)s member has this role. Deleting it cannot be undone.",
+                    "other": "%(count)s members have this role. Deleting it cannot be undone."
+                },
+                "delete_confirm_title": "Delete the role %(name)s?",
+                "delete_label": "Delete %(name)s",
+                "delete_role": "Delete role",
+                "description": "Roles give members a colour and can show them as a group of their own in the member list. They grant no permissions: those stay under Roles & Permissions.",
+                "display_separately": "Display separately",
+                "display_separately_description": "Show the members with this role as a group of their own in the member list.",
+                "edit_label": "Edit %(name)s",
+                "edit_title": "Edit role",
+                "empty": "No roles yet. Create one to give members a colour.",
+                "member_count": {
+                    "one": "%(count)s member",
+                    "other": "%(count)s members"
+                },
+                "members_empty": "Nobody has this role yet.",
+                "members_title": "Members — %(count)s",
+                "move_label": "Move %(name)s with the up and down arrow keys",
+                "name_empty": "Give the role a name.",
+                "name_label": "Name",
+                "name_too_long": "A name has 32 characters at most.",
+                "new_title": "New role",
+                "no_colour": "No colour",
+                "no_matches": "Nobody found.",
+                "remove_member": "Take the role from %(name)s",
+                "save_failed": "The roles could not be saved. Try again.",
+                "search_placeholder": "Search members"
+            }
+        },
         "timeline": {
             "jump_to_present": "Jump to present",
             "jump_to_present_new": {
