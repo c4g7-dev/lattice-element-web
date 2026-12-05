@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 /** The build's step that bundles the picture of a release's notes for "What's new" */
 const SCRIPT = fileURLToPath(new URL("../intercom/whats-new-picture.sh", import.meta.url));
-const RAW = "https://raw.githubusercontent.com/c4g7-dev/InterCom";
+const RAW = "https://raw.githubusercontent.com/c4g7-dev/Lattice";
 
 let root: string;
 let webapp: string;

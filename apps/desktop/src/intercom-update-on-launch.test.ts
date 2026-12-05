@@ -87,7 +87,7 @@ vi.mock("./language-helper.js", () => ({
         variables?.percent === undefined ? key : `${key} ${variables.percent}`,
 }));
 
-const RELEASES = "https://github.com/c4g7-dev/InterCom/releases";
+const RELEASES = "https://github.com/c4g7-dev/Lattice/releases";
 const CURRENT = "1.12.35-intercom.6";
 const NEW = "1.12.35-intercom.7";
 const ASSET = `InterCom-${NEW}-linux-x64.tar.gz`;

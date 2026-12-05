@@ -23,7 +23,7 @@ import {
 } from "./intercom-updater-check.js";
 import { selectUpdate } from "./intercom-updater-core.js";
 
-const PAGE = "https://github.com/c4g7-dev/InterCom/releases";
+const PAGE = "https://github.com/c4g7-dev/Lattice/releases";
 
 /** A release as the GitHub API gives it: with much that the updater does not read. */
 function release(tag: string, files: string[] = []): Record<string, unknown> {
@@ -333,7 +333,7 @@ describe("probeReleasesFeed", () => {
         // Nothing to compare with: taken as changed, and the ETag is handed back
         expect(await probeReleasesFeed({ fetch })).toMatchObject({ changed: true, status: 200, etag: 'W/"a"' });
         expect(fetch.mock.calls[0][0]).toBe(RELEASES_FEED_URL);
-        expect(RELEASES_FEED_URL).toBe("https://github.com/c4g7-dev/InterCom/releases.atom");
+        expect(RELEASES_FEED_URL).toBe("https://github.com/c4g7-dev/Lattice/releases.atom");
         expect(fetch.mock.calls[0][1].headers).toEqual({ Accept: "application/atom+xml" });
 
         expect(await probeReleasesFeed({ fetch, etag: 'W/"a"' })).toMatchObject({

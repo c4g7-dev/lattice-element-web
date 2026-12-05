@@ -33,7 +33,7 @@ import {
     verifyDownload,
 } from "./intercom-updater-core.js";
 
-const BASE = "https://github.com/c4g7-dev/InterCom/releases";
+const BASE = "https://github.com/c4g7-dev/Lattice/releases";
 
 function release(tag: string, files?: string[], extra: Partial<GithubRelease> = {}): GithubRelease {
     const version = tag.replace(/^v/, "");
@@ -156,7 +156,7 @@ describe("selectUpdate", () => {
         const found = selectUpdate([elsewhere], "1.12.35-intercom.5", "linux", "x64");
         expect(found?.asset).toBeUndefined();
         expect(found?.releaseUrl).toBe(`${BASE}/tag/v1.12.35-intercom.6`);
-        expect(isReleaseUrl("https://github.com/c4g7-dev/InterCom-evil/releases/x")).toBe(false);
+        expect(isReleaseUrl("https://github.com/c4g7-dev/Lattice-evil/releases/x")).toBe(false);
         expect(isReleaseUrl(undefined)).toBe(false);
     });
 });
@@ -207,27 +207,27 @@ describe("the rename to Lattice", () => {
         );
     });
 
-    it("takes the files of a release of the repository under its new name", () => {
-        const renamed = release(`v${version}`, [...names("Lattice"), "SHA256SUMS"]);
-        const moved = (url: string): string => url.replace("/c4g7-dev/InterCom/", "/c4g7-dev/Lattice/");
-        renamed.html_url = moved(renamed.html_url);
-        for (const asset of renamed.assets!) asset.browser_download_url = moved(asset.browser_download_url);
+    it("still takes the files of a release under the repository's old name", () => {
+        const old = release(`v${version}`, [...names("Lattice"), "SHA256SUMS"]);
+        const moved = (url: string): string => url.replace("/c4g7-dev/Lattice/", "/c4g7-dev/InterCom/");
+        old.html_url = moved(old.html_url);
+        for (const asset of old.assets!) asset.browser_download_url = moved(asset.browser_download_url);
 
-        const found = selectUpdate([renamed], "1.12.35-intercom.14", "linux", "x64");
+        const found = selectUpdate([old], "1.12.35-intercom.14", "linux", "x64");
         expect(found).toEqual({
             version,
-            releaseUrl: `https://github.com/c4g7-dev/Lattice/releases/tag/v${version}`,
+            releaseUrl: `https://github.com/c4g7-dev/InterCom/releases/tag/v${version}`,
             asset: {
                 name: `Lattice-${version}-linux-x64.tar.gz`,
-                url: `https://github.com/c4g7-dev/Lattice/releases/download/v${version}/Lattice-${version}-linux-x64.tar.gz`,
+                url: `https://github.com/c4g7-dev/InterCom/releases/download/v${version}/Lattice-${version}-linux-x64.tar.gz`,
                 size: 1,
             },
-            sumsUrl: `https://github.com/c4g7-dev/Lattice/releases/download/v${version}/SHA256SUMS`,
+            sumsUrl: `https://github.com/c4g7-dev/InterCom/releases/download/v${version}/SHA256SUMS`,
         });
     });
 
     it("accepts both names of the repository and nothing that only looks like them", () => {
-        expect(UPDATE_REPOS).toEqual(["c4g7-dev/InterCom", "c4g7-dev/Lattice"]);
+        expect(UPDATE_REPOS).toEqual(["c4g7-dev/Lattice", "c4g7-dev/InterCom"]);
         expect(isReleaseUrl("https://github.com/c4g7-dev/InterCom/releases/tag/v1")).toBe(true);
         expect(isReleaseUrl("https://github.com/c4g7-dev/Lattice/releases/tag/v1")).toBe(true);
         expect(isReleaseUrl("https://github.com/c4g7-dev/Lattice-evil/releases/x")).toBe(false);

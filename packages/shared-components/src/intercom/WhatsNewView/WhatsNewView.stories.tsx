@@ -99,7 +99,7 @@ const meta = {
                 ],
             },
         ],
-        releaseUrl: `https://github.com/c4g7-dev/InterCom/releases/tag/v${VERSION}`,
+        releaseUrl: `https://github.com/c4g7-dev/Lattice/releases/tag/v${VERSION}`,
         onToggleEarlier: fn(),
         onDismiss: fn(),
     },

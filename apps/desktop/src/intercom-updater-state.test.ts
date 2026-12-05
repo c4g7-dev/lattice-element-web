@@ -19,7 +19,7 @@ import {
 } from "./intercom-updater-state.js";
 
 const VERSION = "1.12.35-intercom.7";
-const URL = "https://github.com/c4g7-dev/InterCom/releases/tag/v1.12.35-intercom.7";
+const URL = "https://github.com/c4g7-dev/Lattice/releases/tag/v1.12.35-intercom.7";
 const found = { version: VERSION, releaseUrl: URL };
 
 /** Sends the events one after the other, a second apart from 1000. */

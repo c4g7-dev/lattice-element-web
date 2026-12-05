@@ -87,7 +87,7 @@ export interface UpdaterApi {
 }
 
 /** All pages of releases, for "All release notes". */
-export const RELEASES_URL = "https://github.com/c4g7-dev/InterCom/releases";
+export const RELEASES_URL = "https://github.com/c4g7-dev/Lattice/releases";
 
 /** Something that is told when the updater's state changes; returns what stops the telling. */
 export type UpdaterSubscribe = (listener: (state: UpdaterState) => void) => () => void;

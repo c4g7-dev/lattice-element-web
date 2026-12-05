@@ -90,18 +90,17 @@ export interface UpdateCandidate {
 
 /**
  * The repository whose releases are the app's, and the one the API and the feed are asked for.
- * It still has the name the app had before it became Lattice; GitHub redirects requests for a
- * repository that was renamed.
+ * It was c4g7-dev/InterCom up to 1.12.36-intercom.20; GitHub redirects requests for the old name.
  */
-export const UPDATE_REPO = "c4g7-dev/InterCom";
+export const UPDATE_REPO = "c4g7-dev/Lattice";
 
 /**
- * Every name the releases' repository may answer under: the one it has and the one it is to get.
- * After a rename GitHub's API names the files of a release under the new name, so an app that
- * knows only the old one finds no file in any release. This one (1.12.35-intercom.15 on) knows
- * both, which is what makes the rename possible once the installs out there are this new.
+ * Every name the releases' repository may answer under: the one it has and the one it had.
+ * After the rename GitHub's API names the files of a release under the new name; the old one is
+ * still accepted for addresses kept from before it (1.12.35-intercom.15 on knew both, which made
+ * the rename possible).
  */
-export const UPDATE_REPOS: readonly string[] = [UPDATE_REPO, "c4g7-dev/Lattice"];
+export const UPDATE_REPOS: readonly string[] = [UPDATE_REPO, "c4g7-dev/InterCom"];
 
 /**
  * Whether a URL is a page or a file of a release of the app's repository, under any of its names

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { type GithubRelease } from "./intercom-updater-core.js";
 import { NOTES_MAX_RELEASES, selectNotes, whatsNew } from "./intercom-updater-notes.js";
 
-const PAGE = "https://github.com/c4g7-dev/InterCom/releases";
+const PAGE = "https://github.com/c4g7-dev/Lattice/releases";
 const v = (n: number): string => `1.12.35-intercom.${n}`;
 
 function release(n: number, extra: Partial<GithubRelease> = {}): GithubRelease {

@@ -51,9 +51,9 @@ vi.mock("./intercom-diagnostics.js", () => ({
     },
 }));
 
-const RELEASES = "https://github.com/c4g7-dev/InterCom/releases";
+const RELEASES = "https://github.com/c4g7-dev/Lattice/releases";
 const FEED = `${RELEASES}.atom`;
-const API = "https://api.github.com/repos/c4g7-dev/InterCom/releases";
+const API = "https://api.github.com/repos/c4g7-dev/Lattice/releases";
 const NEW = "1.12.35-intercom.6";
 const ASSET = `InterCom-${NEW}-linux-x64.tar.gz`;
 
@@ -142,7 +142,7 @@ describe.runIf(process.platform === "linux")("the updater, from the check to the
         feedEtag = 'W/"feed-1"';
         electron.fetch.mockReset();
         electron.fetch.mockImplementation(async (url: string, init?: { headers?: Record<string, string> }) => {
-            if (url.startsWith("https://api.github.com/repos/c4g7-dev/InterCom/releases")) {
+            if (url.startsWith("https://api.github.com/repos/c4g7-dev/Lattice/releases")) {
                 return new Response(JSON.stringify(releases));
             }
             if (url === FEED) {

@@ -278,7 +278,7 @@ export function firstNotesPicture(markdown: string): NotesPicture | undefined {
 
 /**
  * The file in the repository's docs/images that a picture's address names, e.g. `roles.png` for
- * `https://raw.githubusercontent.com/c4g7-dev/InterCom/v1.12.36-intercom.20/docs/images/roles.png`:
+ * `https://raw.githubusercontent.com/c4g7-dev/Lattice/v1.12.36-intercom.20/docs/images/roles.png`:
  * the file the desktop build bundles. Undefined for any other address.
  */
 export function notesPictureFile(url: string): string | undefined {
