@@ -23,6 +23,12 @@
     color: var(--cpd-color-text-secondary);
 }
 
+/* The button keeps its one line; the description wraps beside it */
+.toolbar > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .error {
     color: var(--cpd-color-text-critical-primary);
 }
