@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX } from "react";
+import React, { type JSX, type ReactNode } from "react";
 import classNames from "classnames";
 import { AutoHideScrollbar } from "@element-hq/web-shared-components";
 
@@ -17,6 +17,7 @@ import { PosthogScreenTracker, type ScreenName } from "../../PosthogTrackers";
 import { type NonEmptyArray } from "../../@types/common";
 import { RovingAccessibleButton, RovingTabIndexProvider } from "../../accessibility/RovingTabIndex";
 import { useWindowWidth } from "../../hooks/useWindowWidth";
+import Heading from "../views/typography/Heading";
 
 /**
  * Represents a tab for the TabbedView.
@@ -60,13 +61,15 @@ export enum TabLocation {
 
 interface ITabPanelProps<T extends string> {
     tab: Tab<T>;
+    // Lattice: the tab's title, above its content and scrolling with it
+    title?: ReactNode;
 }
 
 function domIDForTabID(tabId: string): string {
     return `mx_tabpanel_${tabId}`;
 }
 
-function TabPanel<T extends string>({ tab }: ITabPanelProps<T>): JSX.Element {
+function TabPanel<T extends string>({ tab, title }: ITabPanelProps<T>): JSX.Element {
     return (
         <div
             className="mx_TabbedView_tabPanel"
@@ -75,6 +78,7 @@ function TabPanel<T extends string>({ tab }: ITabPanelProps<T>): JSX.Element {
             aria-labelledby={`${domIDForTabID(tab.id)}_label`}
         >
             <AutoHideScrollbar className="mx_AutoHideScrollbar mx_TabbedView_tabPanelContent">
+                {title}
                 {tab.body}
             </AutoHideScrollbar>
         </div>
@@ -139,6 +143,22 @@ interface IProps<T extends string> {
      * Default: false.
      */
     responsive?: boolean;
+    /**
+     * Lattice: what to show in the list above a tab's label, such as the heading of a group of tabs.
+     * Called with each tab and the one before it (undefined for the first); nothing is shown for null.
+     */
+    tabHeading?: (tab: Tab<T>, previous: Tab<T> | undefined) => ReactNode;
+    /**
+     * Lattice: if true, the active tab's label is shown as the heading of its panel, above its content.
+     * Default: false.
+     */
+    panelTitle?: boolean;
+    /**
+     * Lattice: the window width below which the tabs' labels are hidden, by `responsive` or the caller's CSS,
+     * and the tabs are given their label as a tooltip instead.
+     * Default: 1024, as `responsive`.
+     */
+    labelsHiddenBelow?: number;
 }
 
 /**
@@ -154,18 +174,32 @@ export default function TabbedView<T extends string>(props: IProps<T>): JSX.Elem
 
     const windowWidth = useWindowWidth();
 
-    const labels = props.tabs.map((tab) => (
-        <TabLabel
-            key={"tab_label_" + tab.id}
-            tab={tab}
-            isActive={tab.id === props.activeTabId}
-            onClick={() => props.onChange(tab.id)}
-            // This should be the same as the the CSS breakpoint at which the tab labels are hidden
-            showToolip={windowWidth < 1024 && tabLocation == TabLocation.LEFT}
-        />
-    ));
+    const labels = props.tabs.map((tab, i) => {
+        const heading = props.tabHeading?.(tab, props.tabs[i - 1]);
+        return (
+            <React.Fragment key={"tab_label_" + tab.id}>
+                {heading && (
+                    <li role="presentation" className="mx_TabbedView_tabHeading">
+                        {heading}
+                    </li>
+                )}
+                <TabLabel
+                    tab={tab}
+                    isActive={tab.id === props.activeTabId}
+                    onClick={() => props.onChange(tab.id)}
+                    // This should be the same as the the CSS breakpoint at which the tab labels are hidden
+                    showToolip={windowWidth < (props.labelsHiddenBelow ?? 1024) && tabLocation == TabLocation.LEFT}
+                />
+            </React.Fragment>
+        );
+    });
     const tab = getTabById(props.activeTabId);
-    const panel = tab ? <TabPanel tab={tab} /> : null;
+    const title = tab && props.panelTitle && (
+        <Heading as="h2" size="3" className="mx_TabbedView_panelTitle">
+            {_t(tab.label)}
+        </Heading>
+    );
+    const panel = tab ? <TabPanel tab={tab} title={title} /> : null;
 
     const tabbedViewClasses = classNames({
         mx_TabbedView: true,
