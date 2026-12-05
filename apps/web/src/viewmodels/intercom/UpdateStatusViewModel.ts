@@ -7,11 +7,11 @@ Please see LICENSE files in the repository root for full details.
 
 import {
     BaseViewModel,
+    parseReleaseHighlights,
     type UpdateStatusViewActions,
     type UpdateStatusViewSnapshot,
 } from "@element-hq/web-shared-components";
 
-import Modal from "../../Modal";
 import {
     getUpdaterApi,
     subscribeToUpdater,
@@ -20,13 +20,14 @@ import {
     type UpdaterState,
     type UpdaterSubscribe,
 } from "../../intercom/updater/Updater";
-import { WhatsNewDialog } from "../../intercom/updater/WhatsNewDialog";
+import { showWhatsNewDialog } from "../../intercom/updater/WhatsNewDialog";
 
 /** Shows the notes of the releases an update would bring, newest first. */
 type ShowNotes = (version: string, notes: UpdaterReleaseNotes[]) => void;
 
-const showNotesDialog: ShowNotes = (version, notes) => {
-    Modal.createDialog(WhatsNewDialog, { version, notes });
+/** The dialog that follows an update, without a picture: the app has only its own release's. */
+const showNotesDialog: ShowNotes = (_version, notes) => {
+    void showWhatsNewDialog(notes);
 };
 
 interface Props {
@@ -40,14 +41,24 @@ interface Props {
 }
 
 /**
- * The first thing the notes of a release say, as one line of plain text: its first line that
+ * The first thing the notes of a release say, as one line of plain text: the first of its
+ * highlights (its title and sentence), or in notes without highlights their first line that
  * holds words, without the marks of a list, of emphasis and of links.
  * @returns undefined for notes that say nothing
  */
 export function notesSummary(body: string | undefined): string | undefined {
+    const read = parseReleaseHighlights(body ?? "");
+    if (read.kind === "highlights") {
+        const [{ title, text }] = read.items;
+        const sentence = text
+            .map((run) => run.text)
+            .join("")
+            .trim();
+        return sentence ? `${title}${/[.!?…]$/.test(title) ? "" : "."} ${sentence}` : title;
+    }
     for (const line of (body ?? "").split(/\r?\n/)) {
-        // Pictures, tables of pictures and HTML are not words
-        if (/^\s*(\||<|!\[)/.test(line)) continue;
+        // Pictures, tables of pictures and HTML are not words; nor are the headings of highlights and details
+        if (/^\s*(\||<|!\[)/.test(line) || /^###\s+(Highlights|Details)\s*$/.test(line)) continue;
         const text = line
             .replace(/^\s*(?:[-*+]|\d+\.|#{1,6})\s+/, "")
             .replace(/!\[[^\]]*\]\([^)]*\)/g, "")

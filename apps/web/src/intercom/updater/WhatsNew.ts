@@ -7,7 +7,6 @@ Please see LICENSE files in the repository root for full details.
 
 import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
-import Modal from "../../Modal";
 import {
     getUpdaterApi,
     subscribeToUpdater,
@@ -16,12 +15,15 @@ import {
     type UpdaterState,
     type UpdaterSubscribe,
 } from "./Updater";
-import { WhatsNewDialog } from "./WhatsNewDialog";
+import { showWhatsNewDialog } from "./WhatsNewDialog";
+import { loadBundledPicture } from "./BundledPicture";
 
 /** Shows the notes; resolves when the user put them away. */
 type Show = (version: string, notes: UpdaterReleaseNotes[]) => Promise<unknown>;
 
-const showDialog: Show = (version, notes) => Modal.createDialog(WhatsNewDialog, { version, notes }).finished;
+/** The dialog, with the picture the app was built with over the notes of the release it is. */
+const showDialog: Show = (_version, notes) =>
+    loadBundledPicture().then((picture) => showWhatsNewDialog(notes, picture));
 
 /** Calls back once the user is signed in and the app is up: the notes are not shown over the sign-in. */
 const whenClientStarted = (callback: () => void): void => {
@@ -33,7 +35,7 @@ const whenClientStarted = (callback: () => void): void => {
 };
 
 /**
- * Shows "What's new in InterCom <version>" once after the app became a newer release.
+ * Shows "What's new" once after the app became a newer release.
  *
  * The desktop app decides whether there is something to show (it remembers the release whose
  * notes were seen, and has the setting that turns this off) and keeps the notes from its last
