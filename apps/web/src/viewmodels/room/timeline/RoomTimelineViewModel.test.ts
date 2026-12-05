@@ -1623,22 +1623,26 @@ describe("RoomTimelineViewModel", () => {
             expect(vm.getSnapshot().numUnreadMessages).toBe(0);
         });
 
-        it("Escape marks everything read and jumps to the newest message through the anchor", async () => {
+        // Escape reaches the view model through the panel's handle: forgetReadMarker, then jumpToLiveTimeline
+        it("Escape marks everything read and jumps to the newest message", async () => {
             seedTimeline([makeMessage("$read", { user: OTHER_USER_ID }), makeMessage("$b", { user: OTHER_USER_ID })]);
             markerAt("$read");
             const vm = await createStartedViewModel();
             vm.onAnchorReached();
             vm.onAtBottomStateChange(false);
+            const scrollNow = vi.fn();
 
-            vm.dismissReadMarkerAndJumpToPresent();
+            vm.onMarkAllAsRead();
+            vm.onJumpToLive(scrollNow);
 
             expect(vm.getSnapshot().canJumpToReadMarker).toBe(false);
+            expect(vm.getSnapshot().unreadSinceCount).toBeNull();
             expect(vm.getSnapshot().numUnreadMessages).toBe(0);
-            // The view scrolls to the anchor and reports back
-            expect(vm.getSnapshot().pendingAnchor).toEqual({ targetKey: "$b", align: "end" });
+            expect(scrollNow).toHaveBeenCalledWith({ targetKey: "$b", align: "end" });
         });
 
-        it("Shift+Page Up jumps to the read marker through the anchor", async () => {
+        // Shift+Page Up reaches it through the handle's jumpToReadMarker
+        it("Shift+Page Up jumps to the read marker", async () => {
             seedTimeline([
                 makeMessage("$read", { user: OTHER_USER_ID }),
                 makeMessage("$b", { user: OTHER_USER_ID }),
@@ -1647,10 +1651,11 @@ describe("RoomTimelineViewModel", () => {
             markerAt("$read");
             const vm = await createStartedViewModel();
             vm.onAnchorReached();
+            const scrollNow = vi.fn();
 
-            vm.jumpToReadMarker();
+            vm.onJumpToReadMarker(scrollNow);
 
-            expect(vm.getSnapshot().pendingAnchor).toEqual(expect.objectContaining({ targetKey: "read-marker" }));
+            expect(scrollNow).toHaveBeenCalledWith(expect.objectContaining({ targetKey: "read-marker" }));
         });
     });
 
