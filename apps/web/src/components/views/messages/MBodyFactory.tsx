@@ -34,6 +34,7 @@ import { type MediaEventHelper } from "../../../utils/MediaEventHelper";
 import { MBodyTileViewModel } from "../../../viewmodels/message-body/MBodyTileViewModel";
 import { GalleryCellContext, GalleryGroupContext } from "../../../intercom/gallery/GalleryContext";
 import { IntercomGallery } from "../../../intercom/gallery/IntercomGallery";
+import { UploadedVideoInPlayer, useUploadedVideoInPlayer } from "../../../intercom/embeds/UploadedVideo";
 
 type MBodyComponent = React.ComponentType<IBodyProps>;
 
@@ -150,6 +151,10 @@ export function VideoBodyFactory({
     useEffect(() => {
         vm.setOnPreviewClick((): void => setMediaVisible(true));
     }, [setMediaVisible, vm]);
+
+    // Lattice: once the user plays it, the app's player has it, and goes on with it in the mini player
+    const inPlayer = useUploadedVideoInPlayer(mxEvent, mediaEventHelper, videoRef, !forExport && !inhibitInteraction);
+    if (inPlayer) return <UploadedVideoInPlayer mxEvent={mxEvent} vm={vm} />;
 
     const showFileBody =
         !forExport &&
