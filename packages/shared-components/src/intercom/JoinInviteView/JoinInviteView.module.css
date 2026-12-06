@@ -114,6 +114,14 @@
     }
 }
 
+.fromHost {
+    margin: var(--cpd-space-2x) 0 0;
+    padding-top: var(--cpd-space-3x);
+    border-top: 1px solid var(--cpd-color-border-interactive-secondary);
+    color: var(--cpd-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
 .buttons {
     display: flex;
     align-items: center;

@@ -14,12 +14,13 @@ import {
     FakeInviteService,
     fakeHandle,
     HELPER,
+    INVITES_BASE,
     InvitesTestClient,
     mkLink,
 } from "../../test/test-utils/lattice-invites";
 
 const SPACE = "!space:example.org";
-const AUTH = { accessToken: "openid-token", serverName: "example.org" };
+const TOKEN = { matrixAccessToken: "access-token", baseUrl: INVITES_BASE };
 const NOW = 1_765_000_000_000;
 const ME = "@me:example.org";
 const GRACE = "@grace:example.org";
@@ -50,7 +51,7 @@ describe("InviteLinksSettingsViewModel", () => {
         ];
         deps = {
             findService: async () => fakeHandle(service),
-            withAuth: (_client, call) => call(AUTH),
+            withAuth: (_client, _api, call) => call(TOKEN),
             now: () => NOW,
             confirmTurnOff: vi.fn(async () => true),
             turnOn: vi.fn(async () => {}),

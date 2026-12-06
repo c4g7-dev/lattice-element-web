@@ -5,22 +5,31 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
+// @vitest-environment happy-dom
+
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { EventType, type Room } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 
 import { type InvitePeopleDeps, InvitePeopleViewModel } from "./InvitePeopleViewModel";
 import {
+    ACCESS_TOKEN,
     FakeInviteService,
     fakeHandle,
+    FakeNetwork,
+    FOREIGN_BASE,
     HELPER,
+    INVITES_BASE,
     InvitesTestClient,
     mkLink,
 } from "../../test/test-utils/lattice-invites";
 import { type InviteLinkSettings } from "../../intercom/invites/InviteLinks";
+import { findInviteService, forgetInviteServices } from "../../intercom/invites/InviteDiscovery";
+import { withAccessToken } from "../../intercom/invites/AccessTokenAuth";
 
 const SPACE = "!space:example.org";
-const AUTH = { accessToken: "openid-token", serverName: "example.org" };
+const TOKEN = { matrixAccessToken: "access-token", baseUrl: INVITES_BASE };
 const NOW = 1_765_000_000_000;
 
 describe("InvitePeopleViewModel", () => {
@@ -47,7 +56,7 @@ describe("InvitePeopleViewModel", () => {
         onFinished = vi.fn();
         deps = {
             findService: async () => fakeHandle(service),
-            withAuth: (_client, call) => call(AUTH),
+            withAuth: (_client, _api, call) => call(TOKEN),
             copy: vi.fn(async () => true),
             inviteByName: vi.fn(),
             now: () => NOW,
@@ -68,6 +77,8 @@ describe("InvitePeopleViewModel", () => {
         vm?.dispose();
         vm = undefined;
         vi.useRealTimers();
+        vi.restoreAllMocks();
+        forgetInviteServices();
     });
 
     describe("with the service and its helper in the space", () => {
@@ -317,6 +328,43 @@ describe("InvitePeopleViewModel", () => {
         model.onRetry();
         await vi.waitFor(() => expect(model.getSnapshot().mode).toBe("link"));
         expect(model.getSnapshot().error).toBeUndefined();
+    });
+
+    describe("with the app's own discovery and tokens", () => {
+        let network: FakeNetwork;
+        const real: Partial<InvitePeopleDeps> = {
+            findService: (c) => findInviteService(c, network.fetch),
+            withAuth: (c, api, call) => withAccessToken(c, api, call),
+        };
+
+        beforeEach(() => {
+            network = new FakeNetwork(new FakeInviteService(), new FakeInviteService(FOREIGN_BASE));
+        });
+
+        it("makes the link with the session's access token at the homeserver's own service", async () => {
+            const space = client.addSpace(SPACE, { helper: { membership: KnownMembership.Join, level: 50 } });
+            const model = open(space, real);
+            await settled(model);
+            expect(model.getSnapshot().mode).toBe("link");
+            const authorized = network.authorized();
+            expect(authorized.map((r) => r.method)).toEqual(["GET", "POST"]);
+            expect(network.hostsGiven(ACCESS_TOKEN)).toEqual(["matrix.example.org"]);
+            expect(authorized.every((r) => r.headers["X-Matrix-Server-Name"] === undefined)).toBe(true);
+            expect(client.getOpenIdToken).not.toHaveBeenCalled();
+        });
+
+        it("never gives the access token to a service the well-known puts at another origin", async () => {
+            vi.spyOn(logger, "warn").mockImplementation(() => {});
+            client.wellKnown = { ...client.wellKnown, "io.lattice.invites": { base_url: FOREIGN_BASE } };
+            const space = client.addSpace(SPACE, { helper: { membership: KnownMembership.Join, level: 50 } });
+            const model = open(space, real);
+            await settled(model);
+            // As without a service: a private space has no way in but an invite
+            expect(model.getSnapshot().mode).toBe("private");
+            expect(network.sent).toEqual([]);
+            expect(client.getAccessToken).not.toHaveBeenCalled();
+            expect(client.getOpenIdToken).not.toHaveBeenCalled();
+        });
     });
 
     it("does not offer the search to those who may not invite", async () => {

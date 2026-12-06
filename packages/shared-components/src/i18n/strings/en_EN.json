@@ -186,6 +186,7 @@
             "join": "Join",
             "join_by_address": "Join by address",
             "join_field_label": "Invite link",
+            "join_from_host": "This invite comes from %(host)s.",
             "join_hint": "Paste an invite link, or a matrix.to address.",
             "join_loading": "Looking up the invite…",
             "join_not_a_link": "That isn't an invite link. Paste the whole link.",

@@ -42,6 +42,8 @@ export interface JoinInviteViewSnapshot {
     /** For a matrix.to address: the room's alias or ID */
     address?: string;
     error?: InviteErrorKind;
+    /** For a link on another server than the user's own: its host, named under the preview */
+    fromHost?: string;
 }
 
 export interface JoinInviteViewActions {
@@ -62,7 +64,7 @@ interface JoinInviteViewProps {
  */
 export function JoinInviteView({ vm }: Readonly<JoinInviteViewProps>): JSX.Element {
     const { translate: _t } = useI18n();
-    const { value, status, preview, address, error } = useViewModel(vm);
+    const { value, status, preview, address, error, fromHost } = useViewModel(vm);
     const fieldId = useId();
     const hintId = useId();
     const canJoin = status === "ready" || (status === "failed" && (!!preview || !!address));
@@ -124,6 +126,11 @@ export function JoinInviteView({ vm }: Readonly<JoinInviteViewProps>): JSX.Eleme
                     {preview.memberCount !== null && (
                         <Text size="sm" className={styles.members}>
                             {_t("intercom|invites|members", { count: preview.memberCount })}
+                        </Text>
+                    )}
+                    {fromHost && (
+                        <Text size="sm" className={styles.fromHost} data-testid="lattice-join-from-host">
+                            {_t("intercom|invites|join_from_host", { host: fromHost })}
                         </Text>
                     )}
                 </div>

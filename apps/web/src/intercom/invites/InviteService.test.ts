@@ -8,9 +8,17 @@ Please see LICENSE files in the repository root for full details.
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { InvitesApi, InviteServiceError } from "./InviteService";
-import { FakeInviteService, HELPER, INVITES_BASE, mkLink } from "../../test/test-utils/lattice-invites";
+import {
+    FakeInviteService,
+    FakeNetwork,
+    FOREIGN_BASE,
+    HELPER,
+    INVITES_BASE,
+    mkLink,
+} from "../../test/test-utils/lattice-invites";
 
-const AUTH = { accessToken: "openid-token", serverName: "example.org" };
+const OPENID = { accessToken: "openid-token", serverName: "example.org", baseUrl: INVITES_BASE };
+const TOKEN = { matrixAccessToken: "access-token", baseUrl: INVITES_BASE };
 const SPACE = "!space:example.org";
 
 describe("InvitesApi", () => {
@@ -31,16 +39,16 @@ describe("InvitesApi", () => {
         expect(service.requests[0].headers.Authorization).toBeUndefined();
     });
 
-    it("makes a link with the OpenID token and the user's server", async () => {
-        const link = await api.createLink(SPACE, AUTH, { expiresInS: 604800, maxUses: null });
+    it("makes a link with the session's access token, and nothing else of the user's", async () => {
+        const link = await api.createLink(SPACE, TOKEN, { expiresInS: 604800, maxUses: null });
         const request = service.requests[0];
         expect(request).toMatchObject({
             method: "POST",
             path: "/v1/spaces/!space%3Aexample.org/links",
             body: { expires_in_s: 604800, max_uses: null },
         });
-        expect(request.headers.Authorization).toBe("Bearer openid-token");
-        expect(request.headers["X-Matrix-Server-Name"]).toBe("example.org");
+        expect(request.headers.Authorization).toBe("Bearer access-token");
+        expect(request.headers["X-Matrix-Server-Name"]).toBeUndefined();
         expect(request.headers["Content-Type"]).toBe("application/json");
         expect(link.space_id).toBe(SPACE);
         expect(link.expires_at).toBe(service.now + 604800 * 1000);
@@ -48,13 +56,19 @@ describe("InvitesApi", () => {
 
     it("lists a space's links, leaving out entries that are not links", async () => {
         service.answer("GET", /\/links$/, { status: 200, json: { links: [mkLink(), { code: 5 }] } });
-        expect(await api.listLinks(SPACE, AUTH)).toEqual([mkLink()]);
+        expect(await api.listLinks(SPACE, TOKEN)).toEqual([mkLink()]);
+        expect(service.requests[0].headers).toMatchObject({ Authorization: "Bearer access-token" });
+        expect(service.requests[0].headers["X-Matrix-Server-Name"]).toBeUndefined();
     });
 
     it("revokes a link", async () => {
         service.links = [mkLink()];
-        await api.revokeLink("Ab3dE9xY", AUTH);
-        expect(service.requests[0]).toMatchObject({ method: "DELETE", path: "/v1/links/Ab3dE9xY" });
+        await api.revokeLink("Ab3dE9xY", TOKEN);
+        expect(service.requests[0]).toMatchObject({
+            method: "DELETE",
+            path: "/v1/links/Ab3dE9xY",
+            headers: { Authorization: "Bearer access-token" },
+        });
         expect(service.links).toEqual([]);
     });
 
@@ -80,13 +94,47 @@ describe("InvitesApi", () => {
         });
     });
 
-    it("redeems a link", async () => {
+    it("redeems a link with the OpenID token and the user's server", async () => {
         service.answer("POST", "/v1/links/Ab3dE9xY/redeem", {
             status: 200,
             json: { space_id: SPACE, via: ["example.org", "example.net"] },
         });
-        expect(await api.redeem("Ab3dE9xY", AUTH)).toEqual({ space_id: SPACE, via: ["example.org", "example.net"] });
+        expect(await api.redeem("Ab3dE9xY", OPENID)).toEqual({ space_id: SPACE, via: ["example.org", "example.net"] });
         expect(service.requests[0].headers.Authorization).toBe("Bearer openid-token");
+        expect(service.requests[0].headers["X-Matrix-Server-Name"]).toBe("example.org");
+    });
+
+    describe("refuses a token bound to another service, before anything is sent", () => {
+        let network: FakeNetwork;
+        let foreignApi: InvitesApi;
+
+        beforeEach(() => {
+            network = new FakeNetwork(service, new FakeInviteService(FOREIGN_BASE));
+            foreignApi = new InvitesApi(FOREIGN_BASE, network.fetch);
+        });
+
+        it.each([
+            ["create", () => foreignApi.createLink(SPACE, TOKEN, { expiresInS: 3600, maxUses: null })],
+            ["list", () => foreignApi.listLinks(SPACE, TOKEN)],
+            ["revoke", () => foreignApi.revokeLink("Ab3dE9xY", TOKEN)],
+            ["redeem", () => foreignApi.redeem("Ab3dE9xY", OPENID)],
+        ])("%s", async (_what, call) => {
+            await expect(call()).rejects.toMatchObject({ status: 0, errcode: "LATTICE_TOKEN_NOT_FOR_SERVICE" });
+            expect(network.sent).toEqual([]);
+        });
+
+        it("and the service's own base URL is the only one taken, not one that merely starts like it", async () => {
+            const longer = new InvitesApi(INVITES_BASE + "-other", network.fetch);
+            await expect(longer.listLinks(SPACE, TOKEN)).rejects.toMatchObject({ status: 0 });
+            expect(network.sent).toEqual([]);
+        });
+    });
+
+    it("previews a link without any token", async () => {
+        service.answer("GET", "/v1/links/Ab3dE9xY", { status: 200, json: { code: "Ab3dE9xY", space_id: SPACE } });
+        await api.preview("Ab3dE9xY");
+        expect(service.requests[0].headers.Authorization).toBeUndefined();
+        expect(service.requests[0].headers["X-Matrix-Server-Name"]).toBeUndefined();
     });
 
     it("throws the service's error with its reason", async () => {
@@ -104,7 +152,7 @@ describe("InvitesApi", () => {
             status: 429,
             json: { errcode: "M_LIMIT_EXCEEDED", error: "Too many requests", retry_after_ms: 4000 },
         });
-        await expect(api.redeem("Ab3dE9xY", AUTH)).rejects.toMatchObject({ status: 429, retryAfterMs: 4000 });
+        await expect(api.redeem("Ab3dE9xY", OPENID)).rejects.toMatchObject({ status: 429, retryAfterMs: 4000 });
     });
 
     it("throws status 0 when there is no answer", async () => {

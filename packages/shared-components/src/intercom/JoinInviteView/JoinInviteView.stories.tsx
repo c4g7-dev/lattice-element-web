@@ -55,6 +55,10 @@ export const NotALink: Story = { args: { value: "Ab3dE9xY", status: "not_a_link"
 
 export const Loading: Story = { args: { status: "loading", preview: undefined } };
 
+export const FromAnotherServer: Story = {
+    args: { value: "https://lattice.example.net/invite/Ab3dE9xY", fromHost: "lattice.example.net" },
+};
+
 export const NoCount: Story = { args: { preview: { name: "#harbour:example.org", topic: null, memberCount: null } } };
 
 export const Joining: Story = { args: { status: "joining" } };

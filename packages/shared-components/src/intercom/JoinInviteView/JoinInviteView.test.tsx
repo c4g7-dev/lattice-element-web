@@ -13,7 +13,8 @@ import { describe, it, expect } from "vitest";
 
 import * as stories from "./JoinInviteView.stories";
 
-const { Preview, Empty, NotALink, Loading, NoCount, Joining, Invalid, Banned, Address } = composeStories(stories);
+const { Preview, Empty, NotALink, Loading, NoCount, FromAnotherServer, Joining, Invalid, Banned, Address } =
+    composeStories(stories);
 
 describe("JoinInviteView", () => {
     it("shows the space an invite leads to, and joins", async () => {
@@ -26,8 +27,17 @@ describe("JoinInviteView", () => {
         expect(screen.getByRole("heading", { name: "Harbour Club" })).toBeInTheDocument();
         expect(screen.getByText("Boats, knots and the Saturday sail.")).toBeInTheDocument();
         expect(screen.getByText("12 members")).toBeInTheDocument();
+        expect(screen.queryByText(/This invite comes from/)).toBeNull();
         await user.click(screen.getByRole("button", { name: "Join" }));
         expect(Preview.args.onJoin).toHaveBeenCalled();
+    });
+
+    it("names the server of an invite from another server than the user's", () => {
+        render(<FromAnotherServer />);
+        const fromHost = screen.getByTestId("lattice-join-from-host");
+        expect(fromHost).toHaveTextContent("This invite comes from lattice.example.net.");
+        expect(screen.getByTestId("lattice-join-preview")).toContainElement(fromHost);
+        expect(screen.getByRole("button", { name: "Join" })).toBeEnabled();
     });
 
     it("joins on Enter", async () => {

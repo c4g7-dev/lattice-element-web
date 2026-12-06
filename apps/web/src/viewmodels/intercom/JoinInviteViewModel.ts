@@ -22,6 +22,7 @@ import { parseInviteLink, type ParsedInviteLink } from "../../intercom/invites/I
 import { InvitesApi, type OpenIdAuth } from "../../intercom/invites/InviteService";
 import { withOpenId } from "../../intercom/invites/OpenIdTokens";
 import { inviteErrorKind } from "../../intercom/invites/InviteErrors";
+import { isOwnInviteHost } from "../../intercom/invites/InviteDiscovery";
 
 /** How long typing has to pause before the preview is fetched. */
 const PREVIEW_DELAY_MS = 300;
@@ -30,7 +31,8 @@ const PREVIEW_DELAY_MS = 300;
 export interface JoinInviteDeps {
     /** The invite service a link belongs to */
     apiFor: (baseUrl: string) => InvitesApi;
-    withAuth: <T>(client: MatrixClient, call: (auth: OpenIdAuth) => Promise<T>) => Promise<T>;
+    /** Calls the service at `baseUrl` with an OpenID token of its own, never one given to another service */
+    withAuth: <T>(client: MatrixClient, baseUrl: string, call: (auth: OpenIdAuth) => Promise<T>) => Promise<T>;
     /** Opens a room or space (and joins it, with `auto_join`) */
     viewRoom: (payload: ViewRoomPayload) => void;
     /** Reads a matrix.to address: the room's alias or ID and the servers to join through */
@@ -40,7 +42,7 @@ export interface JoinInviteDeps {
 
 const DEFAULT_DEPS: JoinInviteDeps = {
     apiFor: (baseUrl) => new InvitesApi(baseUrl),
-    withAuth: (client, call) => withOpenId(client, call),
+    withAuth: (client, baseUrl, call) => withOpenId(client, baseUrl, call),
     viewRoom: (payload) => dis.dispatch<ViewRoomPayload>(payload),
     parseAddress: (text) => {
         const value = text.trim();
@@ -67,6 +69,10 @@ interface Props {
  * it there (the service's helper account invites the user) and joins the space through the
  * servers it names, and the space opens. A matrix.to address goes the way Element joins one by
  * its alias.
+ *
+ * The preview is asked for without any token. Only Join asks the homeserver for an OpenID token,
+ * one for that service alone, so a link's host learns nothing of the user until they join; a
+ * host other than the user's own server is named under the preview.
  */
 export class JoinInviteViewModel extends BaseViewModel<JoinInviteViewSnapshot, Props> implements JoinInviteViewActions {
     private readonly deps: JoinInviteDeps;
@@ -94,7 +100,7 @@ export class JoinInviteViewModel extends BaseViewModel<JoinInviteViewSnapshot, P
         this.link = undefined;
         this.spaceId = undefined;
         this.address = undefined;
-        const base = { value, preview: undefined, address: undefined, error: undefined };
+        const base = { value, preview: undefined, address: undefined, error: undefined, fromHost: undefined };
         if (!value.trim()) {
             this.snapshot.merge({ ...base, status: "empty" });
             return;
@@ -102,7 +108,8 @@ export class JoinInviteViewModel extends BaseViewModel<JoinInviteViewSnapshot, P
         const link = parseInviteLink(value);
         if (link) {
             this.link = link;
-            this.snapshot.merge({ ...base, status: "loading" });
+            const fromHost = isOwnInviteHost(this.props.client, link.url) ? undefined : new URL(link.url).host;
+            this.snapshot.merge({ ...base, status: "loading", fromHost });
             const load = (): void => void this.loadPreview(link, generation);
             if (delayMs > 0) this.timer = setTimeout(load, delayMs);
             else load();
@@ -157,7 +164,9 @@ export class JoinInviteViewModel extends BaseViewModel<JoinInviteViewSnapshot, P
         this.snapshot.merge({ status: "joining", error: undefined });
         try {
             const api = this.deps.apiFor(link.baseUrl);
-            const { space_id: spaceId, via } = await this.deps.withAuth(client, (auth) => api.redeem(link.code, auth));
+            const { space_id: spaceId, via } = await this.deps.withAuth(client, link.baseUrl, (auth) =>
+                api.redeem(link.code, auth),
+            );
             await client.joinRoom(spaceId, { viaServers: via });
             if (this.isDisposed) return;
             this.props.onFinished();

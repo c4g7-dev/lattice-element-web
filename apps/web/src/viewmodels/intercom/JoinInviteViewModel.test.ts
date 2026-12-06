@@ -10,8 +10,16 @@ import { MatrixError } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 
 import { type JoinInviteDeps, JoinInviteViewModel } from "./JoinInviteViewModel";
-import { FakeInviteService, INVITES_BASE, InvitesTestClient } from "../../test/test-utils/lattice-invites";
+import {
+    ACCESS_TOKEN,
+    FakeInviteService,
+    FakeNetwork,
+    FOREIGN_BASE,
+    INVITES_BASE,
+    InvitesTestClient,
+} from "../../test/test-utils/lattice-invites";
 import { InvitesApi } from "../../intercom/invites/InviteService";
+import { OpenIdTokenCache, withOpenId } from "../../intercom/invites/OpenIdTokens";
 import { Action } from "../../dispatcher/actions";
 
 const LINK = "https://matrix.example.org/invite/Ab3dE9xY";
@@ -49,7 +57,7 @@ describe("JoinInviteViewModel", () => {
         onFinished = vi.fn();
         deps = {
             apiFor: vi.fn((baseUrl: string) => new InvitesApi(baseUrl, service.fetch)),
-            withAuth: (_client, call) => call(AUTH),
+            withAuth: (_client, baseUrl, call) => call({ ...AUTH, baseUrl }),
             viewRoom: vi.fn(),
             parseAddress: (text) =>
                 text.startsWith("https://matrix.to/#/#harbour:example.org")
@@ -74,6 +82,7 @@ describe("JoinInviteViewModel", () => {
             memberCount: 12,
         });
         expect(deps.apiFor).toHaveBeenCalledWith(INVITES_BASE);
+        expect(model.getSnapshot().fromHost).toBeUndefined();
     });
 
     it("shows no count where the service has none", async () => {
@@ -226,6 +235,69 @@ describe("JoinInviteViewModel", () => {
         );
         expect(onFinished).toHaveBeenCalled();
         expect(service.requests).toHaveLength(0);
+    });
+
+    describe("with the app's own OpenID tokens, and a link from another server", () => {
+        const FOREIGN_LINK = "https://lattice.example.net/invite/Ab3dE9xY";
+        let foreign: FakeInviteService;
+        let network: FakeNetwork;
+
+        beforeEach(() => {
+            foreign = new FakeInviteService(FOREIGN_BASE)
+                .answer("GET", "/v1/links/Ab3dE9xY", {
+                    status: 200,
+                    json: { ...PREVIEW, space_id: "!far:example.net" },
+                })
+                .answer("POST", "/v1/links/Ab3dE9xY/redeem", {
+                    status: 200,
+                    json: { space_id: "!far:example.net", via: ["example.net"] },
+                });
+            network = new FakeNetwork(service, foreign);
+            const tokens = new OpenIdTokenCache();
+            deps.apiFor = (baseUrl) => new InvitesApi(baseUrl, network.fetch);
+            deps.withAuth = (c, baseUrl, call) => withOpenId(c, baseUrl, call, tokens);
+        });
+
+        it("names the other server, and sends it no token for the preview", async () => {
+            const model = open(FOREIGN_LINK);
+            expect(model.getSnapshot().fromHost).toBe("lattice.example.net");
+            await vi.waitFor(() => expect(model.getSnapshot().status).toBe("ready"));
+            expect(network.sent.map((r) => new URL(r.url).host)).toEqual(["lattice.example.net"]);
+            expect(network.authorized()).toEqual([]);
+            expect(client.getOpenIdToken).not.toHaveBeenCalled();
+            expect(client.getAccessToken).not.toHaveBeenCalled();
+        });
+
+        it("asks for an OpenID token only on Join, for that server alone, and never sends the access token", async () => {
+            const model = open(FOREIGN_LINK);
+            await vi.waitFor(() => expect(model.getSnapshot().status).toBe("ready"));
+            model.onJoin();
+            await vi.waitFor(() => expect(onFinished).toHaveBeenCalled());
+            expect(client.getOpenIdToken).toHaveBeenCalledTimes(1);
+            expect(network.hostsGiven("openid-1")).toEqual(["lattice.example.net"]);
+            expect(network.authorized().map((r) => r.url)).toEqual([`${FOREIGN_BASE}/v1/links/Ab3dE9xY/redeem`]);
+            expect(client.joinRoom).toHaveBeenCalledWith("!far:example.net", { viaServers: ["example.net"] });
+
+            // A link of the user's own server afterwards gets a token of its own
+            model.onValueChange(LINK);
+            await vi.waitFor(() => expect(model.getSnapshot().status).toBe("ready"));
+            model.onJoin();
+            await vi.waitFor(() => expect(client.joinRoom).toHaveBeenCalledTimes(2));
+            expect(network.hostsGiven("openid-1")).toEqual(["lattice.example.net"]);
+            expect(network.hostsGiven("openid-2")).toEqual(["matrix.example.org"]);
+            expect(network.hostsGiven(ACCESS_TOKEN)).toEqual([]);
+            expect(client.getAccessToken).not.toHaveBeenCalled();
+        });
+
+        it("names no server for a link of the user's own", async () => {
+            const model = open(LINK);
+            await vi.waitFor(() => expect(model.getSnapshot().status).toBe("ready"));
+            expect(model.getSnapshot().fromHost).toBeUndefined();
+            model.onValueChange(FOREIGN_LINK);
+            expect(model.getSnapshot().fromHost).toBe("lattice.example.net");
+            model.onValueChange("");
+            expect(model.getSnapshot().fromHost).toBeUndefined();
+        });
     });
 });
 

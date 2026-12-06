@@ -26,12 +26,12 @@ import { showRoomInviteDialog } from "../../RoomInvite";
 import { shouldShowComponent } from "../../customisations/helpers/UIComponents";
 import { UIComponent } from "../../settings/UIFeature";
 import { findInviteService, type InviteServiceHandle } from "../../intercom/invites/InviteDiscovery";
-import { withOpenId } from "../../intercom/invites/OpenIdTokens";
+import { withAccessToken } from "../../intercom/invites/AccessTokenAuth";
 import {
+    type AccessTokenAuth,
     type InviteLinkObject,
     type InvitesApi,
     InviteServiceError,
-    type OpenIdAuth,
 } from "../../intercom/invites/InviteService";
 import {
     addressLinkOf,
@@ -53,8 +53,8 @@ const COPIED_MS = 2_000;
 export interface InvitePeopleDeps {
     /** The invite service of the user's homeserver, or null where it has none */
     findService: (client: MatrixClient) => Promise<InviteServiceHandle | null>;
-    /** Calls the service with an OpenID token */
-    withAuth: <T>(client: MatrixClient, call: (auth: OpenIdAuth) => Promise<T>) => Promise<T>;
+    /** Calls the user's own homeserver's service with the session's access token */
+    withAuth: <T>(client: MatrixClient, api: InvitesApi, call: (auth: AccessTokenAuth) => Promise<T>) => Promise<T>;
     copy: (text: string) => Promise<boolean>;
     /** Element's invite dialog, with what was typed */
     inviteByName: (roomId: string, text: string) => void;
@@ -68,7 +68,7 @@ export interface InvitePeopleDeps {
 
 const DEFAULT_DEPS: InvitePeopleDeps = {
     findService: (client) => findInviteService(client),
-    withAuth: (client, call) => withOpenId(client, call),
+    withAuth: (client, api, call) => withAccessToken(client, api, call),
     copy: copyPlainTextToClipboard,
     inviteByName: (roomId, text) => showRoomInviteDialog(roomId, text),
     now: () => Date.now(),
@@ -206,9 +206,10 @@ export class InvitePeopleViewModel
         const api = this.api!;
         const settings = this.deps.loadSettings();
         try {
-            const links = await this.deps.withAuth(client, (auth) => api.listLinks(space.roomId, auth));
+            const links = await this.deps.withAuth(client, api, (auth) => api.listLinks(space.roomId, auth));
             let link = pickReusableLink(links, this.me, settings, this.deps.now());
-            if (!link) link = await this.deps.withAuth(client, (auth) => api.createLink(space.roomId, auth, settings));
+            if (!link)
+                link = await this.deps.withAuth(client, api, (auth) => api.createLink(space.roomId, auth, settings));
             if (this.isDisposed) return;
             this.showLink(link);
         } catch (e) {
@@ -305,7 +306,7 @@ export class InvitePeopleViewModel
         const settings: InviteLinkSettings = { expiresInS: expiresInS || null, maxUses: maxUses || null };
         this.snapshot.merge({ linkBusy: true, error: undefined });
         void this.deps
-            .withAuth(client, (auth) => api.createLink(space.roomId, auth, settings))
+            .withAuth(client, api, (auth) => api.createLink(space.roomId, auth, settings))
             .then((link) => {
                 if (this.isDisposed) return;
                 this.deps.saveSettings(settings);

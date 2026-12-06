@@ -15,12 +15,12 @@ import {
 } from "@element-hq/web-shared-components";
 
 import { findInviteService, type InviteServiceHandle } from "../../intercom/invites/InviteDiscovery";
-import { withOpenId } from "../../intercom/invites/OpenIdTokens";
+import { withAccessToken } from "../../intercom/invites/AccessTokenAuth";
 import {
+    type AccessTokenAuth,
     type InviteLinkObject,
     type InvitesApi,
     InviteServiceError,
-    type OpenIdAuth,
 } from "../../intercom/invites/InviteService";
 import { remainingTime } from "../../intercom/invites/InviteLinks";
 import {
@@ -35,7 +35,8 @@ import { type InviteAction, inviteErrorKind } from "../../intercom/invites/Invit
 /** What the view model needs from the app; tests give stand-ins. */
 export interface InviteLinksSettingsDeps {
     findService: (client: MatrixClient) => Promise<InviteServiceHandle | null>;
-    withAuth: <T>(client: MatrixClient, call: (auth: OpenIdAuth) => Promise<T>) => Promise<T>;
+    /** Calls the user's own homeserver's service with the session's access token */
+    withAuth: <T>(client: MatrixClient, api: InvitesApi, call: (auth: AccessTokenAuth) => Promise<T>) => Promise<T>;
     now: () => number;
     /** Asks whether to turn invite links off; resolves true to go on */
     confirmTurnOff: (space: Room) => Promise<boolean>;
@@ -68,7 +69,7 @@ export class InviteLinksSettingsViewModel
         super(props, { status: "loading", links: [], canTurnOn: false, canTurnOff: false, working: false });
         this.deps = {
             findService: (client) => findInviteService(client),
-            withAuth: (client, call) => withOpenId(client, call),
+            withAuth: (client, api, call) => withAccessToken(client, api, call),
             now: () => Date.now(),
             turnOn: (client, space, helperId) => turnOnInviteLinks(client, space, helperId),
             turnOff: (client, space, helperId) => turnOffInviteLinks(client, space, helperId),
@@ -127,7 +128,7 @@ export class InviteLinksSettingsViewModel
         }
         try {
             const api = this.api;
-            this.links = await this.deps.withAuth(client, (auth) => api.listLinks(space.roomId, auth));
+            this.links = await this.deps.withAuth(client, api, (auth) => api.listLinks(space.roomId, auth));
             if (this.isDisposed) return;
             this.snapshot.merge({ status: "ready", links: this.rows() });
         } catch (e) {
@@ -179,7 +180,7 @@ export class InviteLinksSettingsViewModel
         this.revoking.add(code);
         this.snapshot.merge({ links: this.rows(), error: undefined });
         void this.deps
-            .withAuth(client, (auth) => api.revokeLink(code, auth))
+            .withAuth(client, api, (auth) => api.revokeLink(code, auth))
             .catch((e) => {
                 // A link the service no longer knows is as good as revoked
                 if (e instanceof InviteServiceError && e.status === 404) return;

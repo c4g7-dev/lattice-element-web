@@ -6,7 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { vi } from "vitest";
-import { EventType, type Room } from "matrix-js-sdk/src/matrix";
+import { EventType, type IClientWellKnown, type IOpenIDToken, type Room } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 
 import { type FetchLike, type InviteLinkObject, InvitesApi } from "../../intercom/invites/InviteService";
@@ -14,12 +14,19 @@ import { type InviteServiceHandle } from "../../intercom/invites/InviteDiscovery
 import { RolesTestClient } from "./roles";
 
 /** The made-up invite service of the tests: example.org, served from matrix.example.org. */
+export const HOMESERVER_URL = "https://matrix.example.org";
 export const INVITES_BASE = "https://matrix.example.org/_lattice/invites";
 export const HELPER = "@lattice-invites:example.org";
 export const WELL_KNOWN = {
-    "m.homeserver": { base_url: "https://matrix.example.org" },
+    "m.homeserver": { base_url: HOMESERVER_URL },
     "io.lattice.invites": { base_url: INVITES_BASE },
 };
+
+/** The made-up session's Matrix access token. */
+export const ACCESS_TOKEN = "syt_bWU_made_up_access_token";
+
+/** Another server's made-up invite service, as an invite link from elsewhere leads to. */
+export const FOREIGN_BASE = "https://lattice.example.net/_lattice/invites";
 
 /** One request the fake service received. */
 export interface FakeRequest {
@@ -27,6 +34,10 @@ export interface FakeRequest {
     path: string;
     headers: Record<string, string>;
     body?: unknown;
+}
+
+function headersOf(init: RequestInit): Record<string, string> {
+    return Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>));
 }
 
 /** What the fake service answers: a status and a JSON body (or text that is not JSON). */
@@ -45,7 +56,8 @@ export class FakeInviteService {
     private codes = 0;
     public now = 1_765_000_000_000;
 
-    public constructor() {
+    /** @param baseUrl - where it is served; matrix.example.org's service by default */
+    public constructor(public readonly baseUrl: string = INVITES_BASE) {
         // The default behaviour of the service, as lattice_invites.py has it
         this.routes.push((r) => {
             if (r.method === "GET" && r.path === "/v1/info") {
@@ -105,12 +117,11 @@ export class FakeInviteService {
 
     /** `fetch` for the service. */
     public readonly fetch = vi.fn<FetchLike>(async (url, init) => {
-        if (!url.startsWith(INVITES_BASE + "/")) throw new TypeError(`fake service: unexpected ${url}`);
-        const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>));
+        if (!url.startsWith(this.baseUrl + "/")) throw new TypeError(`fake service: unexpected ${url}`);
         const request: FakeRequest = {
             method: init.method ?? "GET",
-            path: url.slice(INVITES_BASE.length),
-            headers,
+            path: url.slice(this.baseUrl.length),
+            headers: headersOf(init),
             body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
         };
         this.requests.push(request);
@@ -124,6 +135,47 @@ export class FakeInviteService {
         const text = answer.text ?? JSON.stringify(answer.json ?? {});
         return new Response(text, { status: answer.status, headers: { "Content-Type": "application/json" } });
     });
+}
+
+/** One request that went out on the fake network, wherever it went. */
+export interface SentRequest {
+    url: string;
+    method: string;
+    headers: Record<string, string>;
+}
+
+/**
+ * Several made-up services on their hosts, with one log of every request sent to any of them or
+ * anywhere else (which fails as no answer): what each host was given can be checked.
+ */
+export class FakeNetwork {
+    public readonly sent: SentRequest[] = [];
+    private readonly services: FakeInviteService[] = [];
+
+    public constructor(...services: FakeInviteService[]) {
+        this.services.push(...services);
+    }
+
+    public readonly fetch = vi.fn<FetchLike>(async (url, init) => {
+        this.sent.push({ url, method: init.method ?? "GET", headers: headersOf(init) });
+        const service = this.services.find((s) => url.startsWith(s.baseUrl + "/"));
+        if (!service) throw new TypeError(`fake network: nothing at ${url}`);
+        return service.fetch(url, init);
+    });
+
+    /** The hosts that were sent `Authorization: Bearer <token>`. */
+    public hostsGiven(token: string): string[] {
+        return [
+            ...new Set(
+                this.sent.filter((r) => r.headers.Authorization === `Bearer ${token}`).map((r) => new URL(r.url).host),
+            ),
+        ];
+    }
+
+    /** The requests that carried any Authorization. */
+    public authorized(): SentRequest[] {
+        return this.sent.filter((r) => r.headers.Authorization !== undefined);
+    }
 }
 
 /** A link object of the made-up space. */
@@ -152,6 +204,25 @@ export class InvitesTestClient extends RolesTestClient {
     public readonly createAlias = vi.fn(async (_alias: string, _roomId: string) => ({}));
     public readonly joinRoom = vi.fn(async (roomId: string, _opts?: object) => this.getRoom(roomId));
     public readonly getDomain = (): string => "example.org";
+    public homeserverUrl = HOMESERVER_URL;
+    public readonly getHomeserverUrl = (): string => this.homeserverUrl;
+    public wellKnown: IClientWellKnown | undefined = WELL_KNOWN;
+    public readonly getClientWellKnown = (): IClientWellKnown | undefined => this.wellKnown;
+    public readonly waitForClientWellKnown = vi.fn(async (): Promise<IClientWellKnown> => {
+        throw new Error("Client is not running");
+    });
+    /** The session's access token; whoami may change it, as a refresh would */
+    public accessToken: string | null = ACCESS_TOKEN;
+    public readonly getAccessToken = vi.fn((): string | null => this.accessToken);
+    public readonly whoami = vi.fn(async () => ({ user_id: "@me:example.org" }));
+    private openIdTokens = 0;
+    /** Each call a new made-up OpenID token: openid-1, openid-2, … */
+    public readonly getOpenIdToken = vi.fn(async (): Promise<IOpenIDToken> => ({
+        access_token: `openid-${++this.openIdTokens}`,
+        token_type: "Bearer",
+        matrix_server_name: "example.org",
+        expires_in: 3600,
+    }));
     public readonly setPowerLevel = vi.fn(async (roomId: string, userId: string, level: number) => {
         const content = this.getRoom(roomId)!.currentState.getStateEvents(EventType.RoomPowerLevels, "")!.getContent();
         this.setState(roomId, EventType.RoomPowerLevels, { ...content, users: { ...content.users, [userId]: level } });

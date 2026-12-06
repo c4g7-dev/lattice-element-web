@@ -5,23 +5,28 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType, type MatrixClient } from "matrix-js-sdk/src/matrix";
+import { logger } from "matrix-js-sdk/src/logger";
 
 import { hasInvitesTab, invitesSettingsTab } from "./InviteLinksSettingsTab";
-import { InvitesTestClient, WELL_KNOWN } from "../../test/test-utils/lattice-invites";
+import { forgetInviteServices } from "./InviteDiscovery";
+import { FOREIGN_BASE, InvitesTestClient, WELL_KNOWN } from "../../test/test-utils/lattice-invites";
 
 const SPACE = "!space:example.org";
 
 describe("the Invites tab of a space's settings", () => {
     let client: InvitesTestClient;
-    let wellKnown: object | undefined;
 
     beforeEach(() => {
         client = new InvitesTestClient();
-        wellKnown = WELL_KNOWN;
-        (client as unknown as { getClientWellKnown: () => object | undefined }).getClientWellKnown = () => wellKnown;
+        client.wellKnown = WELL_KNOWN;
         client.addSpace(SPACE);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        forgetInviteServices();
     });
 
     const has = (): boolean => hasInvitesTab(client as unknown as MatrixClient, client.getRoom(SPACE)!);
@@ -38,8 +43,14 @@ describe("the Invites tab of a space's settings", () => {
     });
 
     it("is not there without the service", () => {
-        wellKnown = { "m.homeserver": { base_url: "https://matrix.example.org" } };
+        client.wellKnown = { "m.homeserver": { base_url: "https://matrix.example.org" } };
         expect(has()).toBe(false);
         expect(invitesSettingsTab(client as unknown as MatrixClient, client.getRoom(SPACE)!, "INVITES")).toBeNull();
+    });
+
+    it("is not there where the service is at another origin than the homeserver", () => {
+        vi.spyOn(logger, "warn").mockImplementation(() => {});
+        client.wellKnown = { ...WELL_KNOWN, "io.lattice.invites": { base_url: FOREIGN_BASE } };
+        expect(has()).toBe(false);
     });
 });
