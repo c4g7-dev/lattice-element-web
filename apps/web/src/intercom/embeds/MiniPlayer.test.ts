@@ -10,7 +10,14 @@ Please see LICENSE files in the repository root for full details.
 import { act, renderHook } from "test-utils-rtl";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { clipOutside, scrollParent, scrollToShow, useMiniPlayerWindow } from "./MiniPlayer";
+import {
+    clipOutside,
+    scrollParent,
+    scrollToShow,
+    timelineOverlays,
+    useMiniPlayerWindow,
+    visibleArea,
+} from "./MiniPlayer";
 import { MiniPlayerStore, videoKey } from "./MiniPlayerStore";
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>
@@ -33,6 +40,70 @@ describe("clipOutside", () => {
 
     it("cuts at the sides too", () => {
         expect(clipOutside(rect(-10, 200, 820, 100), timeline)).toBe("inset(0px 10px 0px 10px)");
+    });
+});
+
+describe("visibleArea", () => {
+    const timeline = rect(0, 100, 800, 500);
+    const card = rect(20, 300, 430, 242);
+    const edges = (area: DOMRect): number[] => [area.left, area.top, area.right, area.bottom];
+
+    it("is the timeline when nothing is drawn over it", () => {
+        expect(edges(visibleArea(timeline, [], card))).toEqual([0, 100, 800, 600]);
+    });
+
+    it("ends above the bar to jump to the newest messages, across the timeline at its bottom", () => {
+        expect(edges(visibleArea(timeline, [rect(16, 554, 768, 38)], card))).toEqual([0, 100, 800, 554]);
+    });
+
+    it("starts below the bar to jump to the first unread message, at its top", () => {
+        expect(edges(visibleArea(timeline, [rect(16, 100, 768, 34)], card))).toEqual([0, 134, 800, 600]);
+    });
+
+    it("ignores what is beside the card, empty or outside the timeline", () => {
+        const arrowAtTheEdge = rect(740, 550, 40, 40);
+        const noSuggestions = rect(0, 600, 800, 0);
+        const belowTheTimeline = rect(0, 610, 800, 40);
+        expect(edges(visibleArea(timeline, [arrowAtTheEdge, noSuggestions, belowTheTimeline], card))).toEqual([
+            0, 100, 800, 600,
+        ]);
+    });
+
+    it("cuts the card's video under the bar", () => {
+        const area = visibleArea(timeline, [rect(16, 554, 768, 38)], rect(20, 400, 430, 242));
+        expect(clipOutside(rect(20, 400, 430, 242), area)).toBe("inset(0px 0px 88px 0px)");
+    });
+});
+
+describe("timelineOverlays", () => {
+    const element = (className: string, box?: DOMRect, attributes: Record<string, string> = {}): HTMLElement => {
+        const el = document.createElement("div");
+        el.className = className;
+        for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+        if (box) el.getBoundingClientRect = () => box;
+        return el;
+    };
+
+    it("reads the bars over the timeline and the composer's suggestions, not the live regions, as they come and go", () => {
+        const room = element("mx_RoomView");
+        const scroller = element("mx_RoomView_messagePanel");
+        const jumpDock = element("mx_IntercomJumpToPresent");
+        const unreadDock = element("mx_IntercomUnreadSince");
+        jumpDock.append(element("", rect(0, 0, 1, 1), { "aria-live": "polite" }), element("", rect(16, 554, 768, 38)));
+        unreadDock.append(element("", rect(0, 0, 1, 1), { "aria-live": "polite" }));
+        room.append(scroller, jumpDock, unreadDock);
+        document.body.append(room);
+
+        const overlays = timelineOverlays(scroller);
+        expect(overlays().map((box) => box.top)).toEqual([554]);
+
+        unreadDock.append(element("", rect(16, 100, 768, 34)));
+        room.append(element("mx_Autocomplete", rect(0, 400, 800, 200)));
+        expect(overlays().map((box) => box.top)).toEqual([554, 100, 400]);
+
+        jumpDock.lastElementChild!.remove();
+        expect(overlays().map((box) => box.top)).toEqual([100, 400]);
+        room.remove();
     });
 });
 

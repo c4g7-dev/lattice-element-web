@@ -56,6 +56,74 @@ export function clipOutside(rect: DOMRect, viewport: DOMRect): string | null {
     return `inset(${top}px ${right}px ${bottom}px ${left}px)`;
 }
 
+/**
+ * What the app draws over the timeline's edges: the docks of the bars to jump to the newest messages
+ * and to the first unread one (what is in them, but their live regions, which are not seen)…
+ */
+const OVERLAY_DOCKS = ["mx_IntercomJumpToPresent", "mx_IntercomUnreadSince"];
+/** …and the composer's suggestions. */
+const OVERLAY_BOXES = ["mx_Autocomplete"];
+
+/**
+ * What reads the boxes of what the app draws over the edges of the timeline of `scroller`. It is
+ * read once a frame, so it is made once, with live lists of the elements: they are not looked for
+ * in the whole room each time.
+ */
+export function timelineOverlays(scroller: HTMLElement): () => DOMRect[] {
+    const room = scroller.closest(".mx_RoomView") ?? scroller.parentElement;
+    if (!room) return () => [];
+    const docks = OVERLAY_DOCKS.map((name) => room.getElementsByClassName(name));
+    const boxes = OVERLAY_BOXES.map((name) => room.getElementsByClassName(name));
+    return () => {
+        const rects: DOMRect[] = [];
+        for (const list of docks) {
+            for (const dock of list) {
+                for (const child of dock.children) {
+                    if (!child.hasAttribute("aria-live")) rects.push(child.getBoundingClientRect());
+                }
+            }
+        }
+        for (const list of boxes) {
+            for (const box of list) rects.push(box.getBoundingClientRect());
+        }
+        return rects;
+    };
+}
+
+/**
+ * The part of the timeline (`viewport`) where a card (`rect`) can be seen: less the bands that the
+ * app draws over its top and bottom edges across the card (`overlays`). The player is drawn above
+ * the whole app, so without this it would cover them.
+ */
+export function visibleArea(viewport: DOMRect, overlays: DOMRect[], rect: DOMRect): DOMRect {
+    let top = viewport.top;
+    let bottom = viewport.bottom;
+    const middle = (viewport.top + viewport.bottom) / 2;
+    for (const overlay of overlays) {
+        if (!overlay.width || !overlay.height) continue;
+        if (overlay.right <= rect.left || overlay.left >= rect.right) continue;
+        if (overlay.bottom <= viewport.top || overlay.top >= viewport.bottom) continue;
+        if (overlay.top + overlay.height / 2 >= middle) bottom = Math.min(bottom, overlay.top);
+        else top = Math.max(top, overlay.bottom);
+    }
+    bottom = Math.max(bottom, top);
+    return {
+        left: viewport.left,
+        right: viewport.right,
+        width: viewport.width,
+        top,
+        bottom,
+        height: bottom - top,
+        x: viewport.left,
+        y: top,
+    } as DOMRect;
+}
+
+/** Where a card in the timeline of `scroller` can be seen (see {@link visibleArea}). */
+function visibleAreaFor(rect: DOMRect, scroller: HTMLElement, overlays: () => DOMRect[]): DOMRect {
+    return visibleArea(scroller.getBoundingClientRect(), overlays(), rect);
+}
+
 /** The space kept between a card brought into view and the timeline's edge, in px. */
 const REVEAL_MARGIN = 12;
 
@@ -140,6 +208,7 @@ function PersistedVideo({ slot, zIndex, clip }: PersistedVideoProps): JSX.Elemen
     useEffect(() => {
         const store = MiniPlayerStore.instance;
         const scroller = clip && slot.current ? scrollParent(slot.current) : null;
+        const overlays = scroller ? timelineOverlays(scroller) : (): DOMRect[] => [];
         let frame = 0;
         let last = "";
         const follow = (): void => {
@@ -147,7 +216,7 @@ function PersistedVideo({ slot, zIndex, clip }: PersistedVideoProps): JSX.Elemen
             const place = slot.current;
             if (!place) return;
             const rect = place.getBoundingClientRect();
-            const cut = scroller ? clipOutside(rect, scroller.getBoundingClientRect()) : null;
+            const cut = scroller ? clipOutside(rect, visibleAreaFor(rect, scroller, overlays)) : null;
             const now = `${rect.left} ${rect.top} ${rect.width} ${rect.height} ${cut}`;
             if (now === last) return;
             last = now;
@@ -182,6 +251,7 @@ export function CardVideoSlot({ videoKey }: { videoKey: string }): JSX.Element {
         const element = ref.current;
         if (!element) return;
         const scroller = scrollParent(element);
+        const overlays = scroller ? timelineOverlays(scroller) : (): DOMRect[] => [];
         const observer = new IntersectionObserver(
             (entries) => {
                 const entry = entries[entries.length - 1];
@@ -190,11 +260,9 @@ export function CardVideoSlot({ videoKey }: { videoKey: string }): JSX.Element {
                 // puts in its middle (the scroll then tells the new share). Asked at each word, so
                 // that the time it is done for runs from the card's first
                 const reveal = store.shouldReveal(videoKey);
-                if (reveal && scroller && ratio < 1) {
-                    scroller.scrollTop += scrollToShow(
-                        element.getBoundingClientRect(),
-                        scroller.getBoundingClientRect(),
-                    );
+                if (reveal && scroller) {
+                    const rect = element.getBoundingClientRect();
+                    scroller.scrollTop += scrollToShow(rect, visibleAreaFor(rect, scroller, overlays));
                 }
                 store.setAnchor(anchorId, videoKey, ratio);
             },
