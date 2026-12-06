@@ -62,7 +62,8 @@ type ElectronChannel =
     | "serverSupportedVersions"
     | "showToast"
     | "intercomCallAction"
-    | "intercomUpdater";
+    | "intercomUpdater"
+    | "latticeInvite";
 
 declare global {
     /**
@@ -162,6 +163,11 @@ declare global {
         };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;
+        // Lattice: the invite link of the last `lattice://invite?url=…` the app was opened with (desktop only)
+        latticeInvite?: {
+            /** The link (`https://<host>/invite/<code>`), once; null when there is none */
+            take(): Promise<string | null>;
+        };
         // InterCom: the user's own sound cues from the profile's sounds directory (desktop only)
         intercomSounds?: {
             /** By cue (join, leave, mute, unmute, deafen, undeafen): the file's name, MIME type and base64 */

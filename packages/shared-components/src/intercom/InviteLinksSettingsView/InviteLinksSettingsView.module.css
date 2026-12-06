@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-4x);
+    max-width: 720px;
+}
+
+.description {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    color: var(--cpd-color-text-secondary);
+}
+
+.empty {
+    margin: 0;
+    padding: var(--cpd-space-6x) 0;
+    color: var(--cpd-color-text-secondary);
+    text-align: center;
+}
+
+.off {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+}
+
+.error {
+    margin: 0;
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* The links: a table in a hairline frame, rows separated by hairlines */
+.table {
+    width: 100%;
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+    border-spacing: 0;
+    font: var(--cpd-font-body-sm-regular);
+    color: var(--cpd-color-text-primary);
+
+    & th {
+        padding: var(--cpd-space-2x) var(--cpd-space-3x);
+        color: var(--cpd-color-text-secondary);
+        font: var(--cpd-font-body-xs-semibold);
+        letter-spacing: 0.06em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    & td {
+        padding: var(--cpd-space-2x) var(--cpd-space-3x);
+        border-top: 1px solid var(--cpd-color-border-interactive-secondary);
+        vertical-align: middle;
+    }
+
+    & tbody tr:hover {
+        background-color: var(--cpd-color-bg-action-secondary-hovered);
+    }
+}
+
+.code {
+    font-family: var(--cpd-font-family-mono);
+    font-size: 13px;
+}
+
+.creator {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.number {
+    font-variant-numeric: tabular-nums;
+}
+
+.actionCell {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.revoke {
+    min-height: 32px;
+    padding-block: 0;
+}
+
+.turnOff {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    padding-top: var(--cpd-space-4x);
+    border-top: 1px solid var(--cpd-color-border-interactive-secondary);
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

@@ -4,5 +4,5 @@
     "productName": "InterCom",
     "brand": "Lattice",
     "description": "Lattice: a Matrix client based on Element",
-    "protocols": ["com.c4g7.intercom", "intercom"]
+    "protocols": ["com.c4g7.intercom", "intercom", "lattice"]
 }

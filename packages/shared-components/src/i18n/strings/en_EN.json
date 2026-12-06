@@ -151,6 +151,102 @@
             "play_video": "Play",
             "playing_elsewhere": "Playing in the mini player"
         },
+        "invites": {
+            "address_copied": "Copied the space's address",
+            "address_heading": "Send the space's address to a friend",
+            "address_instead": "Copy the space's address instead",
+            "address_label": "Space address",
+            "address_note": "Anyone can join a public space with its address.",
+            "ask_admin": "An admin can turn on invite links for this space.",
+            "column_actions": "Actions",
+            "column_code": "Code",
+            "column_creator": "Created by",
+            "column_expires": "Expires",
+            "column_uses": "Uses",
+            "copied": "Copied",
+            "copy": "Copy",
+            "create_address": "Create address",
+            "create_address_text": "This space has no address yet. Give it one, and anyone can join with it.",
+            "edit_link": "Edit invite link",
+            "errors": {
+                "address_taken": "That address is taken. Try another one.",
+                "banned": "You were banned from this space.",
+                "failed": "Something went wrong. Try again.",
+                "forbidden": "You may not do that in this space.",
+                "helper_timeout": "Lattice Server's helper account didn't join. Try again in a moment.",
+                "invalid": "This invite is invalid or has expired.",
+                "own_server_only": "This invite only works for accounts on its own server.",
+                "rate_limited": "Too many tries, wait a minute.",
+                "unreachable": "Can't reach the server of this invite."
+            },
+            "expire_after": "Expire after",
+            "expires_in_short": "in %(time)s",
+            "generate": "Generate a new link",
+            "invited_to": "You've been invited to join",
+            "join": "Join",
+            "join_by_address": "Join by address",
+            "join_field_label": "Invite link",
+            "join_from_host": "This invite comes from %(host)s.",
+            "join_hint": "Paste an invite link, or a matrix.to address.",
+            "join_loading": "Looking up the invite…",
+            "join_not_a_link": "That isn't an invite link. Paste the whole link.",
+            "joining": "Joining…",
+            "lifetime_never": "Your invite link never expires.",
+            "lifetime_time": "Your invite link expires in %(time)s.",
+            "lifetime_time_uses": {
+                "one": "Your invite link expires in %(time)s or after %(count)s use.",
+                "other": "Your invite link expires in %(time)s or after %(count)s uses."
+            },
+            "lifetime_uses": {
+                "one": "Your invite link expires after %(count)s use.",
+                "other": "Your invite link expires after %(count)s uses."
+            },
+            "link_heading": "Or send an invite link to a friend",
+            "link_label": "Invite link",
+            "loading": "Getting your invite link…",
+            "max_uses": "Max number of uses",
+            "members": {
+                "one": "%(count)s member",
+                "other": "%(count)s members"
+            },
+            "never": "Never",
+            "no_address_admin": "This space has no address yet. An admin can give it one in the space's settings.",
+            "no_limit": "No limit",
+            "private_no_service": "Invite links for private spaces need Lattice Server. You can still invite people by name.",
+            "revoke": "Revoke",
+            "revoke_label": "Revoke the invite link %(code)s",
+            "search_placeholder": "Search for people to invite",
+            "settings_description": "The space's active invite links. Anyone with one of them can join until it expires, is used up or is revoked.",
+            "settings_empty": "No active invite links. Make one with Invite people.",
+            "settings_loading": "Getting the invite links…",
+            "settings_off": "Invite links are off for this space.",
+            "settings_turn_on_text": "Lattice Server's helper account joins the space to invite the people who open your links. It can only invite.",
+            "time": {
+                "days": {
+                    "one": "%(count)s day",
+                    "other": "%(count)s days"
+                },
+                "hours": {
+                    "one": "%(count)s hour",
+                    "other": "%(count)s hours"
+                },
+                "minutes": {
+                    "one": "%(count)s minute",
+                    "other": "%(count)s minutes"
+                }
+            },
+            "turn_off": "Turn off invite links",
+            "turn_off_text": "Lattice Server's helper account leaves the space, and every invite link of the space stops working.",
+            "turn_on": "Turn on invite links",
+            "turn_on_text": "Lattice Server's helper account joins %(spaceName)s to invite the people who open your links. It can only invite.",
+            "turning_on": "Turning on invite links…",
+            "unnamed_space": "Unnamed space",
+            "uses": {
+                "one": "%(count)s use",
+                "other": "%(count)s uses"
+            },
+            "uses_of": "%(uses)s / %(max)s"
+        },
         "roles": {
             "assign_failed": "The role could not be changed. Try again.",
             "chips_label": "Roles",

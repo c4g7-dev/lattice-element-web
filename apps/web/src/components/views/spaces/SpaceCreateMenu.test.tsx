@@ -29,6 +29,7 @@ import {
 } from "test-utils";
 
 import * as createRoomModule from "../../../createRoom";
+import * as joinInviteDialog from "../../../intercom/invites/JoinInviteDialog";
 import SpaceCreateMenu, { createSpace } from "./SpaceCreateMenu";
 import { UIFeature } from "../../../settings/UIFeature";
 import SettingsStore from "../../../settings/SettingsStore";
@@ -56,6 +57,18 @@ describe("<SpaceCreateMenu />", () => {
     it("should render", async () => {
         const { asFragment } = render(<SpaceCreateMenu onFinished={vi.fn()} />, withClientContextRenderOptions(client));
         expect(asFragment()).toMatchSnapshot();
+    });
+
+    it("opens Join with an invite link", async () => {
+        const onFinished = vi.fn();
+        const showJoin = vi.spyOn(joinInviteDialog, "showJoinInviteDialog").mockImplementation(() => {});
+        const { getByRole } = render(
+            <SpaceCreateMenu onFinished={onFinished} />,
+            withClientContextRenderOptions(client),
+        );
+        await userEvent.click(getByRole("button", { name: "Join with an invite link" }));
+        expect(onFinished).toHaveBeenCalled();
+        expect(showJoin).toHaveBeenCalledWith();
     });
 
     it("should be able to create a public space", async () => {

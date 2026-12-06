@@ -1,0 +1,131 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+/* "Join with an invite link": the field, the space it leads to in a card, and Join under it */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+}
+
+.label {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-xs-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.field {
+    height: 40px;
+    padding: 0 var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 8px;
+    outline: none;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+    font-family: var(--cpd-font-family-mono);
+
+    &:focus {
+        border-color: var(--cpd-color-border-focused);
+    }
+
+    &[aria-invalid="true"] {
+        border-color: var(--cpd-color-border-critical-primary);
+    }
+
+    &::placeholder {
+        color: var(--cpd-color-text-disabled);
+    }
+}
+
+.hint {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+}
+
+.error {
+    margin: 0;
+    color: var(--cpd-color-text-critical-primary);
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-height: 48px;
+    color: var(--cpd-color-text-secondary);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-1x);
+    margin-top: var(--cpd-space-2x);
+    padding: var(--cpd-space-4x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+    text-align: center;
+}
+
+.kicker {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-xs-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.name {
+    margin: 0;
+    color: var(--cpd-color-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.topic {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--cpd-color-text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+}
+
+/* "12 members", after a green dot as on the invite's web page */
+.members {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+
+    &::before {
+        content: "";
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background-color: var(--cpd-color-icon-success-primary);
+    }
+}
+
+.fromHost {
+    margin: var(--cpd-space-2x) 0 0;
+    padding-top: var(--cpd-space-3x);
+    border-top: 1px solid var(--cpd-color-border-interactive-secondary);
+    color: var(--cpd-color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.buttons {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--cpd-space-3x);
+    margin-top: var(--cpd-space-4x);
+}

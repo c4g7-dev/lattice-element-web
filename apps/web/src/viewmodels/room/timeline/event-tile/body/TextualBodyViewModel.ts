@@ -21,6 +21,7 @@ import Modal from "../../../../../Modal";
 import dis from "../../../../../dispatcher/dispatcher";
 import { _t } from "../../../../../languageHandler";
 import { parsePermalink, tryTransformPermalinkToLocalHref } from "../../../../../utils/permalinks/Permalinks";
+import { openInviteLinkFromClick } from "../../../../../intercom/invites/InviteLinkClicks";
 import { Action } from "../../../../../dispatcher/actions";
 import { type ViewUserPayload } from "../../../../../dispatcher/payloads/ViewUserPayload";
 import MessageEditHistoryDialog from "../../../../../components/views/dialogs/MessageEditHistoryDialog";
@@ -281,6 +282,12 @@ export class TextualBodyViewModel
                 action: Action.ViewUser,
                 member: new User(userId),
             });
+            return;
+        }
+
+        // Lattice: an invite link opens "Join with an invite link" rather than the browser
+        if (openInviteLinkFromClick(target.href)) {
+            event.preventDefault();
             return;
         }
 

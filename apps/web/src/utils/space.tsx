@@ -32,6 +32,7 @@ import {
 import { type OpenSpaceSettingsPayload } from "../dispatcher/payloads/OpenSpaceSettingsPayload";
 import { type OpenAddExistingToSpaceDialogPayload } from "../dispatcher/payloads/OpenAddExistingToSpaceDialogPayload";
 import { SDKContextClass } from "../contexts/SDKContextClass";
+import { showInvitePeopleDialog } from "../intercom/invites/InvitePeopleDialog";
 
 export const shouldShowSpaceSettings = (space: Room): boolean => {
     const userId = space.client.getUserId()!;
@@ -86,6 +87,12 @@ export const shouldShowSpaceInvite = (space: Room): boolean =>
     shouldShowComponent(UIComponent.InviteUsers);
 
 export const showSpaceInvite = (space: Room, initialText = ""): void => {
+    // Lattice: "Invite people" with the space's invite link; with text to search for, Element's
+    // invite dialog straight away
+    if (!initialText) {
+        showInvitePeopleDialog(space);
+        return;
+    }
     if (space.getJoinRule() === "public") {
         const modal = Modal.createDialog(InfoDialog, {
             title: _t("invite|to_space", { spaceName: space.name }),
