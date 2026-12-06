@@ -36,6 +36,7 @@ import { type BooleanSettingKey } from "../../../../../settings/Settings.tsx";
 import { MediaPreviewAccountSettings } from "./MediaPreviewAccountSettings.tsx";
 import { InviteRulesAccountSetting } from "./InviteRulesAccountSettings.tsx";
 import SettingsDropdown from "../../../elements/SettingsDropdown.tsx";
+import { LinkPreviewSettings } from "../../../../../intercom/embeds/LinkPreviewSettings";
 
 interface IState {
     timezone: string | undefined;
@@ -345,25 +346,8 @@ export default class PreferencesUserSettingsTab extends React.Component<EmptyObj
                         {this.renderGroup(PreferencesUserSettingsTab.CODE_BLOCKS_SETTINGS)}
                     </SettingsSubsection>
 
-                    <SettingsSubsection
-                        heading={_t("settings|preferences|link_previews_heading")}
-                        description={_t("settings|preferences|link_previews_description")}
-                        formWrap
-                    >
-                        <SettingsFlag name="urlPreviewsEnabled" level={SettingLevel.DEVICE} />
-                        <SettingsFlag
-                            name="urlPreviewsEnabled_e2ee"
-                            level={SettingLevel.DEVICE}
-                            requires={["urlPreviewsEnabled"]}
-                        />
-                        {SettingsStore.getValue("feature_msc4095_url_preview_bundle") && (
-                            <SettingsFlag
-                                name="urlPreviewsEnabled_e2ee_bundled_only"
-                                level={SettingLevel.DEVICE}
-                                requires={["urlPreviewsEnabled", "urlPreviewsEnabled_e2ee"]}
-                            />
-                        )}
-                    </SettingsSubsection>
+                    {/* Lattice: Chat, with the three switches of link previews (upstream: Link previews) */}
+                    <LinkPreviewSettings />
 
                     <SettingsSubsection heading={_t("settings|preferences|media_heading")} formWrap>
                         {this.renderGroup(PreferencesUserSettingsTab.IMAGES_AND_VIDEOS_SETTINGS)}

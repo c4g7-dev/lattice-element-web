@@ -1,0 +1,93 @@
+/*
+Copyright 2026 InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+// @vitest-environment happy-dom
+
+import { act, renderHook } from "test-utils-rtl";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { clipOutside, scrollParent, useMiniPlayerWindow } from "./MiniPlayer";
+import { MiniPlayerStore, videoKey } from "./MiniPlayerStore";
+
+const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+    ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
+describe("clipOutside", () => {
+    const timeline = rect(0, 100, 800, 500);
+
+    it("cuts nothing of a card wholly in view", () => {
+        expect(clipOutside(rect(20, 200, 400, 225), timeline)).toBeNull();
+    });
+
+    it("cuts what is above the timeline (under the room's header)", () => {
+        expect(clipOutside(rect(20, 40, 400, 225), timeline)).toBe("inset(60px 0px 0px 0px)");
+    });
+
+    it("cuts what is below the timeline (under the composer)", () => {
+        expect(clipOutside(rect(20, 500, 400, 225), timeline)).toBe("inset(0px 0px 125px 0px)");
+    });
+
+    it("cuts at the sides too", () => {
+        expect(clipOutside(rect(-10, 200, 820, 100), timeline)).toBe("inset(0px 10px 0px 10px)");
+    });
+});
+
+describe("scrollParent", () => {
+    it("finds the nearest ancestor that scrolls up and down", () => {
+        const timeline = document.createElement("div");
+        timeline.style.overflowY = "auto";
+        const tile = document.createElement("div");
+        tile.style.overflowX = "hidden";
+        const card = document.createElement("div");
+        timeline.append(tile);
+        tile.append(card);
+        document.body.append(timeline);
+        expect(scrollParent(card)).toBe(timeline);
+        timeline.remove();
+    });
+
+    it("finds none outside a scrolling box", () => {
+        const card = document.createElement("div");
+        document.body.append(card);
+        expect(scrollParent(card)).toBeNull();
+        card.remove();
+    });
+});
+
+describe("useMiniPlayerWindow", () => {
+    const store = MiniPlayerStore.instance;
+
+    afterEach(() => {
+        act(() => store.close());
+    });
+
+    it("has the window only while a video plays out of its card", () => {
+        const { result } = renderHook(() => useMiniPlayerWindow());
+        expect(result.current).toBeNull();
+
+        const key = videoKey("$one", "https://youtu.be/aB3_-xY9zQw");
+        act(() =>
+            store.play({
+                key,
+                roomId: "!harbour:example.org",
+                eventId: "$one",
+                title: "A jam jar station",
+                providerName: "YouTube",
+                src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw",
+                frame: true,
+            }),
+        );
+        // In its card, where it was started
+        expect(result.current).toBeNull();
+
+        act(() => store.setAnchor("card", key, 0));
+        expect(result.current).toBeInstanceOf(Function);
+
+        act(() => store.setAnchor("card", key, 1));
+        expect(result.current).toBeNull();
+    });
+});

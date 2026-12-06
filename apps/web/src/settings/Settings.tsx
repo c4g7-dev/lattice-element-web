@@ -236,7 +236,8 @@ export interface Settings {
     "feature_msc4362_encrypted_state_events": IFeature;
     "feature_user_status": IFeature;
     "feature_login_with_qr": IFeature;
-    "feature_msc4095_url_preview_bundle": IFeature;
+    // Lattice: not a lab any more (see below)
+    "feature_msc4095_url_preview_bundle": IBaseSetting<boolean>;
     // These are in the feature namespace but aren't actually features
     "feature_hidebold": IBaseSetting<boolean>;
 
@@ -654,14 +655,13 @@ export const SETTINGS: Settings = {
         isFeature: true,
         default: false,
     },
+    // Lattice: out of labs and on by default: a message with a link is sent with the link's preview,
+    // made on this device, so that nobody's server needs the link to show it (Settings → Preferences → Chat)
     "feature_msc4095_url_preview_bundle": {
-        labsGroup: LabGroup.Messaging,
         displayName: _td("labs|url_preview_bundle"),
         description: _td("labs|url_preview_bundle_description"),
-        supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS_WITH_CONFIG_PRIORITISED,
-        supportedLevelsAreOrdered: true,
-        isFeature: true,
-        default: false,
+        supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS_WITH_CONFIG,
+        default: true,
     },
     /**
      * This delta is added to the browser default font size
@@ -1152,7 +1152,8 @@ export const SETTINGS: Settings = {
         supportedLevels: [SettingLevel.DEVICE],
         supportedLevelsAreOrdered: true,
         displayName: _td("settings|inline_url_previews_encrypted"),
-        default: false,
+        // Lattice: on, with only the previews the sender made (`urlPreviewsEnabled_e2ee_bundled_only`)
+        default: true,
         controller: new RequiresSettingsController([UIFeature.URLPreviews, "urlPreviewsEnabled"]),
     },
     "urlPreviewsEnabled_e2ee_bundled_only": {
@@ -1162,11 +1163,10 @@ export const SETTINGS: Settings = {
         supportedLevelsAreOrdered: true,
         displayName: _td("settings|inline_url_previews_encrypted_bundled_only"),
         default: true,
-        controller: new RequiresSettingsController([
-            UIFeature.URLPreviews,
-            "feature_msc4095_url_preview_bundle",
-            "urlPreviewsEnabled_e2ee",
-        ]),
+        // Lattice: whether this device sends previews has no say in which ones it shows; and while
+        // previews are off or not known to be allowed yet (the homeserver's capabilities at start),
+        // this reads as on, so that a message shown meanwhile never asks the homeserver later
+        controller: new RequiresSettingsController([UIFeature.URLPreviews, "urlPreviewsEnabled_e2ee"], true),
     },
     "notificationsEnabled": {
         supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,

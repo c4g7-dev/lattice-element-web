@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`LinkCardsView > shows an article's site, title as a link, description and large picture, in the site's colour 1`] = `
+<article
+  aria-label="The harbour's new lights go on this weekend"
+  class="LinkCardsView-module_card"
+  style="--link-card-accent: #e88f6a;"
+>
+  <div
+    class="LinkCardsView-module_text"
+  >
+    <span
+      class="LinkCardsView-module_siteName"
+    >
+      Harbour News
+    </span>
+    <a
+      class="LinkCardsView-module_title"
+      href="https://news.example.org/harbour-lights"
+      rel="noreferrer noopener"
+      target="_blank"
+    >
+      The harbour's new lights go on this weekend
+    </a>
+    <p
+      class="LinkCardsView-module_description"
+    >
+      After two years of work the old quay has its lamps back, and the town has planned a walk along the water to see them come on.
+    </p>
+  </div>
+  <button
+    aria-label="View image"
+    class="LinkCardsView-module_media"
+    style="aspect-ratio: 1.90476 / 1;"
+    type="button"
+  >
+    <img
+      alt="The harbour at dusk"
+      class="LinkCardsView-module_mediaImage"
+      draggable="false"
+      src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20630%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2327306f%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e88f6a%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20width%3D%221200%22%20height%3D%22630%22%20fill%3D%22url(%23s)%22%2F%3E%3Ccircle%20cx%3D%22820%22%20cy%3D%22380%22%20r%3D%2290%22%20fill%3D%22%23ffcf73%22%2F%3E%0A%3Cpath%20d%3D%22M0%20420%20q150%20-40%20300%200%20t300%200%20t300%200%20t300%200%20V630%20H0Z%22%20fill%3D%22%232f3573%22%2F%3E%0A%3Cpath%20d%3D%22M0%20500%20q150%20-40%20300%200%20t300%200%20t300%200%20t300%200%20V630%20H0Z%22%20fill%3D%22%231d2149%22%2F%3E%0A%3C%2Fsvg%3E"
+    />
+  </button>
+</article>
+`;

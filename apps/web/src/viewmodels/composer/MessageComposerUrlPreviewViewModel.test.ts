@@ -144,6 +144,8 @@ describe("MessageComposerUrlPreviewViewModel", () => {
                         include: true,
                         matched_url: "https://example.org",
                         preview: {
+                            // Lattice: what the cards read, sent with the preview
+                            additionalBundleContent: { "og:site_name": "Example.org" },
                             description: "This is a description",
                             link: "https://example.org",
                             ogUrl: "https://example.org",
@@ -276,6 +278,8 @@ describe("MessageComposerUrlPreviewViewModel", () => {
                         include: true,
                         matched_url: "https://example.org",
                         preview: {
+                            // Lattice: the picture's own size, sent with the preview
+                            additionalBundleContent: { "og:image:height": 128, "og:image:width": 128 },
                             image: {
                                 fileSize: 10000,
                                 height: 128,

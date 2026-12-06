@@ -1384,6 +1384,17 @@
             "text_channel": "Text channel",
             "voice_channel": "Voice channel"
         },
+        "embeds": {
+            "settings": {
+                "heading": "Chat",
+                "link_previews": "Link previews",
+                "link_previews_description": "Show a card under messages with links: the page's title, a description and a picture. Videos play in the card.",
+                "send": "Send previews with my links",
+                "send_description": "Your message carries the preview of its link, so the others see it without their server fetching the link.",
+                "sender_only": "In encrypted chats: only previews made by the sender",
+                "sender_only_description": "Off, your homeserver may fetch the previews too, and then sees the links."
+            }
+        },
         "roles": {
             "title": "Roles"
         },
@@ -2897,8 +2908,6 @@
             "enable_tray_icon": "Show tray icon and minimise window to it on close",
             "keyboard_heading": "Keyboard shortcuts",
             "keyboard_view_shortcuts_button": "To view all keyboard shortcuts, <a>click here</a>.",
-            "link_previews_description": "Shows information about links underneath messages",
-            "link_previews_heading": "Link previews",
             "media_heading": "Images, GIFs and videos",
             "presence_description": "Share your activity and status with others.",
             "publish_timezone": "Publish timezone on public profile",

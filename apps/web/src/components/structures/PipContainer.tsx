@@ -24,6 +24,7 @@ import RoomAvatar from "../views/avatars/RoomAvatar";
 import { WidgetPipViewModel, type Props as WidgetPipViewModelProps } from "../../viewmodels/room/WidgetPipViewModel";
 import { SDKContext } from "../../contexts/SDKContext.ts";
 import { DocumentPipStoreEvent } from "../../stores/DocumentPipStore";
+import { useMiniPlayerWindow } from "../../intercom/embeds/MiniPlayer";
 
 const SHOW_CALL_IN_STATES = [
     CallState.Connected,
@@ -36,6 +37,8 @@ const SHOW_CALL_IN_STATES = [
 
 interface IProps {
     movePersistedElement: RefObject<(() => void) | null>;
+    /** Lattice: the mini player's window, while a video plays out of its card */
+    miniPlayer?: CreatePipChildren | null;
 }
 
 interface IState {
@@ -277,6 +280,9 @@ class PipContainerInner extends React.Component<IProps, IState> {
             ));
         }
 
+        // Lattice: stacked with the call in the same frame, so that the two never overlap
+        if (this.props.miniPlayer) pipContent.push(this.props.miniPlayer);
+
         if (pipContent.length) {
             return (
                 <PictureInPictureDragger onDoubleClick={this.onDoubleClick} onMove={this.onMove}>
@@ -291,8 +297,9 @@ class PipContainerInner extends React.Component<IProps, IState> {
 
 export const PipContainer: React.FC = () => {
     const movePersistedElement = useRef<() => void>(null);
+    const miniPlayer = useMiniPlayerWindow();
 
-    return <PipContainerInner movePersistedElement={movePersistedElement} />;
+    return <PipContainerInner movePersistedElement={movePersistedElement} miniPlayer={miniPlayer} />;
 };
 
 type Props = { viewingRoom: boolean } & WidgetPipViewModelProps;
