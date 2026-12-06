@@ -12,7 +12,14 @@ import { type MatrixClient, type Room, RoomEvent, TypedEventEmitter } from "matr
 
 import { MatrixDispatcher } from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
-import { FIRST_ANCHOR_TIMEOUT_MS, MiniPlayerStore, type MiniPlayerVideo, videoKey } from "./MiniPlayerStore";
+import {
+    FIRST_ANCHOR_TIMEOUT_MS,
+    MiniPlayerStore,
+    type MiniPlayerVideo,
+    REVEAL_MS,
+    REVEAL_WAIT_MS,
+    videoKey,
+} from "./MiniPlayerStore";
 
 const ROOM = "!harbour:example.org";
 const OTHER_ROOM = "!deck:example.org";
@@ -158,6 +165,36 @@ describe("MiniPlayerStore", () => {
                 scroll_into_view: true,
             }),
         );
+    });
+
+    it("after Back to the message, has its card brought wholly into view for a while from the card's first word", () => {
+        const first = video("$one");
+        store.play(first);
+        expect(store.shouldReveal(first.key)).toBe(false);
+        store.backToMessage();
+        // The chat opens: the card tells where it is after a while
+        vi.advanceTimersByTime(REVEAL_WAIT_MS - 100);
+        expect(store.shouldReveal(video("$two").key)).toBe(false);
+        expect(store.shouldReveal(first.key)).toBe(true);
+        vi.advanceTimersByTime(50);
+        expect(store.shouldReveal(first.key)).toBe(true);
+        // Not after the time it waits for a card at most…
+        vi.advanceTimersByTime(100);
+        expect(store.shouldReveal(first.key)).toBe(false);
+
+        // …nor once it has been done for a while
+        store.backToMessage();
+        expect(store.shouldReveal(first.key)).toBe(true);
+        vi.advanceTimersByTime(REVEAL_MS + 1);
+        expect(store.shouldReveal(first.key)).toBe(false);
+    });
+
+    it("stops bringing the card into view when the video stops", () => {
+        const first = video("$one");
+        store.play(first);
+        store.backToMessage();
+        store.close();
+        expect(store.shouldReveal(first.key)).toBe(false);
     });
 
     it("plays, pauses and shows full screen the app's own player", () => {

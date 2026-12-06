@@ -61,6 +61,13 @@ export const LEAVE_CARD_RATIO = 0.25;
 export const RETURN_TO_CARD_RATIO = 0.6;
 /** How long a video just started waits for its card's anchor to say where it is, in ms. */
 export const FIRST_ANCHOR_TIMEOUT_MS = 1000;
+/**
+ * After Back to the message, how long the card is brought wholly into view, in ms from when it first
+ * tells where it is: the timeline puts the message's top in its middle, which cuts a tall card…
+ */
+export const REVEAL_MS = 1500;
+/** …and how long the card is waited for at most, in ms from Back to the message. */
+export const REVEAL_WAIT_MS = 15000;
 
 /** The key of the video of a card (the message and the link) or of an uploaded video (the message). */
 export function videoKey(eventId: string, link?: string): string {
@@ -70,6 +77,14 @@ export function videoKey(eventId: string, link?: string): string {
 interface Anchor {
     key: string;
     ratio: number;
+}
+
+/** The card to bring wholly into view after Back to the message. */
+interface Reveal {
+    key: string;
+    asked: number;
+    /** From the card's first word */
+    until?: number;
 }
 
 const STOPPED: MiniPlayerState = { video: null, place: "window", host: null, paused: false };
@@ -90,6 +105,7 @@ export class MiniPlayerStore {
     private client?: MatrixClient;
     private media: HTMLVideoElement | HTMLIFrameElement | null = null;
     private frame: HTMLElement | null = null;
+    private reveal?: Reveal;
     private readonly dispatcherRef: string;
 
     public constructor(
@@ -194,6 +210,7 @@ export class MiniPlayerStore {
     public backToMessage = (): void => {
         const video = this.state.video;
         if (!video) return;
+        this.reveal = { key: video.key, asked: Date.now() };
         this.dispatcher.dispatch<ViewRoomPayload>({
             action: Action.ViewRoom,
             room_id: video.roomId,
@@ -203,6 +220,22 @@ export class MiniPlayerStore {
             metricsTrigger: undefined,
         });
     };
+
+    /**
+     * Whether the card of this video is to be brought wholly into view (see {@link REVEAL_MS}):
+     * asked by the card each time it tells how much of it is in view.
+     */
+    public shouldReveal(key: string): boolean {
+        const reveal = this.reveal;
+        if (reveal?.key !== key) return false;
+        const now = Date.now();
+        reveal.until ??= now + REVEAL_MS;
+        if (now > reveal.until || now > reveal.asked + REVEAL_WAIT_MS) {
+            this.reveal = undefined;
+            return false;
+        }
+        return true;
+    }
 
     /** Shows the player full screen: it is called from a click, as browsers want. */
     public fullScreen = (): void => {
@@ -253,6 +286,7 @@ export class MiniPlayerStore {
     private release(): void {
         if (this.firstAnchorTimer) clearTimeout(this.firstAnchorTimer);
         this.firstAnchorTimer = undefined;
+        this.reveal = undefined;
         if (this.state.video?.objectUrl) URL.revokeObjectURL(this.state.video.objectUrl);
         this.client?.off(RoomEvent.MyMembership, this.onMyMembership);
         this.client = undefined;
