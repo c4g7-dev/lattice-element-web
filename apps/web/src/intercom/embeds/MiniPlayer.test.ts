@@ -10,7 +10,7 @@ Please see LICENSE files in the repository root for full details.
 import { act, renderHook } from "test-utils-rtl";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { clipOutside, scrollParent, useMiniPlayerWindow } from "./MiniPlayer";
+import { clipOutside, scrollParent, scrollToShow, useMiniPlayerWindow } from "./MiniPlayer";
 import { MiniPlayerStore, videoKey } from "./MiniPlayerStore";
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>
@@ -33,6 +33,26 @@ describe("clipOutside", () => {
 
     it("cuts at the sides too", () => {
         expect(clipOutside(rect(-10, 200, 820, 100), timeline)).toBe("inset(0px 10px 0px 10px)");
+    });
+});
+
+describe("scrollToShow", () => {
+    const timeline = rect(0, 100, 800, 500);
+
+    it("does not scroll for a card wholly in view", () => {
+        expect(scrollToShow(rect(20, 200, 400, 225), timeline, 12)).toBe(0);
+    });
+
+    it("scrolls down for a card cut by the timeline's bottom (the message's top in its middle)", () => {
+        expect(scrollToShow(rect(20, 400, 400, 225), timeline, 12)).toBe(400 + 225 + 12 - 600);
+    });
+
+    it("scrolls up for a card cut by the timeline's top", () => {
+        expect(scrollToShow(rect(20, 80, 400, 225), timeline, 12)).toBe(80 - 12 - 100);
+    });
+
+    it("shows the top of a card taller than the timeline", () => {
+        expect(scrollToShow(rect(20, 300, 400, 600), timeline, 12)).toBe(300 - 12 - 100);
     });
 });
 

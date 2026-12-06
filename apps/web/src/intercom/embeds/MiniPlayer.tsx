@@ -56,6 +56,20 @@ export function clipOutside(rect: DOMRect, viewport: DOMRect): string | null {
     return `inset(${top}px ${right}px ${bottom}px ${left}px)`;
 }
 
+/** The space kept between a card brought into view and the timeline's edge, in px. */
+const REVEAL_MARGIN = 12;
+
+/**
+ * How far to scroll `viewport` down (or up, when negative) for all of `rect` to be in it, with a
+ * margin: 0 when it is. Of a card taller than the viewport, its top is shown.
+ */
+export function scrollToShow(rect: DOMRect, viewport: DOMRect, margin = REVEAL_MARGIN): number {
+    if (rect.height + 2 * margin > viewport.height) return rect.top - margin - viewport.top;
+    if (rect.bottom + margin > viewport.bottom) return rect.bottom + margin - viewport.bottom;
+    if (rect.top - margin < viewport.top) return rect.top - margin - viewport.top;
+    return 0;
+}
+
 /** The player itself, in the persisted tree. */
 function PlayingVideo(): JSX.Element | null {
     const store = MiniPlayerStore.instance;
@@ -167,12 +181,24 @@ export function CardVideoSlot({ videoKey }: { videoKey: string }): JSX.Element {
     useEffect(() => {
         const element = ref.current;
         if (!element) return;
+        const scroller = scrollParent(element);
         const observer = new IntersectionObserver(
             (entries) => {
                 const entry = entries[entries.length - 1];
-                store.setAnchor(anchorId, videoKey, entry.isIntersecting ? entry.intersectionRatio : 0);
+                const ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
+                // Back to the message: all of the card, not only the message's top, which the timeline
+                // puts in its middle (the scroll then tells the new share). Asked at each word, so
+                // that the time it is done for runs from the card's first
+                const reveal = store.shouldReveal(videoKey);
+                if (reveal && scroller && ratio < 1) {
+                    scroller.scrollTop += scrollToShow(
+                        element.getBoundingClientRect(),
+                        scroller.getBoundingClientRect(),
+                    );
+                }
+                store.setAnchor(anchorId, videoKey, ratio);
             },
-            { root: scrollParent(element), threshold: THRESHOLDS },
+            { root: scroller, threshold: THRESHOLDS },
         );
         observer.observe(element);
         return () => {
