@@ -165,6 +165,12 @@ export class RoomListViewModel
     private sections: Section[] = [];
     private lastActiveRoomPosition: StickyRoomPosition | undefined = undefined;
 
+    /**
+     * InterCom: the room the list last marked as the open one, as the room view store changed (see
+     * onRoomViewStoreUpdate).
+     */
+    private markedRoomId: string | null | undefined = undefined;
+
     // Child view model management
     private readonly roomItemViewModels = new Map<string, RoomListItemViewModel>();
     // This map is intentionally additive (never cleared except on space changes) to avoid a race condition:
@@ -344,6 +350,17 @@ export class RoomListViewModel
     }
 
     private readonly onRoomViewStoreUpdate = (): void => {
+        // InterCom: the room opened is marked at once, in the task that opens it, which is the one
+        // that draws it too (see MatrixChat.viewRoom): on Action.ActiveRoomChanged, a task later,
+        // a frame could show the room with the list still marking the one before, or the other
+        // way round.
+        const roomId = this.props.roomViewStore.getRoomId() ?? null;
+        if (this.markedRoomId !== undefined && roomId !== this.markedRoomId) {
+            this.markedRoomId = roomId;
+            void this.updateRoomListData(true);
+            return;
+        }
+        this.markedRoomId = roomId;
         if (this.updatePreviewItem()) void this.updateRoomListData();
     };
 
@@ -779,7 +796,11 @@ export class RoomListViewModel
         if (payload.action === Action.ActiveRoomChanged) {
             // When the active room changes, update the room list data to reflect the new selected room
             // Pass isRoomChange=true so sticky logic doesn't prevent the index from updating
-            await this.updateRoomListData(true);
+            // InterCom: unless it was done already, as the room view store changed
+            if (payload.newRoomId !== this.markedRoomId) {
+                this.markedRoomId = payload.newRoomId;
+                await this.updateRoomListData(true);
+            }
             // Show the room wherever it was opened from: the global search, a permalink, a
             // notification. A tile that is already fully visible is left alone by the list.
             if (payload.newRoomId) await this.requestScrollRoomIntoView(payload.newRoomId);

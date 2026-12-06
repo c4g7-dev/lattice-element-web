@@ -7,6 +7,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { type JSX, createRef, lazy } from "react";
+import { flushSync } from "react-dom";
 import {
     ClientEvent,
     createClient,
@@ -1073,20 +1074,28 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
         if (roomInfo.event_id && roomInfo.highlighted) {
             presentedId += "/" + roomInfo.event_id;
         }
-        this.setState(
-            {
-                view: Views.LOGGED_IN,
-                currentRoomId: roomInfo.room_id ?? null,
-                page_type: PageType.RoomView,
-                threepidInvite: roomInfo.threepid_invite,
-                roomOobData: roomInfo.oob_data,
-                forceTimeline: roomInfo.forceTimeline,
-                ready: true,
-                roomJustCreatedOpts: roomInfo.justCreatedOpts,
-            },
-            () => {
-                this.notifyNewScreen("room/" + presentedId, replaceLast);
-            },
+        // InterCom: the room is drawn in this task, the one in which the room list marks it (see
+        // RoomListViewModel.onRoomViewStoreUpdate), so that the list, the header and the timeline
+        // change in the same frame; left to the scheduler, a frame could come in between. It is
+        // drawn once this dispatch is over, for what mounts to dispatch as it likes.
+        queueMicrotask(() =>
+            flushSync(() =>
+                this.setState(
+                    {
+                        view: Views.LOGGED_IN,
+                        currentRoomId: roomInfo.room_id ?? null,
+                        page_type: PageType.RoomView,
+                        threepidInvite: roomInfo.threepid_invite,
+                        roomOobData: roomInfo.oob_data,
+                        forceTimeline: roomInfo.forceTimeline,
+                        ready: true,
+                        roomJustCreatedOpts: roomInfo.justCreatedOpts,
+                    },
+                    () => {
+                        this.notifyNewScreen("room/" + presentedId, replaceLast);
+                    },
+                ),
+            ),
         );
     }
 
