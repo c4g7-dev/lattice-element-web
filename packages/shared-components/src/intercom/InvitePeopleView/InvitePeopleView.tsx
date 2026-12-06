@@ -200,7 +200,9 @@ export function InvitePeopleView({ vm }: Readonly<InvitePeopleViewProps>): JSX.E
     return (
         <div className={styles.root} data-testid="lattice-invite-people">
             {canInviteByName && (
-                <label className={styles.search}>
+                // mx_no_textinput: Element's dialogs give a search input of their own a border, a margin
+                // and padding (_common.pcss); this field draws one box around the icon and the input
+                <label className={`${styles.search} mx_no_textinput`}>
                     <SearchIcon className={styles.searchIcon} aria-hidden />
                     <input
                         type="search"
