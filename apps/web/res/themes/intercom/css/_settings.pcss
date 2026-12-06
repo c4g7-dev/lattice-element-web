@@ -23,6 +23,14 @@ Please see LICENSE files in the repository root for full details.
     display: none;
 }
 
+/*
+ * A dialog opened from the settings dims them as it would the app: its backdrop is only made lighter
+ * over a static dialog because that one's backdrop already dims, and the layer has none.
+ */
+:root:root:has(.mx_SettingsLayer) .mx_Dialog_wrapperWithStaticUnder > .mx_Dialog_background {
+    opacity: 1;
+}
+
 :root:root .mx_Dialog_border:has(> .mx_Dialog > .mx_SettingsLayer) {
     width: 100%;
     height: 100%;
