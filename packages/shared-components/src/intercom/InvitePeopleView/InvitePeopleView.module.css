@@ -164,6 +164,11 @@
 
 .dropdown {
     min-width: 0;
+
+    /* Compound isolates each dropdown, so the open one's list would go under the one below it */
+    &:has([aria-expanded="true"]) {
+        z-index: 1;
+    }
 }
 
 .editorButtons {
