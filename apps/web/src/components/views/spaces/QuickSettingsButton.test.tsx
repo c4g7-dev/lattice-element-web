@@ -17,6 +17,8 @@ import QuickSettingsButton from "./QuickSettingsButton";
 import SettingsStore from "../../../settings/SettingsStore";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
+import defaultDispatcher from "../../../dispatcher/dispatcher";
+import { Action } from "../../../dispatcher/actions";
 
 describe("QuickSettingsButton", () => {
     const roomId = "!room:example.com";
@@ -30,11 +32,12 @@ describe("QuickSettingsButton", () => {
     };
 
     const getQuickSettingsButton = () => {
-        return screen.getByRole("button", { name: "Quick settings" });
+        return screen.getByRole("button", { name: "Settings" });
     };
 
     const openQuickSettings = async () => {
-        await userEvent.click(getQuickSettingsButton());
+        // In developer mode the button keeps the quick settings, with the developer tools
+        await userEvent.click(screen.getByRole("button", { name: "Quick settings" }));
         await screen.findByRole("heading", { name: "Quick settings" });
     };
 
@@ -52,15 +55,15 @@ describe("QuickSettingsButton", () => {
         expect(asFragment()).toMatchSnapshot();
     });
 
-    describe("when the quick settings are open", () => {
-        beforeEach(async () => {
+    describe("without developer mode (Lattice)", () => {
+        it("opens all the settings at once, without the quick settings in between", async () => {
+            const dispatchSpy = vi.spyOn(defaultDispatcher, "dispatch");
             renderQuickSettingsButton();
-            await openQuickSettings();
-        });
-
-        it("should not render the »Developer tools« button", () => {
-            renderQuickSettingsButton();
+            await userEvent.click(getQuickSettingsButton());
+            expect(dispatchSpy).toHaveBeenCalledWith({ action: Action.ViewUserSettings });
+            expect(screen.queryByRole("heading", { name: "Quick settings" })).not.toBeInTheDocument();
             expect(screen.queryByText("Developer tools")).not.toBeInTheDocument();
+            dispatchSpy.mockRestore();
         });
     });
 
