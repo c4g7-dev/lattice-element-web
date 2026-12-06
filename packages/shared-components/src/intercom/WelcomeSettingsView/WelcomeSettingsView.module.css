@@ -1,0 +1,235 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-6x);
+    max-width: 640px;
+}
+
+.intro,
+.hint {
+    color: var(--cpd-color-text-secondary);
+}
+
+.label {
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-semibold);
+}
+
+.root .heading {
+    margin: 0;
+}
+
+.toggleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cpd-space-4x);
+    padding: var(--cpd-space-3x) var(--cpd-space-4x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+}
+
+.fieldFoot {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cpd-space-4x);
+}
+
+.input {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 40px;
+    padding: 0 var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-primary);
+    border-radius: 8px;
+    background-color: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+
+    &::placeholder {
+        color: var(--cpd-color-text-placeholder, var(--cpd-color-text-secondary));
+    }
+
+    &:focus {
+        outline: 2px solid var(--cpd-color-border-focused);
+        outline-offset: -1px;
+        border-color: transparent;
+    }
+}
+
+.textarea {
+    height: auto;
+    min-height: 96px;
+    padding: var(--cpd-space-2x) var(--cpd-space-3x);
+    resize: vertical;
+    line-height: 1.375rem;
+}
+
+.invalid {
+    border-color: var(--cpd-color-border-critical-primary);
+}
+
+.counter {
+    flex-shrink: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-regular);
+    font-variant-numeric: tabular-nums;
+}
+
+.over {
+    color: var(--cpd-color-text-critical-primary);
+    font-weight: var(--cpd-font-weight-semibold);
+}
+
+.problem {
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* The channels to get started in */
+
+.channelsHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--cpd-space-4x);
+}
+
+.channelCount {
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-medium);
+    font-variant-numeric: tabular-nums;
+}
+
+.channels {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    margin: var(--cpd-space-1x) 0 var(--cpd-space-1x);
+    padding: 0;
+    list-style: none;
+}
+
+.channel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    padding: var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+}
+
+.channelTop,
+.channelBottom {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+}
+
+/* The bottom line starts under the picker, after the number */
+.channelBottom {
+    padding-inline-start: calc(24px + var(--cpd-space-2x));
+}
+
+.number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--cpd-color-bg-canvas-default);
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-sm-semibold);
+    font-variant-numeric: tabular-nums;
+}
+
+.select {
+    flex: 1;
+    padding-inline-end: var(--cpd-space-8x);
+    appearance: none;
+    /* A chevron at the end, in the secondary colour of either theme */
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--cpd-color-icon-secondary) 50%),
+        linear-gradient(135deg, var(--cpd-color-icon-secondary) 50%, transparent 50%);
+    background-position:
+        calc(100% - 18px) 50%,
+        calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+    text-overflow: ellipsis;
+}
+
+.rowButtons {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+}
+
+.emojiField {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cpd-space-1x);
+}
+
+.emojiInput {
+    width: 56px;
+    padding: 0 var(--cpd-space-2x);
+    font-size: 1.125rem;
+    text-align: center;
+}
+
+.titleField {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+}
+
+.titleInput {
+    flex: 1;
+    width: 100%;
+    padding-inline-end: 56px;
+}
+
+/* The counter of a title, at the end of its field */
+.titleField .counter {
+    position: absolute;
+    inset-inline-end: var(--cpd-space-3x);
+    pointer-events: none;
+}
+
+.channel .problem {
+    padding-inline-start: calc(24px + var(--cpd-space-2x));
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    padding-top: var(--cpd-space-4x);
+    border-top: 1px solid var(--cpd-color-separator-primary);
+}
+
+.previewButton {
+    margin-inline-start: auto;
+}
