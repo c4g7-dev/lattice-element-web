@@ -33,15 +33,21 @@ see was renamed. What stays, so that an update is an update and nobody is signed
 - The executable: intercom on Linux (a link named lattice sits beside it), InterCom.exe on
   Windows, in the same install directory (%LOCALAPPDATA%\Programs\intercom). Launchers, key
   bindings, pinned taskbar icons, the autostart entry and firewall rules point to it.
-- The version numbers: 1.12.35-intercom.N. Every install compares them, old ones can read
-  nothing else, and the tags are what the releases are found by.
+- The version numbers read 1.12.3x-intercom.N up to 1.12.36-intercom.20, for the installs from
+  before the rename, which read nothing else. Since 1.12.36-lattice.21 they read lattice; every
+  such release has a bridge for the installs up to .20, the same files under the tag
+  v<Element version>-intercom.<n> of the same revision (tools/release.sh). The app reads both
+  labels and orders them by the Element version, then the revision, and at the same revision
+  lattice above intercom (src/intercom-updater-core.ts).
 - The releases' repository was github.com/c4g7-dev/InterCom until 1.12.36-intercom.20 and is
   c4g7-dev/Lattice since; GitHub redirects the old name. Installs up to .14 take a release's
   files only from URLs under the old name and find no update since the rename. From .15 on the
   app takes them under either name (UPDATE_REPOS in src/intercom-updater-core.ts); from .21 on it
   asks under the new one.
-- The files of a release exist under both names (Lattice-…, InterCom-…) for as long as there are
-  installs that look for the old one; the app takes Lattice-… where it is there.
+- The files of a release were there under both names (Lattice-…, InterCom-…) from .15 to .20;
+  the app takes Lattice-… where it is there. The releases labelled lattice and their bridges have
+  the Lattice-… files alone: the installs that know only the old name (up to .14) take no file
+  from the renamed repository anyway.
 
 The tray icon on Linux is the mark alone, in white (build/tray-mono.png); INTERCOM_TRAY_ICON=colour
 gives the app's icon instead, for a light panel. On Windows it is the app's icon.
@@ -130,7 +136,8 @@ Updates
 A release build updates itself from the releases of github.com/c4g7-dev/Lattice
 (src/intercom-updater.ts, src/intercom-updater-core.ts). It asks the GitHub API for the releases
 30 s after it started and every 6 hours, takes the newest tag of the form v<Element
-version>-intercom.<n> (drafts, pre-releases and the android-v… releases are passed over), downloads
+version>-lattice.<n> or v<Element version>-intercom.<n> (drafts, pre-releases and the android-v…
+releases are passed over), downloads
 this platform's file and checks it against the release's SHA256SUMS. Then a toast offers "Restart
 to update"; nothing is installed before that click. Settings > Lattice has the switch for the
 automatic check, "Check now" and the state.

@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 import { getUpdaterApi, type UpdaterApi } from "./Updater";
 
-/** The InterCom release that runs, e.g. `1.12.35-intercom.13`; undefined in a browser or a build that is no release. */
+/** The release that runs, e.g. `1.12.36-lattice.21`; undefined in a browser or a build that is no release. */
 export function useIntercomVersion(api: UpdaterApi | undefined = getUpdaterApi()): string | undefined {
     const [version, setVersion] = useState<string>();
     useEffect(() => {

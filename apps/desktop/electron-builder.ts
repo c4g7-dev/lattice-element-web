@@ -345,7 +345,7 @@ if (process.env.VERSION) {
 }
 
 /**
- * InterCom: the release being packaged (e.g. 1.12.35-intercom.5, set by tools/release.sh). The
+ * InterCom: the release being packaged (e.g. 1.12.36-lattice.21, set by tools/release.sh). The
  * package version stays Element's, which is what About shows; a build without it never updates itself.
  * @param {string} process.env.INTERCOM_VERSION
  */

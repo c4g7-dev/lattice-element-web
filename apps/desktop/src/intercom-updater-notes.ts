@@ -16,13 +16,14 @@ import {
     compareIntercomVersions,
     type GithubRelease,
     isReleaseUrl,
+    isSameRelease,
     parseIntercomVersion,
     UPDATE_REPO,
 } from "./intercom-updater-core.js";
 
 /** The notes of one release. */
 export interface ReleaseNotes {
-    /** e.g. `1.12.35-intercom.13` */
+    /** e.g. `1.12.36-lattice.21` */
     version: string;
     /** The notes as Markdown; the window shows them as text and lists, never as HTML */
     body: string;
@@ -42,7 +43,8 @@ export const NOTES_MAX_RELEASES = 10;
 
 /**
  * The notes of the desktop releases newer than `after` and not newer than `upTo`, newest first.
- * Drafts, pre-releases, Android's releases and releases without notes are left out.
+ * Drafts, pre-releases, Android's releases and releases without notes are left out, and so is a
+ * bridge (1.12.36-intercom.21) where the release it leads to (1.12.36-lattice.21) is there.
  * @param after - the version that is passed; undefined for no lower bound
  * @param upTo - the newest version wanted; undefined for no upper bound
  */
@@ -67,8 +69,12 @@ export function selectNotes(
                 (!low || compareIntercomVersions(version, low) > 0) &&
                 (!high || compareIntercomVersions(version, high) <= 0),
         )
+        // Newest first, a release above its bridge, which the next line then leaves out
         .sort((a, b) => compareIntercomVersions(b.version!, a.version!))
-        .filter(({ release }) => !seen.has(release.tag_name) && seen.add(release.tag_name))
+        .filter(({ version }) => {
+            const key = `${version!.base.join(".")}-${version!.revision}`;
+            return !seen.has(key) && seen.add(key);
+        })
         .slice(0, NOTES_MAX_RELEASES)
         .map(({ release }) => ({
             version: release.tag_name.slice(1),
@@ -117,7 +123,7 @@ export function whatsNew(input: WhatsNewInput): WhatsNewDecision {
     const current = parseIntercomVersion(input.current);
     if (!current || !input.current) return { notes: [] };
     const last = parseIntercomVersion(input.lastSeen);
-    if (last && compareIntercomVersions(last, current) === 0) return { notes: [] };
+    if (last && isSameRelease(last, current)) return { notes: [] };
     if (!input.enabled || (!last && !input.profileUsedBefore) || (last && compareIntercomVersions(last, current) > 0)) {
         return { notes: [], markSeen: input.current };
     }
@@ -125,5 +131,10 @@ export function whatsNew(input: WhatsNewInput): WhatsNewDecision {
     const notes = last
         ? selectNotes(input.releases, input.lastSeen, input.current)
         : selectNotes(input.releases, undefined, input.current).filter((n) => n.version === input.current);
+    // Updated through a bridge, with releases kept by the version before, which saw the bridge
+    // alone: its notes are written for the installs it was made for, so this release's own are
+    // waited for, which the next check brings
+    const newest = parseIntercomVersion(notes[0]?.version);
+    if (newest && notes[0].version !== input.current && isSameRelease(newest, current)) return { notes: [] };
     return { notes };
 }

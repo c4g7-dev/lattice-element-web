@@ -35,32 +35,67 @@ export async function removeTree(dir: string): Promise<void> {
     await realFs.promises.rm(dir, { recursive: true, force: true });
 }
 
-/** An InterCom desktop version: the Element Web release it is based on, then the InterCom revision. */
+/**
+ * The word between the Element version and the revision: `lattice` from 1.12.36-lattice.21 on,
+ * `intercom` up to 1.12.36-intercom.20. The installs up to .20 read `-intercom.` alone; a
+ * release labelled `lattice` reaches them through its bridge, the same files under the tag of
+ * the same revision labelled `intercom` (tools/release.sh).
+ */
+export type VersionLabel = "intercom" | "lattice";
+
+/** The label of the releases that are made now. */
+export const VERSION_LABEL: VersionLabel = "lattice";
+
+/** The labels in the order they came: at the same revision the later one is the newer, as in semver. */
+const LABELS: readonly VersionLabel[] = ["intercom", "lattice"];
+
+/** A Lattice desktop version: the Element Web release it is based on, then Lattice's revision. */
 export interface IntercomVersion {
     /** major, minor and patch of the Element Web release */
     base: [number, number, number];
-    /** the InterCom revision, the `n` of `-intercom.n` */
+    /** Lattice's revision, the `n` of `-lattice.n` (of `-intercom.n` up to 1.12.36-intercom.20) */
     revision: number;
+    /** the word before the revision */
+    label: VersionLabel;
 }
 
-const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)-intercom\.(\d+)$/;
+const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)-(intercom|lattice)\.(\d+)$/;
 
 /**
- * Reads `1.12.35-intercom.5` or the tag `v1.12.35-intercom.5`.
- * @returns undefined for anything else, e.g. the Android tags (`android-v26.11.1-intercom.2`)
+ * Reads `1.12.36-lattice.21` or the tag `v1.12.36-lattice.21`, and the same labelled `intercom`
+ * (`1.12.35-intercom.5`: every release up to 1.12.36-intercom.20, and the bridges).
+ * @returns undefined for anything else, e.g. the Android tags (`android-v26.11.1-lattice.21`)
  */
 export function parseIntercomVersion(text: string | undefined | null): IntercomVersion | undefined {
     const match = VERSION_RE.exec(text?.trim() ?? "");
     if (!match) return undefined;
-    return { base: [Number(match[1]), Number(match[2]), Number(match[3])], revision: Number(match[4]) };
+    return {
+        base: [Number(match[1]), Number(match[2]), Number(match[3])],
+        revision: Number(match[5]),
+        label: match[4] as VersionLabel,
+    };
 }
 
-/** @returns below 0 if `a` is older than `b`, 0 if they are the same, above 0 if `a` is newer */
+/**
+ * Orders by the Element version, then by the revision, as numbers, and at the same revision puts
+ * `lattice` above `intercom`: 1.12.36-intercom.20 < 1.12.36-intercom.21 (a bridge) <
+ * 1.12.36-lattice.21 < 1.12.36-lattice.22.
+ * @returns below 0 if `a` is older than `b`, 0 if they are the same, above 0 if `a` is newer
+ */
 export function compareIntercomVersions(a: IntercomVersion, b: IntercomVersion): number {
     for (let i = 0; i < 3; i++) {
         if (a.base[i] !== b.base[i]) return a.base[i] - b.base[i];
     }
-    return a.revision - b.revision;
+    if (a.revision !== b.revision) return a.revision - b.revision;
+    return LABELS.indexOf(a.label) - LABELS.indexOf(b.label);
+}
+
+/**
+ * Whether two versions are the same release whatever their label: a bridge (1.12.36-intercom.21)
+ * holds the files of the release it leads to (1.12.36-lattice.21).
+ */
+export function isSameRelease(a: IntercomVersion, b: IntercomVersion): boolean {
+    return a.base.every((part, i) => part === b.base[i]) && a.revision === b.revision;
 }
 
 /** The fields of a release of the GitHub API that the updater reads. */
@@ -78,7 +113,7 @@ export interface GithubRelease {
 
 /** A release that is newer than the running app. */
 export interface UpdateCandidate {
-    /** e.g. `1.12.35-intercom.6` */
+    /** e.g. `1.12.36-lattice.21` */
     version: string;
     /** The release's page, which holds its notes */
     releaseUrl: string;
@@ -118,8 +153,9 @@ export const ASSET_PREFIXES: readonly string[] = ["Lattice", "InterCom"];
 
 /**
  * The names the file of a release that is installed on a platform may have, the preferred one
- * first. A release has the same file under both names for as long as there are installs that know
- * only the old one.
+ * first. The releases from 1.12.35-intercom.15 to .20 had the same file under both names; the
+ * ones labelled `lattice`, which no install that knows only the old name can see, have the new
+ * one alone.
  */
 export function assetNamesFor(version: string, platform: NodeJS.Platform, arch: string): string[] {
     if (arch !== "x64") return [];
@@ -147,7 +183,8 @@ export function versionOfDownload(fileName: string): string | undefined {
 }
 
 /**
- * Picks the newest desktop release that is newer than `current`.
+ * Picks the newest desktop release that is newer than `current`, of either label: of a release
+ * and its bridge (the same revision labelled `intercom`), the release.
  * Drafts, pre-releases and releases of anything else (Android) are passed over.
  */
 export function selectUpdate(

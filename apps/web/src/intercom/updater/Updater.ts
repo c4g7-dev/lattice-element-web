@@ -47,7 +47,7 @@ export interface UpdaterState {
 
 /** The notes of one release. */
 export interface UpdaterReleaseNotes {
-    /** e.g. `1.12.35-intercom.13` */
+    /** e.g. `1.12.36-lattice.21` */
     version: string;
     /** Markdown, as the release's page has it: shown as text and lists, never as HTML */
     body: string;

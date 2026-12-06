@@ -85,6 +85,21 @@ describe.skipIf(process.platform === "win32")("whats-new-picture.sh", () => {
         });
     });
 
+    it("takes a version labelled lattice as well, by its own section", () => {
+        changelog(
+            "## 1.12.36-lattice.21",
+            "",
+            `![The new version label](${RAW}/v1.12.36-lattice.21/docs/images/roles.png)`,
+            "",
+            "## 1.12.36-intercom.20",
+            "",
+            `![Older](${RAW}/v1.12.36-intercom.20/docs/images/server-budget.png)`,
+        );
+        expect(bundle("1.12.36-lattice.21").note).toEqual({ version: "1.12.36-lattice.21", file: "roles.png" });
+        // The bridge's version is no section of its own
+        expect(bundle("1.12.36-intercom.21").files).toEqual([]);
+    });
+
     it("takes the first picture of a table of pictures", () => {
         changelog(
             "## Android 26.11.1-intercom.20",
