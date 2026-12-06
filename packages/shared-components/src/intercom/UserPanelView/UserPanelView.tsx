@@ -435,12 +435,12 @@ export function UserPanelView({
                                     })}
                                     title={
                                         call.screenSharing
-                                            ? _t("intercom|user_panel|share_audio")
+                                            ? _t("intercom|user_panel|edit_stream")
                                             : _t("intercom|user_panel|share_settings")
                                     }
                                     aria-label={
                                         call.screenSharing
-                                            ? _t("intercom|user_panel|share_audio")
+                                            ? _t("intercom|user_panel|edit_stream")
                                             : _t("intercom|user_panel|share_settings")
                                     }
                                     aria-disabled={canShare ? undefined : "true"}

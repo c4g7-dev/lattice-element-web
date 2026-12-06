@@ -271,7 +271,7 @@ describe("UserPanelView, the share button's two parts", () => {
         const { rerender } = render(<UserPanelView vm={vm} />);
         expect(screen.getByTestId("intercom-share-settings")).toHaveAccessibleName("Screen share settings");
         rerender(<UserPanelView vm={new TestViewModel({ ...base, call: { ...call, screenSharing: true } })} />);
-        expect(screen.getByTestId("intercom-share-settings")).toHaveAccessibleName("Share audio sources");
+        expect(screen.getByTestId("intercom-share-settings")).toHaveAccessibleName("Edit stream");
     });
 
     it("says where no screen can be shared, and does nothing then", async () => {

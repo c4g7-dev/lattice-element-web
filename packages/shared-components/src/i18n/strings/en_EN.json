@@ -339,6 +339,7 @@
                 "transport_udp": "UDP"
             },
             "deafen": "Deafen",
+            "edit_stream": "Edit stream",
             "jump_to_call": "Show the call",
             "label": "You and your call",
             "leave": "Leave the call",
@@ -356,7 +357,6 @@
             "profile": "%(name)s: your profile",
             "reconnecting": "Reconnecting…",
             "settings_update_ready": "Settings (an update is ready)",
-            "share_audio": "Share audio sources",
             "share_screen": "Share screen",
             "share_settings": "Screen share settings",
             "stop_sharing": "Stop sharing",
