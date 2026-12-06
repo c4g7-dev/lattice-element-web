@@ -176,7 +176,8 @@ describe("InvitePeopleViewModel", () => {
             });
             const model = open(space);
             await settled(model);
-            expect(model.getSnapshot()).toMatchObject({ mode: "turn_on", error: undefined });
+            expect(model.getSnapshot()).toMatchObject({ mode: "turn_on" });
+            expect(model.getSnapshot().error).toBeUndefined();
         });
 
         it("hands the search to Element's invite dialog and closes", async () => {
