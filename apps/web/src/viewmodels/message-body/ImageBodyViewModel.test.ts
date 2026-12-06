@@ -19,6 +19,7 @@ import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { DecryptError, DownloadError } from "../../utils/DecryptFile";
 import { type MediaEventHelper } from "../../utils/MediaEventHelper";
 import { ImageBodyViewModel } from "./ImageBodyViewModel";
+import { forgetLoadedImages } from "../../intercom/LoadedImages";
 import Modal from "../../Modal";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import { blobIsAnimated } from "../../utils/Image";
@@ -170,6 +171,7 @@ describe("ImageBodyViewModel", () => {
     afterEach(() => {
         vi.restoreAllMocks();
         imageSizeWatcher = undefined;
+        forgetLoadedImages();
     });
 
     it("starts hidden and skips emitting when setMediaVisible is unchanged", () => {
@@ -278,6 +280,23 @@ describe("ImageBodyViewModel", () => {
             maxWidth: expect.any(Number),
             maxHeight: expect.any(Number),
             aspectRatio: "640/480",
+            placeholder: ImageBodyViewPlaceholder.NONE,
+        });
+    });
+
+    it("draws a picture loaded before in this session at once, without its spinner", () => {
+        const loadedRef = { current: { naturalWidth: 640, naturalHeight: 480 } } as RefObject<HTMLImageElement>;
+        const first = createVm({ imageRef: loadedRef, mediaVisible: true, mxEvent: createEvent({}) });
+        first.loadInitialMediaIfVisible();
+        // Not loaded yet: the spinner waits for it
+        expect(first.getSnapshot().placeholder).toBe(ImageBodyViewPlaceholder.SPINNER);
+        first.onImageLoad();
+
+        // The same picture drawn anew, as when its room is opened again
+        const again = createVm({ imageRef: loadedRef, mediaVisible: true, mxEvent: createEvent({}) });
+        again.loadInitialMediaIfVisible();
+        expect(again.getSnapshot()).toMatchObject({
+            thumbnailSrc: "https://server/thumb.png",
             placeholder: ImageBodyViewPlaceholder.NONE,
         });
     });

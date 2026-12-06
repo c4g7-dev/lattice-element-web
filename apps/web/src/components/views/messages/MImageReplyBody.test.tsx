@@ -32,6 +32,7 @@ import { RoomPermalinkCreator } from "../../../utils/permalinks/Permalinks";
 import RoomContext, { TimelineRenderingType } from "../../../contexts/RoomContext";
 import MImageReplyBody, { ImageBodyBaseInner } from "./MImageReplyBody";
 import { useMediaVisible } from "../../../hooks/useMediaVisible";
+import { forgetLoadedImages } from "../../../intercom/LoadedImages";
 
 vi.mock("../../../customisations/Media", () => ({
     mediaFromContent: vi.fn(),
@@ -195,6 +196,7 @@ describe("<MImageReplyBody />", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        forgetLoadedImages();
     });
 
     afterAll(() => {
@@ -286,6 +288,25 @@ describe("<MImageReplyBody />", () => {
         expect(ref.current!.state.focus).toBe(true);
         fireEvent.blur(link);
         expect(ref.current!.state.focus).toBe(false);
+    });
+
+    it("draws a picture loaded before in this session at once, without the placeholder and its fade", async () => {
+        const first = renderBase();
+        await waitFor(() => expect(screen.getByRole("img", { name: "demo image" })).toBeInTheDocument());
+        // Not loaded yet: the placeholder waits for it
+        expect(first.container.querySelector(".mx_MImageBody_placeholder")).not.toBeNull();
+        const image = first.container.querySelector("img.mx_MImageBody_thumbnail")!;
+        Object.defineProperty(image, "naturalWidth", { configurable: true, value: 640 });
+        Object.defineProperty(image, "naturalHeight", { configurable: true, value: 480 });
+        fireEvent.load(image);
+        first.unmount();
+
+        // The same reply drawn anew, as when its room is opened again
+        const again = renderBase();
+        await waitFor(() => expect(screen.getByRole("img", { name: "demo image" })).toBeInTheDocument());
+        expect(again.ref.current!.state.imgLoaded).toBe(true);
+        expect(again.container.querySelector(".mx_MImageBody_placeholder")).toBeNull();
+        expect(again.container.querySelector("[class*=mx_rtg--fade]")).toBeNull();
     });
 
     it("uses the decrypted thumbnail in the image viewer when the source mime type is unsafe", async () => {

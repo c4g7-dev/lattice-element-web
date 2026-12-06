@@ -36,6 +36,7 @@ import { DecryptError, DownloadError } from "../../../utils/DecryptFile";
 import { useMediaVisible } from "../../../hooks/useMediaVisible";
 import { isMimeTypeAllowed } from "../../../utils/blobs.ts";
 import { FileBodyFactory, renderMBody } from "./MBodyFactory";
+import { loadedImage, rememberLoadedImage } from "../../../intercom/LoadedImages";
 
 enum Placeholder {
     NoImage,
@@ -183,6 +184,7 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         if (this.image.current) {
             const { naturalWidth, naturalHeight } = this.image.current;
             loadedImageDimensions = { naturalWidth, naturalHeight };
+            rememberLoadedImage(this.image.current.getAttribute("src"), loadedImageDimensions);
         }
         this.setState({ imgLoaded: true, loadedImageDimensions });
     };
@@ -298,11 +300,14 @@ export class ImageBodyBaseInner extends React.Component<ImageBodyBaseProps, ISta
         }
 
         if (this.unmounted) return;
-        this.setState({
-            contentUrl,
-            thumbUrl,
-            isAnimated,
-        });
+        // InterCom: a picture shown before in this session (its room opened again) is drawn as it is,
+        // without the placeholder and its fade
+        const known = loadedImage(thumbUrl);
+        if (known) {
+            this.setState({ contentUrl, thumbUrl, isAnimated, imgLoaded: true, loadedImageDimensions: known });
+        } else {
+            this.setState({ contentUrl, thumbUrl, isAnimated });
+        }
     }
 
     private clearBlurhashTimeout(): void {
