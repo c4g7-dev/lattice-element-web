@@ -49,8 +49,8 @@ see was renamed. What stays, so that an update is an update and nobody is signed
   the Lattice-… files alone: the installs that know only the old name (up to .14) take no file
   from the renamed repository anyway.
 
-Invite links (from 1.12.36-intercom.21)
----------------------------------------
+Invite links (from 1.12.36-lattice.21)
+--------------------------------------
 
 The app also registers the scheme lattice, beside the old ones: the invite page's "Open in
 Lattice" opens lattice://invite?url=<https://<host>/invite/<code>>, which opens "Join with an
