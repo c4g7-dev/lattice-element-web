@@ -150,6 +150,7 @@ import { type URLParams } from "../../vector/url_utils.ts";
 import { type QrLoginCredentials } from "../views/auth/LoginWithQR.tsx";
 import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
+import { afterNextPaint } from "../../intercom/AfterNextPaint";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -217,6 +218,22 @@ interface IState {
     forceTimeline?: boolean; // see props
 }
 
+/** InterCom: a room asked for, to be drawn after the next paint (see MatrixChat.viewRoom). */
+interface PendingRoomView {
+    state: Pick<
+        IState,
+        | "view"
+        | "currentRoomId"
+        | "page_type"
+        | "threepidInvite"
+        | "roomOobData"
+        | "forceTimeline"
+        | "ready"
+        | "roomJustCreatedOpts"
+    >;
+    callback: () => void;
+}
+
 export default class MatrixChat extends React.PureComponent<IProps, IState> {
     public static displayName = "MatrixChat";
 
@@ -233,6 +250,8 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
 
     // What to focus on next component update, if anything
     private focusNext: FocusNextType;
+    // InterCom: the room asked for last, to be drawn after the next paint (see viewRoom)
+    private pendingRoomView?: PendingRoomView;
     private subTitleStatus: string;
     private prevWindowWidth: number;
 
@@ -527,6 +546,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
     }
 
     public componentWillUnmount(): void {
+        this.pendingRoomView = undefined;
         Lifecycle.stopMatrixClient();
         dis.unregister(this.dispatcherRef);
         this.themeWatcher?.off(ThemeWatcherEvent.Change, setTheme);
@@ -643,6 +663,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
         if (state.view === undefined) {
             throw new Error("setStateForNewView with no view!");
         }
+        this.applyPendingRoomView();
         this.setState({
             currentUserId: undefined,
             justRegistered: false,
@@ -964,6 +985,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
     };
 
     private setPage(pageType: PageType): void {
+        this.applyPendingRoomView();
         this.setState({
             page_type: pageType,
         });
@@ -1055,48 +1077,67 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             localStorage?.setItem("mx_last_room_id", room.roomId);
         }
 
-        // If we are redirecting to a Room Alias and it is for the room we already showing then replace history item
-        let replaceLast = presentedId[0] === "#" && roomInfo.room_id === this.state.currentRoomId;
+        // InterCom: the room shown, or about to be (see below)
+        const shown = { ...this.state, ...this.pendingRoomView?.state };
 
-        if (isLocalRoom(this.state.currentRoomId)) {
+        // If we are redirecting to a Room Alias and it is for the room we already showing then replace history item
+        let replaceLast = presentedId[0] === "#" && roomInfo.room_id === shown.currentRoomId;
+
+        if (isLocalRoom(shown.currentRoomId)) {
             // Replace local room history items
             replaceLast = true;
         }
 
-        if (roomInfo.room_id === this.state.currentRoomId) {
+        if (roomInfo.room_id === shown.currentRoomId) {
             // if we are re-viewing the same room then copy any state we already know
-            roomInfo.threepid_invite = roomInfo.threepid_invite ?? this.state.threepidInvite;
-            roomInfo.oob_data = roomInfo.oob_data ?? this.state.roomOobData;
-            roomInfo.forceTimeline = roomInfo.forceTimeline ?? this.state.forceTimeline;
-            roomInfo.justCreatedOpts = roomInfo.justCreatedOpts ?? this.state.roomJustCreatedOpts;
+            roomInfo.threepid_invite = roomInfo.threepid_invite ?? shown.threepidInvite;
+            roomInfo.oob_data = roomInfo.oob_data ?? shown.roomOobData;
+            roomInfo.forceTimeline = roomInfo.forceTimeline ?? shown.forceTimeline;
+            roomInfo.justCreatedOpts = roomInfo.justCreatedOpts ?? shown.roomJustCreatedOpts;
         }
 
         if (roomInfo.event_id && roomInfo.highlighted) {
             presentedId += "/" + roomInfo.event_id;
         }
-        // InterCom: the room is drawn in this task, the one in which the room list marks it (see
-        // RoomListViewModel.onRoomViewStoreUpdate), so that the list, the header and the timeline
-        // change in the same frame; left to the scheduler, a frame could come in between. It is
-        // drawn once this dispatch is over, for what mounts to dispatch as it likes.
-        queueMicrotask(() =>
-            flushSync(() =>
-                this.setState(
-                    {
-                        view: Views.LOGGED_IN,
-                        currentRoomId: roomInfo.room_id ?? null,
-                        page_type: PageType.RoomView,
-                        threepidInvite: roomInfo.threepid_invite,
-                        roomOobData: roomInfo.oob_data,
-                        forceTimeline: roomInfo.forceTimeline,
-                        ready: true,
-                        roomJustCreatedOpts: roomInfo.justCreatedOpts,
-                    },
-                    () => {
-                        this.notifyNewScreen("room/" + presentedId, replaceLast);
-                    },
-                ),
-            ),
-        );
+        // InterCom: the room list marks the room as the room view store changes (see
+        // RoomListViewModel.onRoomViewStoreUpdate), and that is painted before the room is drawn,
+        // which takes frames: the highlight moves under the click at once, and the header and the
+        // timeline then change together. Rooms asked for in the meantime (a key held down) draw
+        // only the last one; any other page first draws the room, so that the order is kept.
+        const view: PendingRoomView = {
+            state: {
+                view: Views.LOGGED_IN,
+                currentRoomId: roomInfo.room_id ?? null,
+                page_type: PageType.RoomView,
+                threepidInvite: roomInfo.threepid_invite,
+                roomOobData: roomInfo.oob_data,
+                forceTimeline: roomInfo.forceTimeline,
+                ready: true,
+                roomJustCreatedOpts: roomInfo.justCreatedOpts,
+            },
+            callback: (): void => {
+                this.notifyNewScreen("room/" + presentedId, replaceLast);
+            },
+        };
+        this.pendingRoomView = view;
+        afterNextPaint(() => {
+            if (this.pendingRoomView !== view) return;
+            this.pendingRoomView = undefined;
+            // drawn in this task, in one go
+            flushSync(() => this.setState(view.state, view.callback));
+        });
+    }
+
+    /**
+     * InterCom: draws the room asked for, if it waits for a paint (see viewRoom), with the page
+     * asked for after it; its screen is told at once, before that page's.
+     */
+    private applyPendingRoomView(): void {
+        const view = this.pendingRoomView;
+        if (!view) return;
+        this.pendingRoomView = undefined;
+        this.setState(view.state);
+        view.callback();
     }
 
     private viewSomethingBehindModal(): void {
@@ -2044,6 +2085,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 subAction: params?.action,
             });
         } else if (ModuleApi.instance.navigation.locationRenderers.get(screen)) {
+            this.applyPendingRoomView();
             this.setState({ page_type: screen });
         } else {
             // Unknown screen requested

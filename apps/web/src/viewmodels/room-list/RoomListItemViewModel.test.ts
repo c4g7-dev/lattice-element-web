@@ -568,11 +568,15 @@ describe("RoomListItemViewModel", () => {
 
             viewModel.onOpenRoom();
 
-            expect(dispatchSpy).toHaveBeenCalledWith({
-                action: Action.ViewRoom,
-                room_id: "!room:server",
-                metricsTrigger: "RoomList",
-            });
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                {
+                    action: Action.ViewRoom,
+                    room_id: "!room:server",
+                    metricsTrigger: "RoomList",
+                },
+                // in the click itself
+                true,
+            );
         });
 
         it("should join a voice channel with the click that opens it", () => {
@@ -583,13 +587,16 @@ describe("RoomListItemViewModel", () => {
 
             viewModel.onOpenRoom();
 
-            expect(dispatchSpy).toHaveBeenCalledWith({
-                action: Action.ViewRoom,
-                room_id: "!room:server",
-                metricsTrigger: "RoomList",
-                view_call: true,
-                skipLobby: true,
-            });
+            expect(dispatchSpy).toHaveBeenCalledWith(
+                {
+                    action: Action.ViewRoom,
+                    room_id: "!room:server",
+                    metricsTrigger: "RoomList",
+                    view_call: true,
+                    skipLobby: true,
+                },
+                true,
+            );
         });
 
         it("should say that a click joins a voice channel, and that the user is in it once connected", () => {
