@@ -1384,6 +1384,15 @@
             "text_channel": "Text channel",
             "voice_channel": "Voice channel"
         },
+        "invites": {
+            "dialog_title": "Invite friends to %(spaceName)s",
+            "join_title": "Join with an invite link",
+            "settings_heading": "Invite links",
+            "settings_tab": "Invites",
+            "turn_off_button": "Turn off",
+            "turn_off_description": "Lattice Server's helper account leaves %(spaceName)s, and every invite link of the space stops working. You can turn them on again later.",
+            "turn_off_title": "Turn off invite links?"
+        },
         "roles": {
             "title": "Roles"
         },
@@ -1428,15 +1437,6 @@
         },
         "whats_new": {
             "title": "What's new in Lattice %(version)s"
-        },
-        "invites": {
-            "dialog_title": "Invite friends to %(spaceName)s",
-            "join_title": "Join with an invite link",
-            "settings_heading": "Invite links",
-            "settings_tab": "Invites",
-            "turn_off_button": "Turn off",
-            "turn_off_description": "Lattice Server's helper account leaves %(spaceName)s, and every invite link of the space stops working. You can turn them on again later.",
-            "turn_off_title": "Turn off invite links?"
         }
     },
     "invite": {

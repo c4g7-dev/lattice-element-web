@@ -122,7 +122,7 @@ export class InvitePeopleViewModel
             working: false,
         });
         this.deps = deps;
-        this.disposables.trackListener(client, RoomStateEvent.Members, this.onMembers);
+        this.disposables.trackListener(client, RoomStateEvent.Members, this.onMembers as (...args: unknown[]) => void);
         this.disposables.track(() => {
             clearTimeout(this.copiedTimer);
             clearTimeout(this.addressCopiedTimer);

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { MatrixError } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 
@@ -30,7 +30,7 @@ describe("JoinInviteViewModel", () => {
     let client: InvitesTestClient;
     let service: FakeInviteService;
     let deps: JoinInviteDeps;
-    let onFinished: ReturnType<typeof vi.fn>;
+    let onFinished: Mock<() => void>;
     let vm: JoinInviteViewModel | undefined;
 
     const open = (initialValue?: string): JoinInviteViewModel => {

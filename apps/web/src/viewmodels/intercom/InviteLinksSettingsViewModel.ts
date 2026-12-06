@@ -74,7 +74,11 @@ export class InviteLinksSettingsViewModel
             turnOff: (client, space, helperId) => turnOffInviteLinks(client, space, helperId),
             ...props.deps,
         };
-        this.disposables.trackListener(props.client, RoomStateEvent.Members, this.onMembers);
+        this.disposables.trackListener(
+            props.client,
+            RoomStateEvent.Members,
+            this.onMembers as (...args: unknown[]) => void,
+        );
         void this.load();
     }
 
