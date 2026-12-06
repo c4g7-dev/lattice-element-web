@@ -441,6 +441,9 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
     // We cache the latest computed e2eStatus per room to show as soon as we switch rooms otherwise defaulting to
     // unencrypted causes a flicker which can yield confusion/concern in a larger room.
     private static e2eStatusCache = new Map<string, E2EStatus>();
+    // InterCom: what the crypto store said the last time about each room being encrypted (see
+    // initialIsRoomEncrypted)
+    private static isRoomEncryptedCache = new Map<string, boolean>();
 
     private readonly askToJoinEnabled: boolean;
     private dispatcherRef?: string;
@@ -783,7 +786,16 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         // the RoomView instance
         if (initial) {
             newState.room = this.context.client!.getRoom(newState.roomId) || undefined;
-            newState.isRoomEncrypted = null;
+            newState.isRoomEncrypted = RoomView.initialIsRoomEncrypted(newState.room);
+            if (newState.isRoomEncrypted && newState.roomId) {
+                newState.e2eStatus = RoomView.e2eStatusCache.get(newState.roomId) ?? E2EStatus.Warning;
+            }
+            // InterCom: a room the crypto store has answered for in this session has its URL previews
+            // (the link cards under the messages) decided at once, rather than added under a timeline
+            // already drawn; the state event says if it has been encrypted since
+            if (newState.roomId && RoomView.isRoomEncryptedCache.has(newState.roomId)) {
+                newState.showUrlPreview = this.getPreviewUrlVisibility(newState.isRoomEncrypted ?? null);
+            }
             if (newState.room) {
                 newState.showApps = this.shouldShowApps(newState.room);
                 this.onRoomLoaded(newState.room);
@@ -838,6 +850,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
         // We don't block the initial setup but we want to make it early to not block the timeline rendering
         const isRoomEncrypted = await this.getIsRoomEncrypted(newState.roomId);
+        if (newState.roomId) RoomView.isRoomEncryptedCache.set(newState.roomId, isRoomEncrypted);
         this.setState({
             isRoomEncrypted,
             ...(isRoomEncrypted &&
@@ -1561,6 +1574,19 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         return room?.currentState.getStateEvents(EventType.RoomTombstone, "") ?? undefined;
     }
 
+    /**
+     * InterCom: whether the room is encrypted, as far as it is known before the crypto store is
+     * asked: a room with the state event is, and so is one the crypto store said was the last
+     * time (encryption is never turned off again). The timeline, the composer and the right panel
+     * wait for an answer (see render), and waiting for the crypto store showed an empty room for
+     * a frame or more on every switch. It is asked all the same and has the last word, and the
+     * URL previews of a room it has not answered for yet wait for its answer as before.
+     */
+    private static initialIsRoomEncrypted(room: Room | undefined): boolean | null {
+        if (!room || room instanceof LocalRoom) return null;
+        return RoomView.isRoomEncryptedCache.get(room.roomId) === true || room.hasEncryptionStateEvent();
+    }
+
     private async getIsRoomEncrypted(roomId = this.state.roomId): Promise<boolean> {
         if (!roomId) return false;
 
@@ -1692,6 +1718,7 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         if (!room || !this.context.client) return;
 
         const isRoomEncrypted = await this.getIsRoomEncrypted(room.roomId);
+        RoomView.isRoomEncryptedCache.set(room.roomId, isRoomEncrypted);
         const newE2EStatus = isRoomEncrypted ? await this.cacheAndGetE2EStatus(room, this.context.client) : null;
 
         this.setState({

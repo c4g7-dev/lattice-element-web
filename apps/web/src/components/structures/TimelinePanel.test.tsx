@@ -615,6 +615,23 @@ describe("TimelinePanel", () => {
         });
     });
 
+    it("draws the newest messages on its first render, without a spinner in between", () => {
+        const [, room, events] = setupTestData();
+        const props = getProps(room, events);
+        // As the real timeline set has it: no timeline for "no event", the live one being meant
+        const live = props.timelineSet.getLiveTimeline();
+        props.timelineSet.getTimelineForEvent = (eventId?: string | null) => (eventId ? live : null);
+
+        const { container } = render(
+            <TimelinePanel {...props} />,
+            clientAndSDKContextRenderOptions(client, sdkContext),
+        );
+
+        // Nothing has been waited for: the messages are there from the first frame
+        expect(container.querySelector(".mx_RoomView_messagePanelSpinner")).toBeNull();
+        expectEvents(container, events);
+    });
+
     it("only re-renders when sync changes forward pagination state", async () => {
         const [client, room, events] = setupTestData();
         let timelinePanel: TimelinePanel | null = null;
