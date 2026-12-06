@@ -103,16 +103,21 @@ export function useMicrophoneLevel(
         let context: AudioContext | undefined;
         let frame = 0;
         const floor = new NoiseFloor();
-        navigator.mediaDevices
-            .getUserMedia({
-                audio: {
-                    ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-                    echoCancellation: true,
-                    noiseSuppression: browserNoiseSuppression,
-                    autoGainControl: false,
-                },
-            })
-            .then((captured) => {
+        // Through a resolved promise, so a getUserMedia that throws or gives nothing (a stubbed one, an odd
+        // browser) only leaves the meter empty instead of breaking the settings
+        Promise.resolve()
+            .then(() =>
+                navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+                        echoCancellation: true,
+                        noiseSuppression: browserNoiseSuppression,
+                        autoGainControl: false,
+                    },
+                }),
+            )
+            .then((captured: MediaStream | undefined) => {
+                if (!captured) return;
                 stream = captured;
                 if (stopped) return;
                 context = new AudioContext();
