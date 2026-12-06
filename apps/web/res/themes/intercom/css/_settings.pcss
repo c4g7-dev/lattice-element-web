@@ -369,3 +369,48 @@ Please see LICENSE files in the repository root for full details.
         padding-inline-start: var(--cpd-space-5x);
     }
 }
+
+/* --- A call's floating window ----------------------------------------------------------- */
+
+/*
+ * Once the layer is in place, a call in its floating window (the picture-in-picture) stays in view
+ * above it, as it did over the popup. The window is part of the app, under the dialogs: the layer is
+ * put under the app instead, and the app is not drawn but for the floating window and its call.
+ * The app is drawn again before the layer goes, so that it shows as the layer fades.
+ */
+:root:has(.mx_SettingsLayer_open) {
+    #mx_Dialog_StaticContainer {
+        position: relative;
+        z-index: -1;
+    }
+
+    /*
+     * Under the page's own box, the layer would not get the pointer: the page lets it through, what
+     * is in the page (the layer, the floating window, menus and dialogs) takes it as before.
+     */
+    body {
+        pointer-events: none;
+    }
+
+    body > * {
+        pointer-events: auto;
+    }
+
+    #matrixchat,
+    #mx_PersistedElement_container {
+        visibility: hidden;
+    }
+
+    .mx_PictureInPictureDragger,
+    .mx_PersistedElement_pip {
+        visibility: visible;
+    }
+}
+
+/*
+ * The floating window rests in a corner, 80 px from the top (PictureInPictureDragger's PADDING): the
+ * close button goes up into the band above it, so that the window does not cover it at the top right.
+ */
+:root:root:has(.mx_PictureInPictureDragger) .mx_SettingsLayer > .mx_Dialog_cancelButton {
+    top: var(--cpd-space-4x);
+}
