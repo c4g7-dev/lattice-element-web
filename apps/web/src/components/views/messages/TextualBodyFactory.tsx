@@ -14,7 +14,6 @@ import {
     TextualBodyView,
     type TextualBodyContentElement,
     useCreateAutoDisposedViewModel,
-    MediaPreviewGroupPreview,
     useViewModel,
     linkIcon,
     type MediaPreviewGroupEntry,
@@ -42,6 +41,7 @@ import { MediaPreviewGroupViewModel } from "../../../viewmodels/message-body/Med
 import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 import { EditMessageComposerWrapper } from "../rooms/EditMessageComposerWrapper";
 import { ModuleApi } from "../../../modules/Api";
+import { LinkCardsBody } from "../../../intercom/embeds/LinkCardsBody";
 
 const logger = rootLogger.getChild("TextualBodyFactory");
 
@@ -71,14 +71,13 @@ export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
     const stripReply = !props.mxEvent.replacingEvent() && !!getParentEventId(props.mxEvent);
     const contentRef = useRef<TextualBodyContentElement>(null);
 
-    const urlPreviewBundleEnabled = useSettingValue("feature_msc4095_url_preview_bundle");
     const e2eeBundledUrlPreviewsOnly = useSettingValue("urlPreviewsEnabled_e2ee_bundled_only");
 
-    let urlPreviewKind: UrlPreviewKind;
-
-    if (urlPreviewBundleEnabled)
-        urlPreviewKind = roomContext.isRoomEncrypted && e2eeBundledUrlPreviewsOnly ? "bundledonly" : "preferbundled";
-    else urlPreviewKind = "fetchonly";
+    // Lattice: the previews a message came with are read whether or not this device sends its own,
+    // and an encrypted message (by itself, or in a room known to be encrypted) uses only those
+    // while the user wants it so, as by default
+    const isEncrypted = props.mxEvent.isEncrypted() || !!roomContext.isRoomEncrypted;
+    const urlPreviewKind: UrlPreviewKind = isEncrypted && e2eeBundledUrlPreviewsOnly ? "bundledonly" : "preferbundled";
 
     const textualBodyVm = useCreateAutoDisposedViewModel(
         () =>
@@ -322,7 +321,15 @@ export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
             vm={textualBodyVm}
             body={<EventContentBodyView vm={eventContentBodyVm} as={willHaveWrapper ? "span" : "div"} />}
             bodyRef={contentRef}
-            urlPreviews={<MediaPreviewGroupPreview vm={mediaPreviewVm} className="mx_TextualBody_urlPreviews" />}
+            urlPreviews={
+                // Lattice: Discord-like cards, with videos that play (upstream: `MediaPreviewGroupPreview`)
+                <LinkCardsBody
+                    previews={urlPreviewVm}
+                    mxEvent={props.mxEvent}
+                    visible={props.showUrlPreview ?? false}
+                    className="mx_TextualBody_urlPreviews"
+                />
+            }
             className={getTextualBodyClassName(content.msgtype as MsgType | undefined)}
         />
     );

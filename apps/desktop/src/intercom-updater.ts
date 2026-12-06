@@ -10,8 +10,8 @@ Please see LICENSE files in the repository root for full details.
  *
  * A check asks the GitHub API for the newest releases (a short list, with the ETag of the last
  * answer, so that "nothing new" is one small request; see intercom-updater-check.ts), picks the
- * newest desktop one (tags `v<Element version>-intercom.<n>`; the Android releases of the same
- * repository are passed over), downloads this platform's file and checks it against the release's
+ * newest desktop one (tags `v<Element version>-lattice.<n>`, up to 1.12.36-intercom.20
+ * `-intercom.<n>`; the Android releases of the same repository are passed over), downloads this platform's file and checks it against the release's
  * SHA256SUMS. Then the window is told, and the user decides when to restart:
  *
  *  - Linux (unpacked tar.gz): the archive is unpacked beside the install directory; on restart

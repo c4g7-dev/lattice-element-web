@@ -20,6 +20,7 @@ import {
     findSha256,
     type GithubRelease,
     isReleaseUrl,
+    isSameRelease,
     UPDATE_REPOS,
     versionOfDownload,
     looksLikeInstall,
@@ -31,6 +32,7 @@ import {
     stagingDirFor,
     swapInstallDir,
     verifyDownload,
+    VERSION_LABEL,
 } from "./intercom-updater-core.js";
 
 const BASE = "https://github.com/c4g7-dev/Lattice/releases";
@@ -48,16 +50,34 @@ function release(tag: string, files?: string[], extra: Partial<GithubRelease> = 
 
 describe("parseIntercomVersion", () => {
     it("reads versions and desktop tags", () => {
-        expect(parseIntercomVersion("1.12.35-intercom.5")).toEqual({ base: [1, 12, 35], revision: 5 });
-        expect(parseIntercomVersion("v1.12.35-intercom.12")).toEqual({ base: [1, 12, 35], revision: 12 });
+        expect(parseIntercomVersion("1.12.35-intercom.5")).toEqual({ base: [1, 12, 35], revision: 5, label: "intercom" });
+        expect(parseIntercomVersion("v1.12.35-intercom.12")).toEqual({
+            base: [1, 12, 35],
+            revision: 12,
+            label: "intercom",
+        });
     });
 
-    it.each(["android-v26.11.1-intercom.2", "1.12.35", "v1.12.35-intercom", "1.12.35-intercom.x", "", undefined])(
-        "takes %s for nothing",
-        (text) => {
-            expect(parseIntercomVersion(text)).toBeUndefined();
-        },
-    );
+    it("reads the label lattice, which the releases have from 1.12.36-lattice.21 on", () => {
+        expect(VERSION_LABEL).toBe("lattice");
+        expect(parseIntercomVersion("1.12.36-lattice.21")).toEqual({ base: [1, 12, 36], revision: 21, label: "lattice" });
+        expect(parseIntercomVersion("v1.13.0-lattice.1")).toEqual({ base: [1, 13, 0], revision: 1, label: "lattice" });
+    });
+
+    it.each([
+        "android-v26.11.1-intercom.2",
+        "android-v26.11.1-lattice.21",
+        "1.12.35",
+        "v1.12.35-intercom",
+        "1.12.35-intercom.x",
+        "1.12.36-Lattice.21",
+        "1.12.36-element.21",
+        "1.12.36-lattice-21",
+        "",
+        undefined,
+    ])("takes %s for nothing", (text) => {
+        expect(parseIntercomVersion(text)).toBeUndefined();
+    });
 });
 
 describe("compareIntercomVersions", () => {
@@ -80,6 +100,43 @@ describe("compareIntercomVersions", () => {
                 expect(Math.sign(result)).toBe(Math.sign(i - j));
             }
         }
+    });
+
+    // The revision first: a bridge (1.12.36-intercom.22) holds the files of the release of its
+    // revision (1.12.36-lattice.22), newer than 1.12.36-lattice.21. At the same revision lattice is
+    // above intercom, as semver puts them ("intercom" < "lattice"); semver agrees on every pair but
+    // a bridge and an older release labelled lattice, which it would put the other way round.
+    const across = [
+        "1.12.36-intercom.19",
+        "1.12.36-intercom.20",
+        "1.12.36-intercom.21",
+        "1.12.36-lattice.21",
+        "1.12.36-intercom.22",
+        "1.12.36-lattice.22",
+        "1.12.36-lattice.100",
+        "1.12.37-intercom.1",
+        "1.12.37-lattice.1",
+        "1.13.0-lattice.1",
+    ];
+
+    it("goes on across the change of label: the revision first, then lattice above intercom", () => {
+        for (let i = 0; i < across.length; i++) {
+            for (let j = 0; j < across.length; j++) {
+                const result = compareIntercomVersions(
+                    parseIntercomVersion(across[i])!,
+                    parseIntercomVersion(across[j])!,
+                );
+                expect(Math.sign(result)).toBe(Math.sign(i - j));
+            }
+        }
+    });
+
+    it("knows a bridge for the same release as the one it leads to", () => {
+        const v = (text: string) => parseIntercomVersion(text)!;
+        expect(isSameRelease(v("1.12.36-intercom.21"), v("1.12.36-lattice.21"))).toBe(true);
+        expect(isSameRelease(v("1.12.36-lattice.21"), v("v1.12.36-lattice.21"))).toBe(true);
+        expect(isSameRelease(v("1.12.36-intercom.20"), v("1.12.36-lattice.21"))).toBe(false);
+        expect(isSameRelease(v("1.12.35-lattice.21"), v("1.12.36-lattice.21"))).toBe(false);
     });
 });
 
@@ -244,6 +301,144 @@ describe("the rename to Lattice", () => {
         expect(versionOfDownload(`Lattice-Setup-${version}-x64.exe`)).toBe(version);
         expect(versionOfDownload(`InterCom-Setup-${version}-x64.exe`)).toBe(version);
         expect(versionOfDownload("notes.txt")).toBeUndefined();
+    });
+});
+
+describe("the label lattice (from 1.12.36-lattice.21 on)", () => {
+    const names = (version: string, prefix = "Lattice"): string[] => [
+        `${prefix}-${version}-linux-x64.tar.gz`,
+        `${prefix}-Setup-${version}-x64.exe`,
+    ];
+    /** A release as tools/release.sh publishes it: the files under the app's name alone */
+    const lattice = (version: string): GithubRelease => release(`v${version}`, [...names(version), "SHA256SUMS"]);
+    /** The bridge of a release: its files under the tag of the same revision labelled intercom */
+    const bridge = (version: string): GithubRelease =>
+        release(`v${version}`, [...names(version), "SHA256SUMS"], { body: "**This is Lattice …**" });
+    /** A release up to 1.12.36-intercom.20: the files under both names */
+    const intercom = (version: string): GithubRelease =>
+        release(`v${version}`, [...names(version, "InterCom"), ...names(version), "SHA256SUMS"]);
+
+    it("takes a release labelled lattice, and its file under the app's name", () => {
+        const releases = [intercom("1.12.36-intercom.20"), lattice("1.12.36-lattice.21")];
+        expect(selectUpdate(releases, "1.12.36-intercom.20", "linux", "x64")).toEqual({
+            version: "1.12.36-lattice.21",
+            releaseUrl: `${BASE}/tag/v1.12.36-lattice.21`,
+            asset: {
+                name: "Lattice-1.12.36-lattice.21-linux-x64.tar.gz",
+                url: `${BASE}/download/v1.12.36-lattice.21/Lattice-1.12.36-lattice.21-linux-x64.tar.gz`,
+                size: 1,
+            },
+            sumsUrl: `${BASE}/download/v1.12.36-lattice.21/SHA256SUMS`,
+        });
+        expect(selectUpdate(releases, "1.12.36-intercom.20", "win32", "x64")?.asset?.name).toBe(
+            "Lattice-Setup-1.12.36-lattice.21-x64.exe",
+        );
+        // A file under the old name is taken too, where a release has no other
+        const oldNames = release("v1.12.36-lattice.21", [...names("1.12.36-lattice.21", "InterCom"), "SHA256SUMS"]);
+        expect(selectUpdate([oldNames], "1.12.36-intercom.20", "linux", "x64")?.asset?.name).toBe(
+            "InterCom-1.12.36-lattice.21-linux-x64.tar.gz",
+        );
+    });
+
+    it("takes the release, not its bridge, whatever the order of the list", () => {
+        const list = [
+            bridge("1.12.36-intercom.21"),
+            lattice("1.12.36-lattice.21"),
+            intercom("1.12.36-intercom.20"),
+            release("android-v26.11.1-lattice.21", ["Lattice-Android-26.11.1-lattice.21-arm64-v8a.apk"]),
+        ];
+        for (const releases of [list, [...list].reverse()]) {
+            const found = selectUpdate(releases, "1.12.36-intercom.19", "linux", "x64");
+            expect(found?.version).toBe("1.12.36-lattice.21");
+            expect(found?.asset?.name).toBe("Lattice-1.12.36-lattice.21-linux-x64.tar.gz");
+        }
+    });
+
+    it("offers neither a release nor its bridge to the release itself", () => {
+        const releases = [lattice("1.12.36-lattice.21"), bridge("1.12.36-intercom.21"), intercom("1.12.36-intercom.20")];
+        expect(selectUpdate(releases, "1.12.36-lattice.21", "linux", "x64")).toBeUndefined();
+        // Nor to a newer one
+        expect(selectUpdate(releases, "1.12.36-lattice.22", "linux", "x64")).toBeUndefined();
+    });
+
+    it("takes the newest release of a mixed list", () => {
+        const releases = [
+            bridge("1.12.36-intercom.22"),
+            lattice("1.12.36-lattice.21"),
+            lattice("1.12.36-lattice.22"),
+            bridge("1.12.36-intercom.21"),
+            intercom("1.12.36-intercom.20"),
+        ];
+        for (const running of ["1.12.36-intercom.20", "1.12.36-lattice.21", "1.12.36-intercom.21"]) {
+            expect(selectUpdate(releases, running, "linux", "x64")?.version).toBe("1.12.36-lattice.22");
+        }
+        // A new Element version starts the revision again, under either label
+        const next = [...releases, lattice("1.12.37-lattice.1")];
+        expect(selectUpdate(next, "1.12.36-lattice.22", "win32", "x64")?.asset?.name).toBe(
+            "Lattice-Setup-1.12.37-lattice.1-x64.exe",
+        );
+    });
+
+    it("finds a bridge where it is the newest release there is", () => {
+        // The release itself not seen yet: the bridge holds the same files
+        const releases = [bridge("1.12.36-intercom.21"), intercom("1.12.36-intercom.20")];
+        expect(selectUpdate(releases, "1.12.36-intercom.20", "linux", "x64")?.asset?.name).toBe(
+            "Lattice-1.12.36-intercom.21-linux-x64.tar.gz",
+        );
+    });
+
+    it("reads the version of a download of either label", () => {
+        expect(versionOfDownload("Lattice-1.12.36-lattice.21-linux-x64.tar.gz")).toBe("1.12.36-lattice.21");
+        expect(versionOfDownload("Lattice-Setup-1.12.36-lattice.21-x64.exe.part")).toBe("1.12.36-lattice.21");
+        expect(versionOfDownload("Lattice-Setup-1.12.36-intercom.21-x64.exe")).toBe("1.12.36-intercom.21");
+    });
+
+    /**
+     * What an install from 1.12.35-intercom.15 to 1.12.36-intercom.20 does with a list, which it
+     * does and will do whatever this version does: only tags `v<x.y.z>-intercom.<n>`, ordered by
+     * the Element version and the revision, and the file `Lattice-<tag's version>-…`, else
+     * `InterCom-…`, below either name of the repository (intercom-updater-core.ts of those versions).
+     */
+    function selectedByIntercom20(releases: GithubRelease[], current: string): string | undefined {
+        const parse = (text: string): number[] | undefined =>
+            /^v?(\d+)\.(\d+)\.(\d+)-intercom\.(\d+)$/.exec(text)?.slice(1).map(Number);
+        const newer = (a: number[], b: number[]): boolean => {
+            const i = a.findIndex((part, k) => part !== b[k]);
+            return i >= 0 && a[i] > b[i];
+        };
+        const running = parse(current)!;
+        let best: { release: GithubRelease; version: number[] } | undefined;
+        for (const r of releases) {
+            if (r.draft || r.prerelease || !r.tag_name.startsWith("v")) continue;
+            const version = parse(r.tag_name);
+            if (!version || !newer(version, running)) continue;
+            if (!best || newer(version, best.version)) best = { release: r, version };
+        }
+        if (!best) return undefined;
+        const v = best.release.tag_name.slice(1);
+        const assets = (best.release.assets ?? []).filter((a) =>
+            ["c4g7-dev/InterCom", "c4g7-dev/Lattice"].some((repo) =>
+                a.browser_download_url.startsWith(`https://github.com/${repo}/releases/`),
+            ),
+        );
+        const asset = [`Lattice-${v}-linux-x64.tar.gz`, `InterCom-${v}-linux-x64.tar.gz`]
+            .map((name) => assets.find((a) => a.name === name))
+            .find(Boolean);
+        return asset && assets.some((a) => a.name === "SHA256SUMS") ? asset.name : undefined;
+    }
+
+    it("leaves the installs up to 1.12.36-intercom.20 the bridge, which they take", () => {
+        const releases = [
+            bridge("1.12.36-intercom.21"),
+            lattice("1.12.36-lattice.21"),
+            intercom("1.12.36-intercom.20"),
+            intercom("1.12.36-intercom.19"),
+        ];
+        for (const running of ["1.12.35-intercom.15", "1.12.35-intercom.18", "1.12.36-intercom.19", "1.12.36-intercom.20"]) {
+            expect(selectedByIntercom20(releases, running)).toBe("Lattice-1.12.36-intercom.21-linux-x64.tar.gz");
+        }
+        // Without a bridge they would see nothing newer than .20
+        expect(selectedByIntercom20([lattice("1.12.36-lattice.21"), intercom("1.12.36-intercom.20")], "1.12.36-intercom.20")).toBeUndefined();
     });
 });
 

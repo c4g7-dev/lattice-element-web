@@ -18,6 +18,8 @@ import {
 
 import { _t, _td } from "../../../languageHandler";
 import BaseDialog from "./BaseDialog";
+import { SETTINGS_LAYER_ICONS_ONLY_BELOW, useSettingsLayer } from "../../../intercom/settings/SettingsLayer";
+import { roomSettingsHeading } from "../../../intercom/settings/SettingsMenuHeadings";
 import defaultDispatcher from "../../../dispatcher/dispatcher";
 import { useDispatcher } from "../../../hooks/useDispatcher";
 import TabbedView, { Tab } from "../../structures/TabbedView";
@@ -106,17 +108,26 @@ const SpaceSettingsDialog: React.FC<IProps> = ({ matrixClient: cli, space, onFin
     }, [cli, space, onFinished]);
 
     const [activeTabId, setActiveTabId] = React.useState(SpaceSettingsTab.General);
+    // Lattice: the whole window, the menu down the side under the space's name
+    const layer = useSettingsLayer(onFinished);
+    const tabHeading = useMemo(() => roomSettingsHeading(space), [space]);
 
     return (
         <BaseDialog
             title={_t("space_settings|title", { spaceName: space.name || _t("common|unnamed_space") })}
-            className="mx_SpaceSettingsDialog"
+            className={`mx_SpaceSettingsDialog ${layer.className}`}
             contentId="mx_SpaceSettingsDialog"
-            onFinished={onFinished}
+            onFinished={layer.close}
             fixedWidth={false}
         >
             <div className="mx_SpaceSettingsDialog_content" id="mx_SpaceSettingsDialog">
-                <TabbedView tabs={tabs} activeTabId={activeTabId} onChange={setActiveTabId} />
+                <TabbedView
+                    tabs={tabs}
+                    activeTabId={activeTabId}
+                    onChange={setActiveTabId}
+                    tabHeading={tabHeading}
+                    labelsHiddenBelow={SETTINGS_LAYER_ICONS_ONLY_BELOW}
+                />
             </div>
         </BaseDialog>
     );

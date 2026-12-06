@@ -88,6 +88,70 @@ describe("selectNotes", () => {
     });
 });
 
+describe("the label lattice (from 1.12.36-lattice.21 on)", () => {
+    const tagged = (version: string, body: string): GithubRelease => ({
+        tag_name: `v${version}`,
+        html_url: `${PAGE}/tag/v${version}`,
+        body,
+    });
+    /** As GitHub lists them after 1.12.36-lattice.22, each release with its bridge */
+    const LISTED: GithubRelease[] = [
+        tagged("1.12.36-intercom.22", "**This is Lattice 1.12.36-lattice.22** …"),
+        tagged("1.12.36-lattice.22", "- Notes of lattice.22"),
+        tagged("1.12.36-intercom.21", "**This is Lattice 1.12.36-lattice.21** …"),
+        tagged("1.12.36-lattice.21", "- Notes of lattice.21"),
+        tagged("1.12.36-intercom.20", "- Notes of .20"),
+        tagged("1.12.36-intercom.19", "- Notes of .19"),
+    ];
+
+    it("gives each release once, a release and not its bridge, across both labels", () => {
+        expect(selectNotes(LISTED, "1.12.36-intercom.19", "1.12.36-lattice.22").map((n) => n.version)).toEqual([
+            "1.12.36-lattice.22",
+            "1.12.36-lattice.21",
+            "1.12.36-intercom.20",
+        ]);
+        expect(selectNotes(LISTED, "1.12.36-lattice.21", "1.12.36-lattice.22").map((n) => n.body)).toEqual([
+            "- Notes of lattice.22",
+        ]);
+        // In whatever order they come
+        expect(
+            selectNotes([...LISTED].reverse(), "1.12.36-intercom.20", "1.12.36-lattice.22").map((n) => n.version),
+        ).toEqual(["1.12.36-lattice.22", "1.12.36-lattice.21"]);
+    });
+
+    it("shows what is new after an update through a bridge, as the release's own notes", () => {
+        const decision = whatsNew({
+            current: "1.12.36-lattice.21",
+            lastSeen: "1.12.36-intercom.19",
+            enabled: true,
+            profileUsedBefore: true,
+            releases: LISTED.slice(2),
+        });
+        expect(decision.notes.map((n) => [n.version, n.body])).toEqual([
+            ["1.12.36-lattice.21", "- Notes of lattice.21"],
+            ["1.12.36-intercom.20", "- Notes of .20"],
+        ]);
+    });
+
+    it("waits for the release's own notes where only its bridge was seen", () => {
+        const onlyBridge = [LISTED[2], LISTED[4]];
+        const input = { current: "1.12.36-lattice.21", enabled: true, profileUsedBefore: true, releases: onlyBridge };
+        expect(whatsNew({ ...input, lastSeen: "1.12.36-intercom.20" })).toEqual({ notes: [] });
+        expect(whatsNew({ ...input, lastSeen: undefined })).toEqual({ notes: [] });
+    });
+
+    it("takes a release and its bridge for one release once it is seen", () => {
+        const input = { current: "1.12.36-lattice.21", enabled: true, profileUsedBefore: true, releases: LISTED };
+        expect(whatsNew({ ...input, lastSeen: "1.12.36-lattice.21" })).toEqual({ notes: [] });
+        expect(whatsNew({ ...input, lastSeen: "1.12.36-intercom.21" })).toEqual({ notes: [] });
+        // Back from lattice.22 to lattice.21: nothing, and remembered
+        expect(whatsNew({ ...input, lastSeen: "1.12.36-lattice.22" })).toEqual({
+            notes: [],
+            markSeen: "1.12.36-lattice.21",
+        });
+    });
+});
+
 describe("whatsNew", () => {
     const base = { current: v(13), enabled: true, profileUsedBefore: true, releases: RELEASES };
 

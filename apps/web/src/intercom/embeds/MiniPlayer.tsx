@@ -1,0 +1,222 @@
+/*
+Copyright 2026 InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+import React, { type JSX, type RefObject, useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useCreateAutoDisposedViewModel, VideoMiniPlayerView } from "@element-hq/web-shared-components";
+
+import PersistedElement from "../../components/views/elements/PersistedElement";
+import { type CreatePipChildren } from "../../components/structures/PictureInPictureDragger";
+import { VideoMiniPlayerViewModel } from "../../viewmodels/intercom/VideoMiniPlayerViewModel";
+import { MiniPlayerStore, type MiniPlayerState } from "./MiniPlayerStore";
+
+/**
+ * The player of the video that plays (see {@link MiniPlayerStore}), and the places it is shown in:
+ * its card, or the mini player's window in the corner, where the call's floating window is too.
+ *
+ * The player is one `PersistedElement` tree, drawn over whichever place holds it: an iframe moved
+ * in the page loads again, so it never moves, it is only drawn somewhere else.
+ */
+
+/** The persisted tree of the video that plays: one at a time. */
+export const VIDEO_PERSIST_KEY = "lattice_video";
+
+/** In the window: over the floating windows' frame, as the call in its floating window is. */
+const WINDOW_Z_INDEX = 101;
+
+/** The visible shares of a card's anchor that are told to the store. */
+const THRESHOLDS = [0, 0.1, 0.25, 0.4, 0.6, 0.8, 1];
+
+/** Where the video plays, and what. */
+export function useMiniPlayer(store = MiniPlayerStore.instance): MiniPlayerState {
+    return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+/** The nearest ancestor that scrolls up and down: the timeline, for a card. */
+export function scrollParent(element: HTMLElement): HTMLElement | null {
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        const { overflowY } = getComputedStyle(parent);
+        if (overflowY === "auto" || overflowY === "scroll") return parent;
+    }
+    return null;
+}
+
+/**
+ * The part of `rect` that `viewport` hides, as a CSS `clip-path`; null when none of it is hidden.
+ */
+export function clipOutside(rect: DOMRect, viewport: DOMRect): string | null {
+    const top = Math.max(0, viewport.top - rect.top);
+    const right = Math.max(0, rect.right - viewport.right);
+    const bottom = Math.max(0, rect.bottom - viewport.bottom);
+    const left = Math.max(0, viewport.left - rect.left);
+    if (!top && !right && !bottom && !left) return null;
+    return `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+}
+
+/** The player itself, in the persisted tree. */
+function PlayingVideo(): JSX.Element | null {
+    const store = MiniPlayerStore.instance;
+    const { video } = useMiniPlayer(store);
+    const setFrame = useCallback((element: HTMLDivElement | null) => store.setFrame(element), [store]);
+    const setMedia = useCallback(
+        (element: HTMLIFrameElement | HTMLVideoElement | null) => store.setMedia(element),
+        [store],
+    );
+    if (!video) return null;
+
+    return (
+        <div ref={setFrame} className="mx_IntercomVideo">
+            {video.frame ? (
+                <iframe
+                    key={video.key}
+                    ref={setMedia}
+                    className="mx_IntercomVideo_media"
+                    src={video.src}
+                    title={video.title}
+                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    // The page itself sends no Referer; YouTube's player wants one (see intercom-embed-referer.ts
+                    // in the desktop app for the packaged app's own origin)
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    // The player is another site's, so its own origin is what it needs; the sandbox
+                    // still keeps it from navigating the app or opening anything but popups
+                    // oxlint-disable-next-line react/iframe-missing-sandbox
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
+                />
+            ) : (
+                <video
+                    key={video.key}
+                    ref={setMedia}
+                    className="mx_IntercomVideo_media"
+                    src={video.src}
+                    title={video.title}
+                    controls
+                    controlsList="nodownload"
+                    autoPlay
+                    playsInline
+                    onLoadedMetadata={(event) => {
+                        if (video.startAt) event.currentTarget.currentTime = video.startAt;
+                    }}
+                    onPlay={() => store.setPaused(false)}
+                    onPause={() => store.setPaused(true)}
+                />
+            )}
+        </div>
+    );
+}
+
+interface PersistedVideoProps {
+    /** The place the player is drawn over */
+    slot: RefObject<HTMLDivElement | null>;
+    zIndex?: number;
+    /** Whether to cut the player to what the timeline shows of the place (in a card) */
+    clip: boolean;
+}
+
+/**
+ * Draws the player over its place, and follows the place as it moves: the timeline scrolls, the
+ * window is dragged. Its position is read once a frame, and the player moved when it changed.
+ */
+function PersistedVideo({ slot, zIndex, clip }: PersistedVideoProps): JSX.Element {
+    const moveRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        const store = MiniPlayerStore.instance;
+        const scroller = clip && slot.current ? scrollParent(slot.current) : null;
+        let frame = 0;
+        let last = "";
+        const follow = (): void => {
+            frame = requestAnimationFrame(follow);
+            const place = slot.current;
+            if (!place) return;
+            const rect = place.getBoundingClientRect();
+            const cut = scroller ? clipOutside(rect, scroller.getBoundingClientRect()) : null;
+            const now = `${rect.left} ${rect.top} ${rect.width} ${rect.height} ${cut}`;
+            if (now === last) return;
+            last = now;
+            moveRef.current?.();
+            store.setClip(cut);
+        };
+        follow();
+        return () => {
+            cancelAnimationFrame(frame);
+            store.setClip(null);
+        };
+    }, [slot, clip]);
+
+    return (
+        <PersistedElement persistKey={VIDEO_PERSIST_KEY} zIndex={zIndex} moveRef={moveRef}>
+            <PlayingVideo />
+        </PersistedElement>
+    );
+}
+
+/**
+ * The place of a video in its card (or in an uploaded video's box): it tells the store how much
+ * of it is in view of the timeline, and the player is drawn over it while it is the store's host.
+ */
+export function CardVideoSlot({ videoKey }: { videoKey: string }): JSX.Element {
+    const store = MiniPlayerStore.instance;
+    const anchorId = useId();
+    const ref = useRef<HTMLDivElement>(null);
+    const { host, video } = useMiniPlayer(store);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const entry = entries[entries.length - 1];
+                store.setAnchor(anchorId, videoKey, entry.isIntersecting ? entry.intersectionRatio : 0);
+            },
+            { root: scrollParent(element), threshold: THRESHOLDS },
+        );
+        observer.observe(element);
+        return () => {
+            observer.disconnect();
+            store.removeAnchor(anchorId);
+        };
+    }, [store, anchorId, videoKey]);
+
+    return (
+        <div ref={ref} className="mx_IntercomVideoSlot">
+            {host === anchorId && video?.key === videoKey && <PersistedVideo slot={ref} clip />}
+        </div>
+    );
+}
+
+/** The window's screen: the player is drawn over it while the video is out of its card. */
+function WindowVideoSlot(): JSX.Element {
+    const ref = useRef<HTMLDivElement>(null);
+    return (
+        <div ref={ref} className="mx_IntercomVideoSlot">
+            <PersistedVideo slot={ref} zIndex={WINDOW_Z_INDEX} clip={false} />
+        </div>
+    );
+}
+
+/** The mini player's window. */
+function MiniPlayerWindow({ onStartMoving }: { onStartMoving: (event: React.MouseEvent) => void }): JSX.Element {
+    const vm = useCreateAutoDisposedViewModel(() => new VideoMiniPlayerViewModel({}));
+    return (
+        <VideoMiniPlayerView vm={vm} onStartMoving={onStartMoving}>
+            <WindowVideoSlot />
+        </VideoMiniPlayerView>
+    );
+}
+
+const createMiniPlayerWindow: CreatePipChildren = ({ onStartMoving }) => (
+    <MiniPlayerWindow key="lattice-video" onStartMoving={onStartMoving} />
+);
+
+/**
+ * For `PipContainer`: the mini player's window while a video plays out of its card, stacked with
+ * the call's floating window (if any) in the same frame, so the two never overlap.
+ */
+export function useMiniPlayerWindow(): CreatePipChildren | null {
+    const { video, place } = useMiniPlayer();
+    return video && place === "window" ? createMiniPlayerWindow : null;
+}

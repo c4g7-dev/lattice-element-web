@@ -23,7 +23,7 @@ interface BuildConfig {
     // Subject name of the code signing cert used for Windows packages, if signed
     // used as a basis for the Tray GUID which must be rolled if the certificate changes.
     windowsCertSubjectName: string | undefined;
-    // InterCom: the InterCom release this build is, e.g. "1.12.35-intercom.5". Written into
+    // InterCom: the release this build is, e.g. "1.12.36-lattice.21". Written into
     // package.json when a release is packaged (INTERCOM_VERSION); absent from any other build.
     intercomVersion: string | undefined;
     // Lattice: the name people see. Not Electron's `app.getName()` at the start, which stays what

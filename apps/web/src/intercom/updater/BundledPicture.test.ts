@@ -36,6 +36,8 @@ describe("pictureOf", () => {
         expect(pictureOf({ version: V20, body }, undefined)).toBeUndefined();
         // Another release's: one that was skipped, or an update that is offered
         expect(pictureOf({ version: "1.12.36-intercom.21", body }, bundled)).toBeUndefined();
+        // Nor the same revision under the other label: the picture is that of the version the app was built as
+        expect(pictureOf({ version: "1.12.36-lattice.20", body }, bundled)).toBeUndefined();
         // Another file than the one the notes name first
         expect(
             pictureOf({ version: V20, body: notes(`${RAW}/v${V20}/docs/images/other.png`) }, bundled),
@@ -50,6 +52,11 @@ describe("pictureOf", () => {
 describe("readBundledPicture", () => {
     it("takes the note as the build writes it, and nothing else", () => {
         expect(readBundledPicture({ version: V20, file: "roles.png" })).toEqual({ version: V20, file: "roles.png" });
+        // The label of the versions from 1.12.36-lattice.21 on
+        expect(readBundledPicture({ version: "1.12.36-lattice.21", file: "roles.png" })).toEqual({
+            version: "1.12.36-lattice.21",
+            file: "roles.png",
+        });
         for (const note of [
             undefined,
             null,
@@ -57,6 +64,7 @@ describe("readBundledPicture", () => {
             {},
             { version: V20 },
             { version: "20", file: "roles.png" },
+            { version: "1.12.36-element.21", file: "roles.png" },
             { version: V20, file: "../config.json" },
             { version: V20, file: "sub/roles.png" },
             { version: V20, file: "roles.svg" },

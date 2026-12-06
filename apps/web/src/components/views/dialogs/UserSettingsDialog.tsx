@@ -38,6 +38,8 @@ import VoiceUserSettingsTab from "../settings/tabs/user/VoiceUserSettingsTab";
 import DownloadIcon from "@vector-im/compound-design-tokens/assets/web/icons/download";
 
 import { IntercomUserSettingsTab } from "../../../intercom/updater/IntercomUserSettingsTab";
+import { SETTINGS_LAYER_ICONS_ONLY_BELOW, useSettingsLayer } from "../../../intercom/settings/SettingsLayer";
+import { userSettingsHeading } from "../../../intercom/settings/SettingsMenuHeadings";
 import HelpUserSettingsTab from "../settings/tabs/user/HelpUserSettingsTab";
 import MjolnirUserSettingsTab from "../settings/tabs/user/MjolnirUserSettingsTab";
 import { UIFeature } from "../../../settings/UIFeature";
@@ -251,10 +253,6 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
                 ),
             );
         }
-        // InterCom: its own tab, for now with the updates
-        tabs.push(
-            new Tab(UserTab.Intercom, _td("intercom|settings|title"), <DownloadIcon />, <IntercomUserSettingsTab />),
-        );
         tabs.push(
             new Tab(
                 UserTab.Help,
@@ -263,6 +261,10 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
                 <HelpUserSettingsTab moduleApi={ModuleApi.instance} />,
                 "UserSettingsHelpAbout",
             ),
+        );
+        // InterCom: its own tab, for now with the updates; last, in a group of its own
+        tabs.push(
+            new Tab(UserTab.Intercom, _td("intercom|settings|title"), <DownloadIcon />, <IntercomUserSettingsTab />),
         );
 
         return tabs as NonEmptyArray<Tab<UserTab>>;
@@ -278,6 +280,8 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
     };
 
     const [activeToast, toastRack] = useActiveToast();
+    // Lattice: the whole window, the menu down the side
+    const layer = useSettingsLayer(props.onFinished);
 
     return (
         // XXX: SDKContext is provided within the LoggedInView subtree.
@@ -286,9 +290,9 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
         <SDKContext.Provider value={props.sdkContext}>
             <ToastContext.Provider value={toastRack}>
                 <BaseDialog
-                    className="mx_UserSettingsDialog"
+                    className={`mx_UserSettingsDialog ${layer.className}`}
                     hasCancel={true}
-                    onFinished={props.onFinished}
+                    onFinished={layer.close}
                     title={titleForTabID(activeTabId)}
                     titleClass="mx_UserSettingsDialog_title"
                 >
@@ -298,7 +302,9 @@ export default function UserSettingsDialog(props: IProps): JSX.Element {
                             activeTabId={activeTabId}
                             screenName="UserSettings"
                             onChange={setActiveTabId}
-                            responsive={true}
+                            tabHeading={userSettingsHeading}
+                            panelTitle={true}
+                            labelsHiddenBelow={SETTINGS_LAYER_ICONS_ONLY_BELOW}
                         />
                     </div>
                     <div className="mx_SettingsDialog_toastContainer">

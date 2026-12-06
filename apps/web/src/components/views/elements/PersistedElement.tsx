@@ -37,6 +37,12 @@ export const OVERLAY_PERSISTED_Z_INDEX = 200;
 /** InterCom: the class of a persisted element while it has the whole window. */
 export const OVERLAY_PERSISTED_CLASS = "mx_PersistedElement_overlay";
 
+/**
+ * Lattice: the class of a persisted element shown in the floating picture-in-picture, which stays in
+ * view above the full-window settings (res/themes/intercom/css/_settings.pcss).
+ */
+export const PIP_PERSISTED_CLASS = "mx_PersistedElement_pip";
+
 // Shamelessly ripped off Modal.js.  There's probably a better way
 // of doing reusable widgets like dialog boxes & menus where we go and
 // pass in a custom control as the actual body.
@@ -440,6 +446,7 @@ export default class PersistedElement extends React.Component<IProps> {
             });
             return;
         }
+        child.classList.toggle(PIP_PERSISTED_CLASS, !!parent?.closest(".mx_PictureInPictureDragger"));
         const overlay = PersistedElement.overlaid.has(persistKey);
         child.classList.toggle(OVERLAY_PERSISTED_CLASS, overlay);
         if (overlay) {

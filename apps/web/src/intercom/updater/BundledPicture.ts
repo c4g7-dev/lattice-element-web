@@ -18,7 +18,7 @@ import { firstNotesPicture, notesPictureFile } from "@element-hq/web-shared-comp
  * has no picture, and the dialog shows a band with Lattice's mark instead.
  */
 export interface BundledPicture {
-    /** e.g. `1.12.36-intercom.20` */
+    /** e.g. `1.12.36-lattice.21` (`1.12.36-intercom.20` up to that one) */
     version: string;
     /** e.g. `roles.png` */
     file: string;
@@ -27,7 +27,7 @@ export interface BundledPicture {
 /** Where the build puts the picture and its note, beside the web app's index.html. */
 export const BUNDLED_PICTURE_DIR = "intercom/whats-new/";
 
-const VERSION = /^\d+\.\d+\.\d+-intercom\.\d+$/;
+const VERSION = /^\d+\.\d+\.\d+-(?:lattice|intercom)\.\d+$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/i;
 
 /** What the note says, where it says it as the build writes it. */

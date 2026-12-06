@@ -93,6 +93,22 @@ describe("what is remembered between starts", () => {
         expect(settleLaunchGuard(guard, undefined)).toEqual({ guard: { failed: NEW }, outcome: "failed" });
     });
 
+    it("takes an install through a bridge for done when the release it leads to runs", () => {
+        // An install up to 1.12.36-intercom.20 tried the bridge, which holds 1.12.36-lattice.21
+        const guard = parseLaunchGuard({ attempt: { from: "1.12.36-intercom.20", to: "1.12.36-intercom.21", at: 1 } });
+        expect(settleLaunchGuard(guard, "1.12.36-lattice.21")).toEqual({ guard: {}, outcome: "installed" });
+        expect(settleLaunchGuard(guard, "1.12.36-intercom.20")).toEqual({
+            guard: { failed: "1.12.36-intercom.21" },
+            outcome: "failed",
+        });
+        // A bridge that failed is forgotten once its release runs
+        expect(settleLaunchGuard({ failed: "1.12.36-intercom.21" }, "1.12.36-lattice.21")).toEqual({
+            guard: {},
+            outcome: "none",
+        });
+        expect(parseLaunchGuard({ failed: "1.12.36-lattice.22" })).toEqual({ failed: "1.12.36-lattice.22" });
+    });
+
     it("keeps a failed release until something at least as new runs", () => {
         expect(settleLaunchGuard({ failed: NEW }, CURRENT)).toEqual({ guard: { failed: NEW }, outcome: "none" });
         expect(settleLaunchGuard({ failed: NEW }, NEW)).toEqual({ guard: {}, outcome: "none" });

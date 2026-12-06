@@ -11,7 +11,7 @@ import React from "react";
 import { act, render } from "test-utils-rtl";
 import { afterEach, describe, expect, it } from "vitest";
 
-import PersistedElement from "./PersistedElement";
+import PersistedElement, { PIP_PERSISTED_CLASS } from "./PersistedElement";
 import { SDKContext } from "../../../contexts/SDKContext";
 import { SDKContextClass } from "../../../contexts/SDKContextClass";
 
@@ -106,6 +106,31 @@ describe("PersistedElement", () => {
         expect(PersistedElement.isDetached("widget_unknown")).toBe(false);
         // And forgets the detached state once destroyed
         PersistedElement.reattach("widget_unknown");
+    });
+
+    it("Lattice: marks the tree while it is shown in the floating picture-in-picture", async () => {
+        const docked = mount();
+        await act(async () => {});
+        expect(child().classList.contains(PIP_PERSISTED_CLASS)).toBe(false);
+
+        // The call moves from the room into the floating window, as when another room is opened
+        docked.unmount();
+        const pip = render(
+            <SDKContext.Provider value={SDKContextClass.instance}>
+                <div className="mx_PictureInPictureDragger">
+                    <PersistedElement persistKey={persistKey}>
+                        <span data-testid="child">call</span>
+                    </PersistedElement>
+                </div>
+            </SDKContext.Provider>,
+        );
+        await act(async () => {});
+        expect(child().classList.contains(PIP_PERSISTED_CLASS)).toBe(true);
+
+        pip.unmount();
+        mount();
+        await act(async () => {});
+        expect(child().classList.contains(PIP_PERSISTED_CLASS)).toBe(false);
     });
 
     describe("InterCom: the whole window for a dialog of the tree", () => {

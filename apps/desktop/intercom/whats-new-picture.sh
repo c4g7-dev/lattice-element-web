@@ -7,7 +7,7 @@
 #   whats-new-picture.sh <repository> <version> <webapp>
 #
 #   <repository>  the main repository, with CHANGELOG.md and docs/images
-#   <version>     the release being built, e.g. 1.12.36-intercom.20
+#   <version>     the release being built, e.g. 1.12.36-lattice.21
 #   <webapp>      the web app being packed: the picture and picture.json go to intercom/whats-new/
 #
 # The address is read as the app reads it: https, ending in docs/images/<file>. Where there is no
@@ -27,7 +27,7 @@ OUT="$3/intercom/whats-new"
 say() { echo "What's new picture: $*" >&2; }
 
 rm -rf "$OUT"
-if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-intercom\.[0-9]+$ ]]; then
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(lattice|intercom)\.[0-9]+$ ]]; then
     say "no version to look up (INTERCOM_VERSION), none bundled"
     exit 0
 fi

@@ -141,6 +141,16 @@
             "started_by": "%(name)s started a call",
             "you_started": "You started a call"
         },
+        "embeds": {
+            "back_to_message": "Back to the message",
+            "full_screen": "Full screen",
+            "hide": "Hide previews",
+            "mini_player": "Mini player",
+            "pause_video": "Pause",
+            "play": "Play %(title)s",
+            "play_video": "Play",
+            "playing_elsewhere": "Playing in the mini player"
+        },
         "invites": {
             "address_copied": "Copied the space's address",
             "address_heading": "Send the space's address to a friend",

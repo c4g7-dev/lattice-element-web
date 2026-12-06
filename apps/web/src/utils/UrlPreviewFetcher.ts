@@ -16,6 +16,7 @@ import { type UnstableBundledUrlPreviewSingle } from "../../@types/url-preview";
 import { type EncryptedFile } from "matrix-js-sdk/src/types";
 import { decryptFile } from "./DecryptFile";
 import { type UrlPreviewApi as ModuleUrlPreviewApi } from "../modules/UrlPreviewApi";
+import { bundledSiteName, latticePreviewFields } from "../intercom/embeds/LinkCards";
 
 const logger = rootLogger.getChild("UrlPreviewFetcher");
 
@@ -239,6 +240,8 @@ export class UrlPreviewFetcher {
             ogUrl: response["og:url"],
             showTooltipOnLink: !!(link !== title && this.showTooltips),
             image,
+            // Lattice: the site's name, video and colour for the card, also sent in the message's previews
+            additionalBundleContent: latticePreviewFields(response),
         } satisfies UrlPreview;
         this.cache.set(link, result);
         return result;
@@ -288,6 +291,9 @@ export class UrlPreviewFetcher {
             description: single["og:description"],
             ogUrl: single["og:url"],
         };
+        // Lattice: the fields the card reads, and the site's name where the sender gave it
+        preview.siteName = bundledSiteName(single) ?? preview.siteName;
+        preview.additionalBundleContent = latticePreviewFields(single);
 
         const encryptedImage = single["beeper:image:encryption"];
 
