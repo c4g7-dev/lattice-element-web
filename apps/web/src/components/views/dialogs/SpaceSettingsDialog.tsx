@@ -11,6 +11,7 @@ import { type Room, type MatrixClient } from "matrix-js-sdk/src/matrix";
 import {
     AdminIcon,
     AdvancedSettingsIcon,
+    RaisedHandSolidIcon,
     SettingsSolidIcon,
     UserProfileIcon,
     VisibilityOnIcon,
@@ -33,6 +34,7 @@ import RolesRoomSettingsTab from "../settings/tabs/room/RolesRoomSettingsTab";
 import { Action } from "../../../dispatcher/actions";
 import { type NonEmptyArray } from "../../../@types/common";
 import { hasRolesTab, RolesSettingsTab } from "../../../intercom/roles/RolesSettingsTab";
+import { hasWelcomeTab, WelcomeSettingsTab } from "../../../intercom/welcome/WelcomeSettingsTab";
 
 export enum SpaceSettingsTab {
     General = "SPACE_GENERAL_TAB",
@@ -42,6 +44,8 @@ export enum SpaceSettingsTab {
     Roles = "SPACE_ROLES_TAB",
     // Lattice: its roles with colours
     LatticeRoles = "SPACE_LATTICE_ROLES_TAB",
+    // Lattice: what new members are shown when they open the space
+    LatticeWelcome = "SPACE_LATTICE_WELCOME_TAB",
     Advanced = "SPACE_ADVANCED_TAB",
 }
 
@@ -84,6 +88,14 @@ const SpaceSettingsDialog: React.FC<IProps> = ({ matrixClient: cli, space, onFin
                       _td("intercom|roles|title"),
                       <UserProfileIcon key={SpaceSettingsTab.LatticeRoles} />,
                       <RolesSettingsTab key={SpaceSettingsTab.LatticeRoles} client={cli} room={space} />,
+                  )
+                : null,
+            hasWelcomeTab(cli, space)
+                ? new Tab(
+                      SpaceSettingsTab.LatticeWelcome,
+                      _td("intercom|welcome|settings_title"),
+                      <RaisedHandSolidIcon key={SpaceSettingsTab.LatticeWelcome} />,
+                      <WelcomeSettingsTab key={SpaceSettingsTab.LatticeWelcome} client={cli} space={space} />,
                   )
                 : null,
             new Tab(

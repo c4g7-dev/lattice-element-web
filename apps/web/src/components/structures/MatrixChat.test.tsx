@@ -87,6 +87,13 @@ import { storeAuthContext } from "../../utils/oauth/persistOAuthSettings.ts";
 vi.mock("../../settings/watchers/ThemeWatcher");
 vi.mock("../../theme");
 
+// InterCom: a test can hold the rooms that wait for the next paint (see MatrixChat.viewRoom)
+const paint = vi.hoisted(() => ({ hold: undefined as ((fn: () => void) => void) | undefined }));
+vi.mock("../../intercom/AfterNextPaint", async (importOriginal) => {
+    const real = await importOriginal<typeof import("../../intercom/AfterNextPaint")>();
+    return { afterNextPaint: (fn: () => void) => (paint.hold ? paint.hold(fn) : real.afterNextPaint(fn)) };
+});
+
 vi.mock("../../async-components/views/dialogs/security/NewRecoveryMethodDialog", () => ({
     __test: true,
     __esModule: true,
@@ -911,6 +918,64 @@ describe("<MatrixChat />", () => {
                     vi.spyOn(ReleaseAnnouncementStore.instance, "getReleaseAnnouncement").mockReturnValue(null);
                     (room as any).client = mockClient;
                     (spaceRoom as any).client = mockClient;
+                });
+
+                describe("viewing a room", () => {
+                    const otherRoom = new Room("!other:server.org", mockClient, userId);
+                    let held: Array<() => void>;
+
+                    beforeEach(() => {
+                        (otherRoom as any).client = mockClient;
+                        mockClient.getRoom.mockImplementation(
+                            (id) => [room, otherRoom].find((room) => room.roomId === id) || null,
+                        );
+                        held = [];
+                    });
+
+                    afterEach(() => {
+                        paint.hold = undefined;
+                    });
+
+                    const roomScreens = (): string[] =>
+                        vi
+                            .mocked(defaultProps.onNewScreen)
+                            .mock.calls.map(([screen]) => screen)
+                            .filter((screen) => screen.startsWith("room/") || screen === "home");
+
+                    const view = async (action: Record<string, unknown>): Promise<void> => {
+                        defaultDispatcher.dispatch(action as any);
+                        await act(() => sleep(0));
+                        await flushPromises();
+                    };
+
+                    it("draws the room after the next paint, and only the last one asked for", async () => {
+                        await getComponentAndWaitForReady();
+                        vi.mocked(defaultProps.onNewScreen).mockClear();
+                        paint.hold = (fn) => void held.push(fn);
+
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        await view({ action: Action.ViewRoom, room_id: otherRoom.roomId });
+                        // the room list may show the room asked for, but nothing is drawn yet
+                        expect(held).toHaveLength(2);
+                        expect(roomScreens()).toEqual([]);
+
+                        await act(async () => held.forEach((fn) => fn()));
+                        expect(roomScreens()).toEqual(["room/" + otherRoom.roomId]);
+                    });
+
+                    it("draws a room waiting for the next paint before another page asked for after it", async () => {
+                        await getComponentAndWaitForReady();
+                        vi.mocked(defaultProps.onNewScreen).mockClear();
+                        paint.hold = (fn) => void held.push(fn);
+
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        await view({ action: Action.ViewHomePage });
+                        expect(roomScreens()).toEqual(["room/" + room.roomId, "home"]);
+
+                        // and the paint, when it comes, draws nothing more
+                        await act(async () => held.forEach((fn) => fn()));
+                        expect(roomScreens()).toEqual(["room/" + room.roomId, "home"]);
+                    });
                 });
 
                 describe("forget_room", () => {

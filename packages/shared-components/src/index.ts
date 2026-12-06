@@ -45,6 +45,8 @@ export * from "./intercom/UserPanelView";
 export * from "./intercom/VideoMiniPlayerView";
 export * from "./intercom/VoiceJoinHint";
 export * from "./intercom/VoiceParticipantsView";
+export * from "./intercom/WelcomeSettingsView";
+export * from "./intercom/WelcomeView";
 export * from "./intercom/WhatsNewView";
 export * from "./menus/UserMenu";
 export * from "./notifications/NotificationBadgeView";

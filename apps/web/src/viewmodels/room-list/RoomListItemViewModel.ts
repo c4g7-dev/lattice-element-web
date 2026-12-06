@@ -453,13 +453,18 @@ export class RoomListItemViewModel
     }
 
     public onOpenRoom = (): void => {
-        dispatcher.dispatch<ViewRoomPayload>({
-            action: Action.ViewRoom,
-            room_id: this.props.room.roomId,
-            metricsTrigger: "RoomList",
-            // InterCom: a voice channel is joined with the click that opens it, without the lobby
-            ...(isVideoRoom(this.props.room) && { view_call: true, skipLobby: true }),
-        });
+        dispatcher.dispatch<ViewRoomPayload>(
+            {
+                action: Action.ViewRoom,
+                room_id: this.props.room.roomId,
+                metricsTrigger: "RoomList",
+                // InterCom: a voice channel is joined with the click that opens it, without the lobby
+                ...(isVideoRoom(this.props.room) && { view_call: true, skipLobby: true }),
+            },
+            // InterCom: in the click itself, for the list to mark the room in the frame right after it
+            // rather than one later (the room is drawn after that frame, see MatrixChat.viewRoom)
+            !dispatcher.isDispatching(),
+        );
     };
 
     public onMarkAsRead = async (): Promise<void> => {

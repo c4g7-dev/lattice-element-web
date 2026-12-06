@@ -31,6 +31,7 @@ import { type RoomPermalinkCreator } from "../../utils/permalinks/Permalinks";
 import { createReconnectedListener } from "../../utils/connection";
 import { DecryptError, DownloadError } from "../../utils/DecryptFile";
 import { BLURHASH_FIELD, createThumbnail } from "../../utils/image-media";
+import { loadedImage, rememberLoadedImage } from "../../intercom/LoadedImages";
 import { isMimeTypeAllowed } from "../../utils/blobs";
 import ImageView from "../../components/views/elements/ImageView";
 import { type LightboxNavigation, type LightboxOpener } from "../../intercom/gallery/GalleryContext";
@@ -452,6 +453,19 @@ export class ImageBodyViewModel
             error: null,
             generatedThumbnailUrl,
         };
+        // InterCom: a picture shown before in this session (its room opened again) is drawn as it is,
+        // without the placeholder that waits for it to load
+        const shown = ImageBodyViewModel.computeSnapshot(this.props, this.state);
+        const known = loadedImage(shown.thumbnailSrc ?? shown.src);
+        if (known) {
+            this.clearBlurhashTimeout();
+            this.state = {
+                ...this.state,
+                imgLoaded: true,
+                loadedImageDimensions: known,
+                placeholder: ImageBodyViewPlaceholder.NONE,
+            };
+        }
         this.updateSnapshotFromState();
     }
 
@@ -558,6 +572,8 @@ export class ImageBodyViewModel
         if (this.props.imageRef.current) {
             const { naturalWidth, naturalHeight } = this.props.imageRef.current;
             loadedImageDimensions = { naturalWidth, naturalHeight };
+            const shown = this.getSnapshot();
+            rememberLoadedImage(shown.thumbnailSrc ?? shown.src, loadedImageDimensions);
         }
 
         this.state = {

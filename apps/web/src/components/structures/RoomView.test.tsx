@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { vi, describe, it, expect, beforeEach, afterEach, type Mock, type MockedObject } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach, onTestFinished, type Mock, type MockedObject } from "vitest";
 import React, { createRef, useImperativeHandle, type RefObject } from "react";
 import {
     EventTimeline,
@@ -66,6 +66,7 @@ import { RoomView } from "./RoomView";
 import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
 import DMRoomMap from "../../utils/DMRoomMap";
+import { E2EStatus } from "../../utils/ShieldUtils";
 import { NotificationState } from "../../stores/notifications/NotificationState";
 import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
 import { type LocalRoom, LocalRoomState } from "../../models/LocalRoom";
@@ -534,7 +535,23 @@ describe("RoomView", () => {
         });
     });
 
+    /**
+     * Lattice shows URL previews in encrypted rooms by default: these tests want them off there.
+     * Returns what puts the setting back.
+     */
+    const previewsOffInEncryptedRooms = (): (() => void) => {
+        const realGetValue = SettingsStore.getValue.bind(SettingsStore) as (...args: unknown[]) => unknown;
+        const spy = vi
+            .spyOn(SettingsStore, "getValue")
+            .mockImplementation(((name: string, ...rest: unknown[]) =>
+                name === "urlPreviewsEnabled_e2ee"
+                    ? false
+                    : realGetValue(name, ...rest)) as typeof SettingsStore.getValue);
+        return () => spy.mockRestore();
+    };
+
     it("updates url preview visibility on encryption state change", async () => {
+        onTestFinished(previewsOffInEncryptedRooms());
         room.getMyMembership = vi.fn().mockReturnValue(KnownMembership.Join);
         vi.spyOn(cli, "getCrypto").mockReturnValue(crypto);
         // we should be starting unencrypted
@@ -572,19 +589,90 @@ describe("RoomView", () => {
         await waitFor(() => expect(roomViewInstance.state.showUrlPreview).toBe(false));
     });
 
-    it("should not display the timeline when the room encryption is loading", async () => {
-        vi.spyOn(room, "getMyMembership").mockReturnValue(KnownMembership.Join);
-        vi.spyOn(cli, "getCrypto").mockReturnValue(crypto);
-        const deferred = Promise.withResolvers<boolean>();
-        vi.spyOn(cli.getCrypto()!, "isEncryptionEnabledInRoom").mockImplementation(() => deferred.promise);
+    describe("while the crypto store is asked whether the room is encrypted", () => {
+        let deferred: PromiseWithResolvers<boolean>;
 
-        const { asFragment, container } = await mountRoomView();
-        expect(container.querySelector(".mx_RoomView_messagePanel")).toBeNull();
-        expect(asFragment()).toMatchSnapshot();
+        beforeEach(() => {
+            const restorePreviews = previewsOffInEncryptedRooms();
+            RoomView["isRoomEncryptedCache"].clear();
+            vi.spyOn(room, "getMyMembership").mockReturnValue(KnownMembership.Join);
+            vi.spyOn(cli, "getCrypto").mockReturnValue(crypto);
+            deferred = Promise.withResolvers<boolean>();
+            vi.spyOn(cli.getCrypto()!, "isEncryptionEnabledInRoom").mockImplementation(() => deferred.promise);
+            return restorePreviews;
+        });
 
-        deferred.resolve(true);
-        await waitFor(() => expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull());
-        expect(asFragment()).toMatchSnapshot();
+        const encrypt = (): void => {
+            room.getLiveTimeline()
+                .getState(EventTimeline.FORWARDS)!
+                .setStateEvents([
+                    new MatrixEvent({
+                        type: EventType.RoomEncryption,
+                        state_key: "",
+                        sender: cli.getSafeUserId(),
+                        content: { algorithm: "m.megolm.v1.aes-sha2" },
+                        event_id: "$encryption",
+                        room_id: room.roomId,
+                    }),
+                ]);
+        };
+
+        it("draws the timeline at once, as the room's state has it, and takes the crypto store's word", async () => {
+            const ref = createRef<RoomView>();
+            const { container } = await mountRoomView(ref);
+            // Nothing waits for the answer, and the URL previews are not decided before it
+            expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull();
+            expect(ref.current!.state.isRoomEncrypted).toBe(false);
+            expect(ref.current!.state.showUrlPreview).toBe(false);
+
+            await act(async () => deferred.resolve(true));
+            await waitFor(() => expect(ref.current!.state.isRoomEncrypted).toBe(true));
+            expect(ref.current!.state.showUrlPreview).toBe(false);
+            expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull();
+        });
+
+        it("draws a room with the encryption state event as encrypted at once", async () => {
+            encrypt();
+            const ref = createRef<RoomView>();
+            const { container } = await mountRoomView(ref);
+            expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull();
+            expect(ref.current!.state.isRoomEncrypted).toBe(true);
+            expect(ref.current!.state.e2eStatus).toBe(E2EStatus.Warning);
+        });
+
+        it("draws a room the crypto store said was encrypted as encrypted the next time", async () => {
+            const first = await mountRoomView();
+            await act(async () => deferred.resolve(true));
+            first.unmount();
+
+            deferred = Promise.withResolvers<boolean>();
+            const ref = createRef<RoomView>();
+            const { container } = await mountRoomView(ref);
+            expect(container.querySelector(".mx_RoomView_messagePanel")).not.toBeNull();
+            expect(ref.current!.state.isRoomEncrypted).toBe(true);
+        });
+
+        it("decides the URL previews at once in a room the crypto store has answered for", async () => {
+            expect(SettingsStore.getValue("urlPreviewsEnabled")).toBe(true);
+            const first = await mountRoomView();
+            await act(async () => deferred.resolve(false));
+            first.unmount();
+
+            deferred = Promise.withResolvers<boolean>();
+            const ref = createRef<RoomView>();
+            const second = await mountRoomView(ref);
+            expect(ref.current!.state.isRoomEncrypted).toBe(false);
+            expect(ref.current!.state.showUrlPreview).toBe(true);
+            second.unmount();
+
+            // Encrypted since: the state event has the last word until the crypto store answers
+            deferred = Promise.withResolvers<boolean>();
+            encrypt();
+            const encrypted = createRef<RoomView>();
+            await mountRoomView(encrypted);
+            expect(encrypted.current!.state.isRoomEncrypted).toBe(true);
+            expect(encrypted.current!.state.showUrlPreview).toBe(false);
+        });
     });
 
     it("updates live timeline when a timeline reset happens", async () => {

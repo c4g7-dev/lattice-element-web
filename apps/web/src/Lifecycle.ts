@@ -69,6 +69,7 @@ import { type OnLoggedInPayload } from "./dispatcher/payloads/OnLoggedInPayload.
 import { clearUploadedMediaCache } from "./utils/UploadedMediaCache";
 import { CallStatusListener } from "./CallStatusListener.ts";
 import { VoiceSwitcher } from "./intercom/VoiceSwitch.ts";
+import { startWelcomeScreens, stopWelcomeScreens } from "./intercom/welcome/WelcomeScreens.ts";
 import { CallStore } from "./stores/CallStore.ts";
 import { ModuleApi } from "./modules/Api.ts";
 
@@ -1136,6 +1137,8 @@ async function startMatrixClient(
     CallStatusListener.sharedInstance().start(CallStore.instance, client);
     // InterCom: one call at a time, joining another leaves the one before
     VoiceSwitcher.sharedInstance().start(CallStore.instance);
+    // Lattice: a space's welcome screen, the first time it is opened after joining it
+    startWelcomeScreens(client);
 
     // Similarly, don't start sending presence updates until we've started the client
     if (!SettingsStore.getValue("lowBandwidth")) {
@@ -1273,6 +1276,7 @@ export function stopMatrixClient(unsetClient = true): void {
     DeviceListener.sharedInstance().stop();
     CallStatusListener.sharedInstance().stop();
     VoiceSwitcher.sharedInstance().stop();
+    stopWelcomeScreens();
     DMRoomMap.shared()?.stop();
     EventIndexPeg.stop();
     const cli = MatrixClientPeg.get();

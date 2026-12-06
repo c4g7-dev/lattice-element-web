@@ -325,6 +325,31 @@ describe("RoomListViewModel", () => {
             expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
         });
 
+        it("marks the room opened as the room view store changes, in the same task", () => {
+            viewModel = new RoomListViewModel({
+                client: matrixClient,
+                spaceStore: SDKContextClass.instance.spaceStore,
+                roomViewStore: SDKContextClass.instance.roomViewStore,
+            });
+            const updates = vi.fn();
+            viewModel.subscribe(updates);
+
+            vi.spyOn(SDKContextClass.instance.roomViewStore, "getRoomId").mockReturnValue("!room2:server");
+            SDKContextClass.instance.roomViewStore.emit(UPDATE_EVENT);
+
+            // Nothing waited for: the room is drawn in this task, and the list marks it in this task too
+            expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
+            const after = updates.mock.calls.length;
+
+            // The action a task later finds it done
+            dispatcher.dispatch(
+                { action: Action.ActiveRoomChanged, oldRoomId: "!room1:server", newRoomId: "!room2:server" },
+                true,
+            );
+            expect(updates.mock.calls.length).toBe(after);
+            expect(viewModel.getSnapshot().roomListState.activeRoomIndex).toBe(1);
+        });
+
         it("should return undefined active room index when no room is selected", async () => {
             viewModel = new RoomListViewModel({
                 client: matrixClient,

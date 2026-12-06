@@ -299,10 +299,10 @@ Please see LICENSE files in the repository root for full details.
     color: var(--cpd-color-text-on-solid-primary);
 }
 
-/* A row: glyph or face, name, what is new */
+/* A row: glyph or face, name, what is new. The row of the room just opened is marked at once, in
+   the frame that shows the room, and the one left is not marked a moment longer: no fade. */
 :root:root .mx_RoomListPanel .mx_RoomListItemView > div {
     gap: var(--cpd-space-2x);
-    transition: background-color 0.1s linear;
 }
 
 /* The dot at a row's end says what the marker at its start says already */

@@ -19,6 +19,12 @@
     color: var(--cpd-color-text-primary);
 }
 
+/* Under the call's floating window, in the same frame: lined up on its right edge, with a gap */
+.window:not(:first-child) {
+    margin-top: var(--cpd-space-2x);
+    margin-left: auto;
+}
+
 /* The bar is what the window is dragged by */
 .bar {
     display: flex;

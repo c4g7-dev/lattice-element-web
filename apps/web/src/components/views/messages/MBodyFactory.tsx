@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type RefObject, useContext, useEffect, useRef } from "react";
+import React, { type JSX, type RefObject, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { type MatrixEvent, MsgType } from "matrix-js-sdk/src/matrix";
 import { type ImageContent } from "matrix-js-sdk/src/types";
 import {
@@ -256,7 +256,9 @@ function SingleImageBody({
         return galleryCell.register(eventId, vm);
     }, [eventId, galleryCell, shouldFallbackToFileBody, vm]);
 
-    useEffect(() => {
+    // InterCom: before the first frame, so that a picture shown before is drawn in it (see
+    // LoadedImages) rather than a spinner in its place for a frame
+    useLayoutEffect(() => {
         if (shouldFallbackToFileBody) return;
         vm.loadInitialMediaIfVisible();
     }, [shouldFallbackToFileBody, vm]);

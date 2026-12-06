@@ -1449,6 +1449,13 @@
             "voice_activity": "Voice activity",
             "voice_activity_description": "The microphone opens by itself while you speak."
         },
+        "welcome": {
+            "join_failed": "This channel could not be joined. Try again.",
+            "join_failed_reason": "This channel could not be joined: %(reason)s",
+            "menu_item": "Welcome screen",
+            "settings_title": "Welcome screen",
+            "title": "Welcome to %(name)s!"
+        },
         "whats_new": {
             "title": "What's new in Lattice %(version)s"
         }

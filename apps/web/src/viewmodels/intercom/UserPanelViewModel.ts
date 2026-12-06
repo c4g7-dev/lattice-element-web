@@ -195,9 +195,8 @@ export class UserPanelViewModel extends BaseViewModel<UserPanelViewSnapshot, Pro
     };
 
     public onOpenShareSettings = (): void => {
-        // The dialog belongs to the call's view: a call that is only a small picture in the
-        // corner shows none, so the call is shown first
-        this.onJumpToCall();
+        // The call opens the dialog over the whole window wherever it is, a small picture in the
+        // corner included (see CallOverlay): the user stays where they are, and the call too
         this.perform("screenshare-settings");
     };
 
