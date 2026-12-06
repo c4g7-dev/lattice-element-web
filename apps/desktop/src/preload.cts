@@ -102,6 +102,13 @@ contextBridge.exposeInMainWorld("electron", {
             ipcRenderer.invoke("intercomShareAudio", "releaseShareSource", sinkName),
     },
 
+    // InterCom: a screen share's capture beyond the picker, see intercom-share-capture.ts
+    intercomShareCapture: {
+        capabilities: () => ipcRenderer.invoke("intercomShareCapture", "caps"),
+        armSystemAudio: () => ipcRenderer.invoke("intercomShareCapture", "arm"),
+        sharedSource: () => ipcRenderer.invoke("intercomShareCapture", "source"),
+    },
+
     // InterCom: updates from the GitHub releases, see intercom-updater.ts
     intercomUpdater: {
         getState: () => ipcRenderer.invoke("intercomUpdater", "getState"),

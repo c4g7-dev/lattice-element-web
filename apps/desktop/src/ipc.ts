@@ -10,6 +10,7 @@ import { app, autoUpdater, desktopCapturer, ipcMain, powerSaveBlocker, TouchBar,
 import IpcMainEvent = Electron.IpcMainEvent;
 import { randomArray } from "./utils.js";
 import { consumeDisplayMediaCallback } from "./displayMediaCallback.js";
+import { noteCapturerSources } from "./intercom-share-capture.js";
 import Store, { clearData } from "./store.js";
 import { getConfig } from "./config.js";
 
@@ -157,7 +158,10 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
             break;
         case "getDesktopCapturerSources":
             try {
-                ret = (await desktopCapturer.getSources(args[0])).map((source) => ({
+                const sources = await desktopCapturer.getSources(args[0]);
+                // InterCom: which display each screen shows, for turning a sideways share
+                noteCapturerSources(sources);
+                ret = sources.map((source) => ({
                     id: source.id,
                     name: source.name,
                     thumbnailURL: source.thumbnail.toDataURL(),

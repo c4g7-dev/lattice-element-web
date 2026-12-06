@@ -160,6 +160,12 @@ declare global {
             prepareShareSource(sinkName: string): Promise<{ sourceName: string; description: string; reused: boolean }>;
             releaseShareSource(sinkName?: string): Promise<void>;
         };
+        // InterCom: a screen share's capture beyond the picker (desktop only), see ShareCaptureBridge
+        intercomShareCapture?: {
+            capabilities(): Promise<{ platform: string; systemAudio: string; appAudio: boolean }>;
+            armSystemAudio(): Promise<{ armed: boolean }>;
+            sharedSource(): Promise<object | null>;
+        };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;
         // InterCom: the user's own sound cues from the profile's sounds directory (desktop only)

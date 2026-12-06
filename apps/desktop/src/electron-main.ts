@@ -53,6 +53,7 @@ import { type ConfigOptions, loadConfig } from "./config.js";
 import { configureChromium, grantDisplayMedia, WINDOW_BACKGROUND } from "./intercom.js";
 import { initDiagnostics, labelDiagnosticsWindow, logDiagnostics } from "./intercom-diagnostics.js";
 import { initShareAudio } from "./intercom-share-audio.js";
+import { initShareCapture, isFrameOf, type ShareCapture } from "./intercom-share-capture.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
@@ -75,6 +76,8 @@ app.setPath("userData", args.userDataPath);
 // dock `activate` / `second-instance` relaunch handlers can route a crashed renderer through the same
 // capped recovery rather than reloading inline (which would re-arm an already-given-up crash loop).
 let rendererRecovery: RendererRecovery | undefined;
+// InterCom: the share that is on, for the call's share controls (see intercom-share-capture.ts)
+let shareCapture: ShareCapture | undefined;
 
 // Configure Electron Sentry and crashReporter using sentry.dsn in config.json if one is present.
 async function configureSentry(): Promise<void> {
@@ -280,6 +283,7 @@ app.on("ready", async () => {
     initDiagnostics();
     // InterCom: lets a screen share take its audio from a PipeWire/PulseAudio sink (Linux)
     initShareAudio();
+    shareCapture = initShareCapture();
     // InterCom: global mute and deafen shortcuts while a call is on (Windows; Linux through the portal on request)
     initCallShortcuts();
     // InterCom: the user's own sound cues from the profile's sounds directory
@@ -431,8 +435,20 @@ app.on("ready", async () => {
                     // "screen" or "window"; which one is the user's business
                     sourceKind: id.split(":")[0] || "none",
                 });
+                shareCapture?.granted(streams.video);
                 grantDisplayMedia(callback, streams.video, request.audioRequested);
             };
+
+            // InterCom: the system's sound for the share that is on, asked for by the call in this
+            // window just before: the source the user picked for it, without the picker again
+            const armed = shareCapture?.takeArmed(
+                request.audioRequested && isFrameOf(request.frame, global.mainWindow?.webContents.mainFrame),
+            );
+            if (armed) {
+                logDiagnostics("display_media_regrant", { sourceKind: armed.id.split(":")[0] || "none" });
+                grantDisplayMedia(callback, armed, true);
+                return;
+            }
 
             if (process.env.XDG_SESSION_TYPE === "wayland") {
                 if (waylandPickerOpen) {

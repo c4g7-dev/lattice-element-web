@@ -59,6 +59,7 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import Modal from "../../Modal";
 import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 import { attachShareAudioBridge, isBundledElementCall } from "../../intercom/ShareAudioBridge";
+import { attachShareCaptureBridge } from "../../intercom/ShareCaptureBridge";
 import { attachCallStateBridge } from "../../intercom/CallStateStore";
 import { attachCallOverlayBridge } from "../../intercom/CallOverlay";
 import { getPersistKey } from "../../components/views/elements/PersistedElement";
@@ -212,6 +213,7 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
     }
 
     private detachShareAudio?: () => void;
+    private detachShareCapture?: () => void;
     private detachCallState?: () => void;
     private detachCallOverlay?: () => void;
     private _widgetApi: ClientWidgetApi | null = null;
@@ -323,6 +325,8 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
         this.widgetApi.on(`action:${WidgetApiFromWidgetAction.OpenModalWidget}`, this.onOpenModal);
         // InterCom: the bundled Element Call may ask the desktop app for a sink's audio
         this.detachShareAudio = attachShareAudioBridge(this.widgetApi, this.embedUrl);
+        // InterCom: and about its share's capture (the system's sound live, what is shared)
+        this.detachShareCapture = attachShareCaptureBridge(this.widgetApi, this.embedUrl);
         // InterCom: and its dialogs get the whole window instead of the part the call has
         this.detachCallOverlay = attachCallOverlayBridge(
             this.widgetApi,
@@ -526,6 +530,8 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
         this.widgetApi?.stop();
         this.detachShareAudio?.();
         this.detachShareAudio = undefined;
+        this.detachShareCapture?.();
+        this.detachShareCapture = undefined;
         this.detachCallState?.();
         this.detachCallState = undefined;
         this.detachCallOverlay?.();
