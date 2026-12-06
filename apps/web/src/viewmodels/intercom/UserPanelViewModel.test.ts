@@ -261,24 +261,15 @@ describe("UserPanelViewModel", () => {
         dispatch.mockRestore();
     });
 
-    it("shows the call, then opens the settings of the screen share in it", () => {
-        const order: string[] = [];
-        const dispatch = vi.spyOn(dispatcher, "dispatch").mockImplementation(() => {
-            order.push("show");
-        });
-        performAction.mockImplementation(async (action) => {
-            order.push(action);
-            return 1;
-        });
+    it("opens the settings of the screen share where the user is, without showing the call", () => {
+        const dispatch = vi.spyOn(dispatcher, "dispatch").mockImplementation(() => {});
         const vm = create();
         callStore.connect(ROOM);
 
         vm.onOpenShareSettings();
-        expect(dispatch).toHaveBeenCalledWith(
-            expect.objectContaining({ action: Action.ViewRoom, room_id: ROOM, view_call: true }),
-        );
+        // The call puts the dialog over the whole window, wherever it is: no room is viewed
+        expect(dispatch).not.toHaveBeenCalled();
         expect(performAction.mock.calls).toEqual([["screenshare-settings", "user-panel"]]);
-        expect(order).toEqual(["show", "screenshare-settings"]);
         dispatch.mockRestore();
     });
 
