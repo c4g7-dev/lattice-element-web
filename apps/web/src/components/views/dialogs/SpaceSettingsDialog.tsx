@@ -28,6 +28,7 @@ import SpaceSettingsGeneralTab from "../spaces/SpaceSettingsGeneralTab";
 import SpaceSettingsVisibilityTab from "../spaces/SpaceSettingsVisibilityTab";
 import SettingsStore from "../../../settings/SettingsStore";
 import { UIFeature } from "../../../settings/UIFeature";
+import { invitesSettingsTab } from "../../../intercom/invites/InviteLinksSettingsTab";
 import AdvancedRoomSettingsTab from "../settings/tabs/room/AdvancedRoomSettingsTab";
 import RolesRoomSettingsTab from "../settings/tabs/room/RolesRoomSettingsTab";
 import { Action } from "../../../dispatcher/actions";
@@ -38,6 +39,8 @@ import { hasWelcomeTab, WelcomeSettingsTab } from "../../../intercom/welcome/Wel
 export enum SpaceSettingsTab {
     General = "SPACE_GENERAL_TAB",
     Visibility = "SPACE_VISIBILITY_TAB",
+    // Lattice: the space's invite links
+    LatticeInvites = "SPACE_LATTICE_INVITES_TAB",
     Roles = "SPACE_ROLES_TAB",
     // Lattice: its roles with colours
     LatticeRoles = "SPACE_LATTICE_ROLES_TAB",
@@ -78,6 +81,7 @@ const SpaceSettingsDialog: React.FC<IProps> = ({ matrixClient: cli, space, onFin
                     closeSettingsFn={onFinished}
                 />,
             ),
+            invitesSettingsTab(cli, space, SpaceSettingsTab.LatticeInvites),
             hasRolesTab(cli, space)
                 ? new Tab(
                       SpaceSettingsTab.LatticeRoles,

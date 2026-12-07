@@ -1,0 +1,212 @@
+/*
+ * Copyright 2026 InterCom contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+/*
+ * The body of "Invite people": a search field, then a section with the link. Fields are sunk
+ * into the dialog (the field colour, a hairline), the link in a monospace face.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-5x);
+    min-width: 0;
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    height: 40px;
+    padding: 0 var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 8px;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+    color: var(--cpd-color-icon-secondary);
+    cursor: text;
+
+    &:focus-within {
+        border-color: var(--cpd-color-border-focused);
+    }
+}
+
+.searchIcon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+}
+
+.searchInput {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+
+    &::placeholder {
+        color: var(--cpd-color-text-secondary);
+    }
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+}
+
+.heading {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-xs-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.linkRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-width: 0;
+    padding: var(--cpd-space-1x);
+    padding-left: var(--cpd-space-3x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 8px;
+    background-color: var(--cpd-color-bg-subtle-secondary);
+
+    &[aria-busy="true"] {
+        opacity: 0.6;
+    }
+
+    & > button {
+        flex-shrink: 0;
+        min-width: 88px;
+    }
+}
+
+.linkField {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--cpd-color-text-primary);
+    font: var(--cpd-font-body-md-regular);
+    font-family: var(--cpd-font-family-mono);
+    text-overflow: ellipsis;
+}
+
+/* Copy turns green for a moment once it has copied */
+.copied,
+.copied:hover {
+    background-color: var(--cpd-color-bg-success-subtle, var(--cpd-color-bg-action-primary-rest));
+    color: var(--cpd-color-text-success-primary, var(--cpd-color-text-on-solid-primary));
+}
+
+.note {
+    margin: 0;
+    color: var(--cpd-color-text-secondary);
+}
+
+.textButton {
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--cpd-color-text-link-external);
+    font: var(--cpd-font-body-sm-medium);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        text-decoration: underline;
+    }
+}
+
+.note .textButton {
+    display: inline;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+}
+
+.loading {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-2x);
+    min-height: 48px;
+    color: var(--cpd-color-text-secondary);
+}
+
+.error {
+    margin: 0;
+    color: var(--cpd-color-text-critical-primary);
+}
+
+/* "Edit invite link" */
+
+.editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-4x);
+    padding: var(--cpd-space-4x);
+    border: 1px solid var(--cpd-color-border-interactive-secondary);
+    border-radius: 12px;
+}
+
+.dropdown {
+    min-width: 0;
+
+    /* Compound isolates each dropdown, so the open one's list would go under the one below it */
+    &:has([aria-expanded="true"]) {
+        z-index: 1;
+    }
+}
+
+.editorButtons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--cpd-space-2x);
+}
+
+/* A new address: "#" [localpart] ":server" */
+
+.createAddress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpd-space-2x);
+}
+
+.alias {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    color: var(--cpd-color-text-secondary);
+    font: var(--cpd-font-body-md-regular);
+    font-family: var(--cpd-font-family-mono);
+    white-space: nowrap;
+
+    & > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.aliasInput {
+    flex: 1;
+    min-width: 4ch;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--cpd-color-text-primary);
+    font: inherit;
+}

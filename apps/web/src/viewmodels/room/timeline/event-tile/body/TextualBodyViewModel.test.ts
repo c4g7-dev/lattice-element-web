@@ -22,6 +22,7 @@ import Modal from "../../../../../Modal";
 import dispatcher from "../../../../../dispatcher/dispatcher";
 import { Action } from "../../../../../dispatcher/actions";
 import * as permalinkUtils from "../../../../../utils/permalinks/Permalinks";
+import * as inviteLinkClicks from "../../../../../intercom/invites/InviteLinkClicks";
 import MessageEditHistoryDialog from "../../../../../components/views/dialogs/MessageEditHistoryDialog";
 
 describe("TextualBodyViewModel", () => {
@@ -274,6 +275,26 @@ describe("TextualBodyViewModel", () => {
         } as any);
 
         expect(preventDefault).not.toHaveBeenCalled();
+        expect(window.location.hash).toBe("");
+    });
+
+    it("opens a Lattice invite link in the app rather than the browser", () => {
+        const vm = createVm();
+        const preventDefault = vi.fn();
+        const real = inviteLinkClicks.openInviteLinkFromClick;
+        const open = vi.fn();
+        const opened = vi
+            .spyOn(inviteLinkClicks, "openInviteLinkFromClick")
+            .mockImplementation((href) => real(href, open));
+
+        vm.onRootClick({
+            preventDefault,
+            target: { href: "https://matrix.example.org/invite/Ab3dE9xY", nodeName: "A" },
+        } as any);
+
+        expect(opened).toHaveBeenCalledWith("https://matrix.example.org/invite/Ab3dE9xY");
+        expect(open).toHaveBeenCalledWith("https://matrix.example.org/invite/Ab3dE9xY");
+        expect(preventDefault).toHaveBeenCalled();
         expect(window.location.hash).toBe("");
     });
 

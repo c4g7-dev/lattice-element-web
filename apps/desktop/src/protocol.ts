@@ -13,6 +13,12 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 
 import { type Args, getArgsForProtocolRegistration } from "./args.js";
+import {
+    INVITE_SCHEME,
+    isInviteDeepLink,
+    offerInviteDeepLink,
+    registerInviteDeepLinkIpc,
+} from "./intercom-invite-links.js";
 
 // InterCom: must not claim Element's own `element://` scheme
 const LEGACY_PROTOCOL = "intercom";
@@ -47,10 +53,12 @@ export default class ProtocolHandler {
         this.sessionId = randomUUID();
 
         ipcMain.handle("getProtocol", this.onGetProtocol);
+        // Lattice: `lattice://invite?url=…`, see intercom-invite-links.ts
+        registerInviteDeepLinkIpc();
     }
 
     private checkArgIsUrl = (arg: string): boolean => {
-        return arg.startsWith(`${this.protocol}:/`) || arg.startsWith(`${LEGACY_PROTOCOL}://`);
+        return arg.startsWith(`${this.protocol}:/`) || arg.startsWith(`${LEGACY_PROTOCOL}://`) || isInviteDeepLink(arg);
     };
 
     private setAsDefaultProtocolClient(parsedArgs: Args): void {
@@ -58,11 +66,13 @@ export default class ProtocolHandler {
         if (app.isPackaged) {
             app.setAsDefaultProtocolClient(this.protocol, process.execPath, args);
             app.setAsDefaultProtocolClient(LEGACY_PROTOCOL, process.execPath, args);
+            app.setAsDefaultProtocolClient(INVITE_SCHEME, process.execPath, args);
         } else if (process.platform === "win32") {
             // on Mac/Linux this would just cause the electron binary to open
             // special handler for running without being packaged, e.g `electron .` by passing our app path to electron
             app.setAsDefaultProtocolClient(this.protocol, process.execPath, [app.getAppPath(), ...args]);
             app.setAsDefaultProtocolClient(LEGACY_PROTOCOL, process.execPath, [app.getAppPath(), ...args]);
+            app.setAsDefaultProtocolClient(INVITE_SCHEME, process.execPath, [app.getAppPath(), ...args]);
         }
     }
 
@@ -74,6 +84,13 @@ export default class ProtocolHandler {
     };
 
     private handleDeeplink(url: string): boolean {
+        // Lattice: an invite link is kept for the web app, which opens "Join with an invite link";
+        // the page is not navigated (an app started by the link loads it as usual). It is kept
+        // before there is a window too: macOS sends open-url before the app is ready.
+        if (isInviteDeepLink(url)) {
+            offerInviteDeepLink(url);
+            return false;
+        }
         if (!global.mainWindow) return false;
 
         const parsed = new URL(url);

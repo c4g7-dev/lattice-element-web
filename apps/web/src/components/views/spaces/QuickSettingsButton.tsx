@@ -83,11 +83,17 @@ const QuickSettingsButton: React.FC<{
         );
     }
 
+    // Lattice: one click opens all the settings, as Discord's cog does. The small menu in between (all
+    // settings, the theme) is left only for developer mode, where it holds the developer tools.
+    const opensMenu = developerModeEnabled;
+    const label = opensMenu ? _t("quick_settings|title") : _t("common|settings");
+    const openAllSettings = (): void => defaultDispatcher.dispatch({ action: Action.ViewUserSettings });
+
     let button = (
         <IconButton
-            aria-label={_t("quick_settings|title")}
+            aria-label={label}
             className={classNames("mx_QuickSettingsButton", { expanded: !isPanelCollapsed })}
-            onClick={openMenu}
+            onClick={opensMenu ? openMenu : openAllSettings}
             ref={handle}
             aria-expanded={!isPanelCollapsed}
         >
@@ -106,7 +112,7 @@ const QuickSettingsButton: React.FC<{
     if (isPanelCollapsed) {
         button = (
             <Tooltip
-                label={_t("quick_settings|title")}
+                label={label}
                 caption={intercomVersion ? `Lattice ${intercomVersion}` : undefined}
                 placement="right"
             >

@@ -4,7 +4,7 @@ exports[`QuickSettingsButton > should render the quick settings button in expand
 <DocumentFragment>
   <button
     aria-expanded="true"
-    aria-label="Quick settings"
+    aria-label="Settings"
     class="_icon-button mx_QuickSettingsButton expanded"
     data-kind="primary"
     role="button"
