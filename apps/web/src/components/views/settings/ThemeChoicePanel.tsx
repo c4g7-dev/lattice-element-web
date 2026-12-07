@@ -153,18 +153,19 @@ function useThemes(): Array<ITheme & { isDark: boolean }> {
     const customThemes = useSettingValue("custom_themes");
     return useMemo(() => {
         // Put the custom theme into a map
-        // To easily find the theme by name when going through the themes list
+        // To easily find the theme by id when going through the themes list (Lattice: by id, as the
+        // name shown is not always the theme's own, see enumerateThemes)
         const checkedCustomThemes = customThemes || [];
         const customThemeMap = checkedCustomThemes.reduce(
-            (map, theme) => map.set(theme.name, theme),
+            (map, theme) => map.set(`custom-${theme.name}`, theme),
             new Map<string, CustomThemeType>(),
         );
 
         const themes = getOrderedThemes();
         // Separate the built-in themes from the custom themes
         // To insert the high contrast theme between them
-        const builtInThemes = themes.filter((theme) => !customThemeMap.has(theme.name));
-        const otherThemes = themes.filter((theme) => customThemeMap.has(theme.name));
+        const builtInThemes = themes.filter((theme) => !customThemeMap.has(theme.id));
+        const otherThemes = themes.filter((theme) => customThemeMap.has(theme.id));
 
         const highContrastTheme = makeHighContrastTheme();
         if (highContrastTheme) builtInThemes.push(highContrastTheme);
@@ -173,7 +174,7 @@ function useThemes(): Array<ITheme & { isDark: boolean }> {
 
         // Check if the themes are dark
         return allThemes.map((theme) => {
-            const customTheme = customThemeMap.get(theme.name);
+            const customTheme = customThemeMap.get(theme.id);
             const isDark = (customTheme ? customTheme.is_dark : theme.id.includes("dark")) || false;
             return { ...theme, isDark };
         });
