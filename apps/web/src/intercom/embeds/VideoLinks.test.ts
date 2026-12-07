@@ -40,10 +40,8 @@ describe("youTubeVideo", () => {
         `https://youtube.com/watch?v=${ID}`,
         `https://m.youtube.com/watch?v=${ID}&feature=share`,
         `https://www.youtube.com/watch?feature=share&v=${ID}`,
-        `https://www.youtube.com/shorts/${ID}`,
         `https://www.youtube.com/live/${ID}`,
         `https://www.youtube.com/embed/${ID}`,
-        `https://www.youtube.com/shorts/${ID}/`,
         `https://youtu.be/${ID}`,
         `https://youtu.be/${ID}?si=abcdef`,
         `https://youtube-nocookie.com/embed/${ID}`,
@@ -57,6 +55,27 @@ describe("youTubeVideo", () => {
             providerName: "YouTube",
         });
     });
+
+    it.each([
+        `https://www.youtube.com/shorts/${ID}`,
+        `https://youtube.com/shorts/${ID}/`,
+        `https://m.youtube.com/shorts/${ID}?feature=share`,
+    ])("plays the Short %s upright, from youtube-nocookie.com", (link) => {
+        expect(youTubeVideo(link)).toEqual({
+            provider: "youtube",
+            src: player(),
+            frame: true,
+            providerName: "YouTube",
+            portrait: true,
+        });
+    });
+
+    it.each([`https://www.youtube.com/watch?v=${ID}`, `https://youtu.be/${ID}`, `https://www.youtube.com/live/${ID}`])(
+        "plays %s in a wide frame",
+        (link) => {
+            expect(youTubeVideo(link)?.portrait).toBeUndefined();
+        },
+    );
 
     it.each([
         [`https://youtu.be/${ID}?t=90`, 90],

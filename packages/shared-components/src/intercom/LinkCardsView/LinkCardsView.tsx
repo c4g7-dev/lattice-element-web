@@ -27,12 +27,12 @@ export type LinkCardVideoState = "idle" | "here" | "elsewhere";
 export interface LinkCardsViewCard {
     /** The link the card is for; it also tells the cards apart */
     link: string;
-    /** The site's name, or the link's host, small above the title */
+    /** The site's name, or the link's host, small above the title; empty for none */
     siteName: string;
     /** The title, as a link */
     title: string;
     description?: string;
-    /** The bar on the left: the site's colour; absent for the app's accent */
+    /** A bar on the left in the site's colour, as Discord draws it; absent for none */
     accentColour?: string;
     image?: {
         src: string;
@@ -47,6 +47,8 @@ export interface LinkCardsViewCard {
         /** "YouTube", "Vimeo", or the host of a video file */
         providerName: string;
         state: LinkCardVideoState;
+        /** An upright video (YouTube's Shorts): a 9:16 frame of a set height rather than 16:9 across the card */
+        portrait?: boolean;
     };
 }
 
@@ -77,8 +79,9 @@ export interface LinkCardsViewProps {
     className?: string;
 }
 
-/** The ratio of a video's box. */
+/** The ratio of a video's box, and of an upright one's. */
 const VIDEO_RATIO = 16 / 9;
+const PORTRAIT_VIDEO_RATIO = 9 / 16;
 
 interface CardProps {
     card: LinkCardsViewCard;
@@ -92,23 +95,21 @@ function VideoBox({ card, vm, renderPlayer }: Omit<CardProps, "canHide">): JSX.E
     const video = card.video!;
     return (
         <div
-            className={classNames(styles.media, styles.video)}
-            style={{ aspectRatio: String(VIDEO_RATIO) }}
+            className={classNames(styles.media, styles.video, { [styles.portrait]: video.portrait })}
+            style={{ aspectRatio: String(video.portrait ? PORTRAIT_VIDEO_RATIO : VIDEO_RATIO) }}
             data-state={video.state}
         >
             {card.image && <img className={styles.mediaImage} src={card.image.src} alt="" draggable={false} />}
+            {/* Before it plays: the thumbnail and one play button, nothing of the site's own player */}
             {video.state === "idle" ? (
-                <>
-                    <button
-                        type="button"
-                        className={styles.play}
-                        aria-label={_t("intercom|embeds|play", { title: card.title })}
-                        onClick={() => vm.onPlay(card.link)}
-                    >
-                        <PlaySolidIcon width={28} height={28} />
-                    </button>
-                    <span className={styles.provider}>{video.providerName}</span>
-                </>
+                <button
+                    type="button"
+                    className={styles.play}
+                    aria-label={_t("intercom|embeds|play", { title: card.title })}
+                    onClick={() => vm.onPlay(card.link)}
+                >
+                    <PlaySolidIcon width={28} height={28} />
+                </button>
             ) : (
                 <>
                     {video.state === "elsewhere" && (
@@ -128,12 +129,15 @@ function LinkCard({ card, canHide, vm, renderPlayer }: CardProps): JSX.Element {
 
     return (
         <article
-            className={classNames(styles.card, { [styles.withThumbnail]: image?.layout === "small" })}
+            className={classNames(styles.card, {
+                [styles.withThumbnail]: image?.layout === "small",
+                [styles.withAccent]: !!card.accentColour,
+            })}
             style={style}
             aria-label={card.title}
         >
             <div className={styles.text}>
-                <span className={styles.siteName}>{card.siteName}</span>
+                {card.siteName && <span className={styles.siteName}>{card.siteName}</span>}
                 <a className={styles.title} href={card.link} target="_blank" rel="noreferrer noopener">
                     {card.title}
                 </a>
@@ -182,10 +186,11 @@ function LinkCard({ card, canHide, vm, renderPlayer }: CardProps): JSX.Element {
 }
 
 /**
- * The cards under a message, Discord-like: on a subtle surface with a bar in the site's colour on
- * the left, the site's name, the title as a link, the description, and a picture, large under the
- * text or a thumbnail on the right. A video's card has a play button over its thumbnail, and the
- * app's player takes the thumbnail's place while it plays there.
+ * The cards under a message, Discord-like: a surface a step above the chat with a hairline round
+ * it (and a bar on the left only in a site's own colour), the site's name, the title as a link,
+ * the description, and a picture, large under the text or a thumbnail on the right. A video's card
+ * has one play button over its thumbnail, and the app's player takes the thumbnail's place while it
+ * plays there; an upright video (a Short) has an upright frame.
  */
 export function LinkCardsView({ vm, renderPlayer, className }: Readonly<LinkCardsViewProps>): JSX.Element | null {
     const { cards, canHide } = useViewModel(vm);

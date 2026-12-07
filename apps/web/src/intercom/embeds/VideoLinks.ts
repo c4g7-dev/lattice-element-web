@@ -31,6 +31,8 @@ export interface PlayableVideo {
     frame: boolean;
     /** The provider's name, shown on the card: "YouTube", "Vimeo", or the file's host */
     providerName: string;
+    /** Set for a video made to be watched upright (YouTube's Shorts): its card's frame is 9:16 */
+    portrait?: true;
 }
 
 /** A YouTube video's ID: eleven letters, digits, `-` or `_`. */
@@ -81,43 +83,49 @@ function httpsUrl(link: string): URL | null {
     return url;
 }
 
-/** The ID in a YouTube link, or null when the link is not a video on YouTube. */
-function youTubeId(url: URL): string | null {
+/** The ID in a YouTube link, and whether it is a Short; null when the link is not a video on YouTube. */
+function youTubeId(url: URL): { id: string; short: boolean } | null {
     const host = url.hostname.toLowerCase();
     let id: string | null | undefined;
+    let short = false;
     if (host === "youtu.be") {
         id = /^\/([^/]+)\/?$/.exec(url.pathname)?.[1];
     } else if (YOUTUBE_HOSTS.has(host)) {
         if (url.pathname === "/watch" || url.pathname === "/watch/") {
             id = url.searchParams.get("v");
         } else {
-            id = /^\/(?:shorts|live|embed)\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+            const match = /^\/(shorts|live|embed)\/([^/]+)\/?$/.exec(url.pathname);
+            id = match?.[2];
+            short = match?.[1] === "shorts";
         }
     }
-    return id && YOUTUBE_ID.test(id) ? id : null;
+    return id && YOUTUBE_ID.test(id) ? { id, short } : null;
 }
 
 /**
  * A YouTube video from a link to it:
  * `youtube.com/watch?v=ID`, `/shorts/ID`, `/live/ID`, `/embed/ID` (also on `www.`, `m.` and
- * youtube-nocookie.com) and `youtu.be/ID`, with a start time from `t=` or `start=`.
+ * youtube-nocookie.com) and `youtu.be/ID`, with a start time from `t=` or `start=`. A Short
+ * (`/shorts/ID`) is upright.
  */
 export function youTubeVideo(link: string): PlayableVideo | null {
     const url = httpsUrl(link);
     if (!url) return null;
-    const id = youTubeId(url);
-    if (!id) return null;
+    const found = youTubeId(url);
+    if (!found) return null;
     const start = parseStartTime(url.searchParams.get("t") ?? url.searchParams.get("start"));
     const params = new URLSearchParams({ autoplay: "1" });
     if (start !== undefined) params.set("start", String(start));
     params.set("rel", "0");
     params.set("playsinline", "1");
-    return {
+    const video: PlayableVideo = {
         provider: "youtube",
-        src: `${YOUTUBE_PLAYER_ORIGIN}/embed/${id}?${params}`,
+        src: `${YOUTUBE_PLAYER_ORIGIN}/embed/${found.id}?${params}`,
         frame: true,
         providerName: "YouTube",
     };
+    if (found.short) video.portrait = true;
+    return video;
 }
 
 /**

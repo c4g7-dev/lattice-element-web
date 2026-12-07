@@ -42,14 +42,31 @@ export const VIDEO_THUMBNAIL =
 <rect x="600" y="140" width="80" height="110" fill="#b0b7fb"/><circle cx="640" cy="120" r="50" fill="#ffcf73"/>
 </svg>`);
 
+/** A made-up upright thumbnail, as YouTube makes a Short's: the upright picture in the middle of a 4:3 one. */
+export const SHORT_THUMBNAIL =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360">
+<rect width="480" height="360" fill="#000"/>
+<defs><linearGradient id="u" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2149"/><stop offset="1" stop-color="#7c88f7"/></linearGradient></defs>
+<rect x="139" y="0" width="202" height="360" fill="url(#u)"/><circle cx="240" cy="120" r="34" fill="#ffcf73"/>
+<path d="M139 300 q50 -40 101 0 t101 0 V360 H139Z" fill="#12142e"/>
+</svg>`);
+
 export const ARTICLE: LinkCardsViewCard = {
     link: "https://news.example.org/harbour-lights",
     siteName: "Harbour News",
     title: "The harbour's new lights go on this weekend",
     description:
         "After two years of work the old quay has its lamps back, and the town has planned a walk along the water to see them come on.",
-    accentColour: "#e88f6a",
     image: { src: WIDE_PICTURE, alt: "The harbour at dusk", layout: "large", aspectRatio: 1200 / 630 },
+};
+
+/** A page whose site names its own colour (`theme-color`). */
+export const COLOURED: LinkCardsViewCard = {
+    ...ARTICLE,
+    link: "https://news.example.org/harbour-walk",
+    title: "A walk along the quay, from the lighthouse to the fish market",
+    accentColour: "#e88f6a",
 };
 
 export const SMALL: LinkCardsViewCard = {
@@ -66,6 +83,14 @@ export const VIDEO: LinkCardsViewCard = {
     title: "Building a weather station from a jam jar",
     image: { src: VIDEO_THUMBNAIL, alt: "", layout: "large", aspectRatio: 16 / 9 },
     video: { providerName: "YouTube", state: "idle" },
+};
+
+export const SHORT: LinkCardsViewCard = {
+    link: "https://youtube.com/shorts/aB3_-xY9zQw",
+    siteName: "YouTube",
+    title: "Three knots every sailor should know, in one minute",
+    image: { src: SHORT_THUMBNAIL, alt: "", layout: "large", aspectRatio: 9 / 16 },
+    video: { providerName: "YouTube", state: "idle", portrait: true },
 };
 
 type Props = LinkCardsViewSnapshot & LinkCardsViewActions;
@@ -104,14 +129,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** An article with a large picture, in the site's colour. */
+/** An article with a large picture: no bar, a hairline round the card. */
 export const Article: Story = {};
 
-/** A page with a small picture on the right, in the app's accent. */
+/** A page whose site names its own colour: a bar on the left in that colour. */
+export const SiteColour: Story = { args: { cards: [COLOURED] } };
+
+/** A page with a small picture on the right. */
 export const SmallPicture: Story = { args: { cards: [SMALL] } };
 
-/** A video, not playing: its thumbnail, a play button and the provider's name. */
+/** A video, not playing: its thumbnail and one play button. */
 export const Video: Story = { args: { cards: [VIDEO] } };
+
+/** A YouTube Short, not playing: an upright frame. */
+export const Short: Story = { args: { cards: [SHORT] } };
+
+/** A Short playing in its card. */
+export const ShortPlayingHere: Story = {
+    args: { cards: [{ ...SHORT, video: { providerName: "YouTube", state: "here", portrait: true } }] },
+};
 
 /** A video playing in its card. */
 export const VideoPlayingHere: Story = {

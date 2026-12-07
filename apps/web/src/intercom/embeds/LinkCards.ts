@@ -7,10 +7,12 @@ Please see LICENSE files in the repository root for full details.
 
 import type { UrlPreview } from "shared-types";
 import { type PlayableVideo, playableVideo } from "./VideoLinks";
+import { isGenericCard, repeatsTitle } from "./GenericCards";
 
 /**
  * Lattice's link cards, Discord-like: the site's name, the title as a link, the description, and a
- * picture, large under the text or small on the right. A card for a video gets a play button.
+ * picture, large under the text or small on the right. A card for a video gets a play button. A
+ * card that says nothing a plain link does not (see `GenericCards.ts`) is left out.
  */
 
 /** At most this many cards under a message. */
@@ -26,8 +28,10 @@ const DEFAULT_LARGE_RATIO = 1.91;
 /** A large picture is kept between these shapes, so a very tall or very flat one stays a card. */
 const MIN_LARGE_RATIO = LARGE_IMAGE_MIN_RATIO;
 const MAX_LARGE_RATIO = 3;
-/** A video's frame. */
+/** A video's frame… */
 const VIDEO_RATIO = 16 / 9;
+/** …and an upright one's (YouTube's Shorts). */
+const PORTRAIT_VIDEO_RATIO = 9 / 16;
 
 /**
  * The fields of a preview that Lattice reads besides upstream's: the site's name, whether and where
@@ -75,8 +79,9 @@ export function bundledSiteName(source: object): string | undefined {
 }
 
 /**
- * The site's colour, for the bar on the card's left, if it is a plain colour: `#rgb`, `#rgba`,
- * `#rrggbb`, `#rrggbbaa`, `rgb(…)` or `rgba(…)`. Anything else could make the card load something.
+ * The site's colour (`theme-color`), for a bar on the card's left as Discord draws it, if it is a
+ * plain colour: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb(…)` or `rgba(…)`. Anything else
+ * could make the card load something.
  */
 export function themeColour(value: unknown): string | undefined {
     if (typeof value !== "string") return undefined;
@@ -104,11 +109,11 @@ export function imageLayout(width: number | undefined, height: number | undefine
 export interface LinkCard {
     /** The link it is for, which also tells cards apart */
     link: string;
-    /** The site's name, or the link's host */
+    /** The site's name, or the link's host; empty when it would only repeat the title */
     siteName: string;
     title: string;
     description?: string;
-    /** The bar on the left: the site's colour; absent for the app's accent */
+    /** The bar on the left, in the site's colour; absent for none (the site has no colour) */
     accentColour?: string;
     image?: {
         src: string;
@@ -145,7 +150,7 @@ export function linkCardFromPreview(preview: UrlPreview): LinkCard {
         const height = numberField(fields, "og:image:height") ?? preview.image.height;
         const layout = video ? "large" : imageLayout(width, height);
         let aspectRatio = 1;
-        if (video) aspectRatio = VIDEO_RATIO;
+        if (video) aspectRatio = video.portrait ? PORTRAIT_VIDEO_RATIO : VIDEO_RATIO;
         else if (layout === "large") {
             const ratio = width && height ? width / height : DEFAULT_LARGE_RATIO;
             aspectRatio = Math.min(Math.max(ratio, MIN_LARGE_RATIO), MAX_LARGE_RATIO);
@@ -153,7 +158,8 @@ export function linkCardFromPreview(preview: UrlPreview): LinkCard {
         image = { src: preview.image.imageThumb, alt: preview.image.alt ?? preview.title, layout, aspectRatio };
     }
 
-    const description = preview.description?.trim();
+    // A video site's card is its title and its video, as Discord's: the video's description is long, and says little
+    const description = video?.frame ? undefined : preview.description?.trim();
     return {
         link: preview.link,
         siteName: preview.siteName,
@@ -191,7 +197,9 @@ function decodeURIComponentSafe(value: string): string {
 
 /**
  * The cards under a message: one per link with a preview, and one per link to a video without one,
- * in the order of the links, at most {@link MAX_LINK_CARDS}.
+ * in the order of the links, at most {@link MAX_LINK_CARDS}. A preview that says nothing a plain
+ * link does not (TikTok's "TikTok - Make Your Day", see `GenericCards.ts`) gets no card, and a
+ * site's name that only repeats the title is left out.
  *
  * @param previews - the previews of the message's links
  * @param links - the message's links, in order
@@ -199,13 +207,16 @@ function decodeURIComponentSafe(value: string): string {
 export function linkCards(previews: readonly UrlPreview[], links: readonly string[]): LinkCard[] {
     const byLink = new Map(previews.map((preview) => [preview.link, preview]));
     const cards: LinkCard[] = [];
+    const add = (card: LinkCard | null): void => {
+        if (!card || isGenericCard(card)) return;
+        cards.push(repeatsTitle(card.siteName, card.title) ? { ...card, siteName: "" } : card);
+    };
     for (const link of links) {
         const preview = byLink.get(link);
         byLink.delete(link);
-        const card = preview ? linkCardFromPreview(preview) : videoCardFromLink(link);
-        if (card) cards.push(card);
+        add(preview ? linkCardFromPreview(preview) : videoCardFromLink(link));
     }
     // Previews for links the message does not show as such (from a module, say) go last
-    for (const preview of byLink.values()) cards.push(linkCardFromPreview(preview));
+    for (const preview of byLink.values()) add(linkCardFromPreview(preview));
     return cards.slice(0, MAX_LINK_CARDS);
 }
