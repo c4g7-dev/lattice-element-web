@@ -4,7 +4,7 @@
     "main": "lib/electron-main.js",
     "exports": "./lib/electron-main.js",
     "version": "1.12.36",
-    "description": "Lattice: a Matrix client based on Element",
+    "description": "Chat, voice and video, built on Matrix",
     "author": {
         "name": "Lattice contributors"
     },

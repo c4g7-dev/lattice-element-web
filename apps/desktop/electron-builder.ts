@@ -181,11 +181,15 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         // Name the desktop file after desktopName and set its StartupWMClass to match
         syncDesktopName: true,
         desktop: {
+            // Lattice: the same values the app puts into a launcher entry of an install from before
+            // the rename (src/intercom-desktop-entries.ts). StartupWMClass is the desktopName's
+            // (syncDesktopName): Electron gives the windows that as app_id and as WM_CLASS. "intercom"
+            // among the keywords finds the app under its old name.
             entry: {
                 Name: brand,
-                GenericName: "Matrix Client",
+                GenericName: "Messenger",
                 Comment: variant.description,
-                Keywords: "matrix;chat;call;voip;",
+                Keywords: "matrix;chat;call;voip;voice;video;messenger;element;intercom;",
             },
         },
     },

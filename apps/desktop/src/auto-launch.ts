@@ -9,6 +9,8 @@ import BaseAutoLaunch from "auto-launch";
 
 import Store from "./store.js";
 import { getConfig } from "./config.js";
+import { getBuildConfig } from "./build-config.js";
+import { desktopEntryPlaces, entryValues, refreshAutostartEntry } from "./intercom-desktop-entries.js";
 
 export type AutoLaunchState = "enabled" | "minimised" | "disabled";
 
@@ -35,6 +37,19 @@ export class AutoLaunch extends BaseAutoLaunch {
             return "disabled";
         }
         return this.opts.isHiddenOnLaunch ? "minimised" : "enabled";
+    }
+
+    /**
+     * Lattice: on Linux, auto-launch names the entry it writes after the program file ("Name=intercom",
+     * "Comment=intercomstartup script"), which is what the system's list of startup apps shows. The
+     * entry keeps its file name, the one auto-launch looks for; it gets the app's name and description.
+     */
+    public async enable(): Promise<void> {
+        await super.enable();
+        if (process.platform === "linux") {
+            const { brand, description, desktopName } = getBuildConfig();
+            await refreshAutostartEntry(desktopEntryPlaces(desktopName), entryValues(brand, description, desktopName));
+        }
     }
 
     public async setState(state: AutoLaunchState): Promise<void> {

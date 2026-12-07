@@ -56,6 +56,7 @@ import { initShareAudio } from "./intercom-share-audio.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
+import { desktopEntryPlaces, entryValues, refreshDesktopEntries } from "./intercom-desktop-entries.js";
 import {
     handleSecondInstanceCallAction,
     initCallShortcuts,
@@ -170,6 +171,15 @@ app.on("ready", async () => {
     // entry of the stored session were looked up with.
     app.setName(buildConfig.brand);
     console.debug("Reached Electron ready state");
+
+    // Lattice: the launcher and autostart entries written before the rename say "InterCom"; an
+    // install that has been updated puts the new name into them (src/intercom-desktop-entries.ts)
+    if (process.platform === "linux" && app.isPackaged) {
+        void refreshDesktopEntries(
+            desktopEntryPlaces(buildConfig.desktopName),
+            entryValues(buildConfig.brand, buildConfig.description, buildConfig.desktopName),
+        );
+    }
 
     let asarPath: string;
     let config: ConfigOptions;

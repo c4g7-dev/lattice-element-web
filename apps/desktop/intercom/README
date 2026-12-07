@@ -39,6 +39,16 @@ see was renamed. What stays, so that an update is an update and nobody is signed
   v<Element version>-intercom.<n> of the same revision (tools/release.sh). The app reads both
   labels and orders them by the Element version, then the revision, and at the same revision
   lattice above intercom (src/intercom-updater-core.ts).
+- On Linux, the name of the desktop entry: intercom.desktop, after "desktopName" in the packaged
+  package.json, which Electron gives the windows as their Wayland app_id and X11 WM_CLASS
+  ("intercom"), so that launchers and docks match them to it. The .deb's entry says Name=Lattice,
+  GenericName=Messenger, Comment=<description in build.json>, StartupWMClass=intercom. The tar.gz
+  has none; an entry written for it by hand before the rename, in ~/.local/share/applications
+  ($XDG_DATA_HOME), and the autostart entry the app writes itself (~/.config/autostart/intercom.desktop,
+  named after the program file by auto-launch) get those values at every start of an install that
+  was updated (src/intercom-desktop-entries.ts): only where they hold what was written for the old
+  name ("InterCom", "intercom", the old descriptions, "Matrix Client", "StartupWMClass=InterCom"),
+  or nothing. A name of one's own stays, so do Exec, Icon and MimeType; no entry is made or renamed.
 - The releases' repository was github.com/c4g7-dev/InterCom until 1.12.36-intercom.20 and is
   c4g7-dev/Lattice since; GitHub redirects the old name. Installs up to .14 take a release's
   files only from URLs under the old name and find no update since the rename. From .15 on the
