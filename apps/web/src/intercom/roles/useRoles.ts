@@ -36,18 +36,16 @@ export function useRoleColour(
     userId: string | undefined,
 ): RoleColour | undefined {
     const subscribe = useRoomSubscription(client, roomId);
-    return useSyncExternalStore(
-        subscribe,
-        () =>
-            (client && roomId && userId ? RoleStore.forClient(client).getMemberColour(roomId, userId) : null) ??
-            undefined,
-    );
+    const getColour = (): RoleColour | undefined =>
+        (client && roomId && userId ? RoleStore.forClient(client).getMemberColour(roomId, userId) : null) ?? undefined;
+    // The same value for a static render (the chat's HTML export draws tiles with renderToStaticMarkup)
+    return useSyncExternalStore(subscribe, getColour, getColour);
 }
 
 /** The roles that apply to a room and who has them, kept up to date; null where none apply. */
 export function useAppliedRoles(client: MatrixClient | undefined, roomId: string | undefined): RoomRoles | null {
     const subscribe = useRoomSubscription(client, roomId);
-    return useSyncExternalStore(subscribe, () =>
-        client && roomId ? RoleStore.forClient(client).getAppliedRoles(roomId) : null,
-    );
+    const getRoles = (): RoomRoles | null =>
+        client && roomId ? RoleStore.forClient(client).getAppliedRoles(roomId) : null;
+    return useSyncExternalStore(subscribe, getRoles, getRoles);
 }
