@@ -219,7 +219,10 @@ export function playSoundCue(cue: SoundCue): void {
     }
 }
 
-/** For tests: forgets what was loaded. */
+/**
+ * For tests: forgets what was loaded.
+ * @knipignore - exported for tests
+ */
 export function resetSoundCuesForTest(): void {
     customSounds = undefined;
     customLoopUrls.clear();

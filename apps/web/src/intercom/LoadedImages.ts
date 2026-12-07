@@ -33,7 +33,10 @@ export function loadedImage(url: string | null | undefined): LoadedImageSize | u
     return url ? loaded.get(url) : undefined;
 }
 
-/** For tests: forgets every picture. */
+/**
+ * For tests: forgets every picture.
+ * @knipignore - exported for tests
+ */
 export function forgetLoadedImages(): void {
     loaded.clear();
 }

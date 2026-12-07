@@ -120,6 +120,7 @@ export function noteAloneDisconnect(roomId: string, now = Date.now()): void {
 /**
  * When this device last left the call of a room because the user was alone in it (ms), if it
  * did since the app started. For whatever shows how a call ended.
+ * @knipignore - exported for tests
  */
 export function lastAloneDisconnect(roomId: string): number | undefined {
     return disconnects.get(roomId);

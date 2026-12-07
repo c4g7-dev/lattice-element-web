@@ -50,7 +50,11 @@ function release(tag: string, files?: string[], extra: Partial<GithubRelease> = 
 
 describe("parseIntercomVersion", () => {
     it("reads versions and desktop tags", () => {
-        expect(parseIntercomVersion("1.12.35-intercom.5")).toEqual({ base: [1, 12, 35], revision: 5, label: "intercom" });
+        expect(parseIntercomVersion("1.12.35-intercom.5")).toEqual({
+            base: [1, 12, 35],
+            revision: 5,
+            label: "intercom",
+        });
         expect(parseIntercomVersion("v1.12.35-intercom.12")).toEqual({
             base: [1, 12, 35],
             revision: 12,
@@ -60,7 +64,11 @@ describe("parseIntercomVersion", () => {
 
     it("reads the label lattice, which the releases have from 1.12.36-lattice.21 on", () => {
         expect(VERSION_LABEL).toBe("lattice");
-        expect(parseIntercomVersion("1.12.36-lattice.21")).toEqual({ base: [1, 12, 36], revision: 21, label: "lattice" });
+        expect(parseIntercomVersion("1.12.36-lattice.21")).toEqual({
+            base: [1, 12, 36],
+            revision: 21,
+            label: "lattice",
+        });
         expect(parseIntercomVersion("v1.13.0-lattice.1")).toEqual({ base: [1, 13, 0], revision: 1, label: "lattice" });
     });
 
@@ -355,7 +363,11 @@ describe("the label lattice (from 1.12.36-lattice.21 on)", () => {
     });
 
     it("offers neither a release nor its bridge to the release itself", () => {
-        const releases = [lattice("1.12.36-lattice.21"), bridge("1.12.36-intercom.21"), intercom("1.12.36-intercom.20")];
+        const releases = [
+            lattice("1.12.36-lattice.21"),
+            bridge("1.12.36-intercom.21"),
+            intercom("1.12.36-intercom.20"),
+        ];
         expect(selectUpdate(releases, "1.12.36-lattice.21", "linux", "x64")).toBeUndefined();
         // Nor to a newer one
         expect(selectUpdate(releases, "1.12.36-lattice.22", "linux", "x64")).toBeUndefined();
@@ -434,11 +446,21 @@ describe("the label lattice (from 1.12.36-lattice.21 on)", () => {
             intercom("1.12.36-intercom.20"),
             intercom("1.12.36-intercom.19"),
         ];
-        for (const running of ["1.12.35-intercom.15", "1.12.35-intercom.18", "1.12.36-intercom.19", "1.12.36-intercom.20"]) {
+        for (const running of [
+            "1.12.35-intercom.15",
+            "1.12.35-intercom.18",
+            "1.12.36-intercom.19",
+            "1.12.36-intercom.20",
+        ]) {
             expect(selectedByIntercom20(releases, running)).toBe("Lattice-1.12.36-intercom.21-linux-x64.tar.gz");
         }
         // Without a bridge they would see nothing newer than .20
-        expect(selectedByIntercom20([lattice("1.12.36-lattice.21"), intercom("1.12.36-intercom.20")], "1.12.36-intercom.20")).toBeUndefined();
+        expect(
+            selectedByIntercom20(
+                [lattice("1.12.36-lattice.21"), intercom("1.12.36-intercom.20")],
+                "1.12.36-intercom.20",
+            ),
+        ).toBeUndefined();
     });
 });
 

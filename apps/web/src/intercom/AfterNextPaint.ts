@@ -15,23 +15,23 @@ const MAX_WAIT_MS = 100;
  * if no frame comes in {@link MAX_WAIT_MS}, it runs without waiting for one.
  */
 export function afterNextPaint(fn: () => void): void {
+    const paints =
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function" &&
+        document.visibilityState !== "hidden";
+    if (!paints) {
+        queueMicrotask(fn);
+        return;
+    }
     let done = false;
-    let fallback: ReturnType<typeof setTimeout> | undefined;
+    // Called only from the timers below, by which time `fallback` is set
     const run = (): void => {
         if (done) return;
         done = true;
         clearTimeout(fallback);
         fn();
     };
-    const paints =
-        typeof window !== "undefined" &&
-        typeof window.requestAnimationFrame === "function" &&
-        document.visibilityState !== "hidden";
-    if (!paints) {
-        queueMicrotask(run);
-        return;
-    }
-    fallback = setTimeout(run, MAX_WAIT_MS);
+    const fallback = setTimeout(run, MAX_WAIT_MS);
     // the frame's callbacks run before it is painted, and a task posted from them after
     window.requestAnimationFrame(() => setTimeout(run, 0));
 }

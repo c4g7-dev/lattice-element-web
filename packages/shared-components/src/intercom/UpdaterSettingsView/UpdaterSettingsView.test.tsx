@@ -93,9 +93,7 @@ describe("UpdaterSettingsView", () => {
 
     it("offers the restart when an update is ready", () => {
         render(<Ready />);
-        expect(screen.getByRole("status")).toHaveTextContent(
-            "Lattice 1.12.35-intercom.6 is ready. Restart to update.",
-        );
+        expect(screen.getByRole("status")).toHaveTextContent("Lattice 1.12.35-intercom.6 is ready. Restart to update.");
         expect(screen.getByRole("button", { name: "Restart to update" })).toBeEnabled();
         expect(screen.getByRole("button", { name: "Release notes" })).toBeEnabled();
     });

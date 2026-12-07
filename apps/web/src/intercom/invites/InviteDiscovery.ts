@@ -132,7 +132,10 @@ export async function findInviteService(
     return { api, info };
 }
 
-/** Forgets what services said of themselves (tests). */
+/**
+ * Forgets what services said of themselves (tests).
+ * @knipignore - exported for tests
+ */
 export function forgetInviteServices(): void {
     infos.clear();
     refused.clear();

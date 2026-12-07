@@ -538,7 +538,7 @@ export function grantArmedDisplayMedia(
     callback({ video: armed.video, audio: applicationLoopbackDeviceId(armed.audio.pid) as Streams["audio"] });
 }
 
-export type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin";
+type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin";
 
 /** The windows the picker would list, with their apps' icons, small. */
 async function capturerWindows(): Promise<CapturerWindow[]> {
@@ -604,7 +604,8 @@ export function initShareCapture(): ShareCapture {
         async (ev: IpcMainInvokeEvent, command: unknown, arg?: unknown, shareArg?: unknown) => {
             const mainFrame = global.mainWindow?.webContents.mainFrame;
             if (!mainFrame || ev.senderFrame !== mainFrame) throw new Error("Not allowed");
-            switch (command) {
+            // The cases are checked against the commands; anything else the page sends ends in default
+            switch (command as ShareCaptureCommand) {
                 case "caps":
                     // Each share's grant is kept apart, by the number the call gives it
                     return { ...(await capture.capabilities()), shares: true };

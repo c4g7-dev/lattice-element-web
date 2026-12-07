@@ -8,7 +8,7 @@ icon or branding of this build. The upstream licence and copyright notices are k
 build.json electron-builder variant (app id, executable name, protocols, the name people see)
 config.json config baked into webapp.asar (brand, theme, no Element services)
 brand/ the Lattice icon set: lattice.svg (master), lattice-small.svg (32 px and below),
-              lattice-tray-mono.svg (tray), the three animated marks, rasters
+lattice-tray-mono.svg (tray), the three animated marks, rasters
 icon.svg the master again, where it always was; regenerate the rasters with gen-icons.sh
 installer.nsh what the Windows installer does about an install from before the rename
 

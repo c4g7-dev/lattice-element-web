@@ -93,7 +93,10 @@ export function withoutRole(roles: readonly LatticeRole[], id: string): LatticeR
     return roles.filter((role) => role.id !== id);
 }
 
-/** `roles` with the role `id` moved to `index` (0 is the highest rank), clamped to the list. */
+/**
+ * `roles` with the role `id` moved to `index` (0 is the highest rank), clamped to the list.
+ * @knipignore - exported for tests
+ */
 export function withRoleMoved(roles: readonly LatticeRole[], id: string, index: number): LatticeRole[] {
     const from = roles.findIndex((role) => role.id === id);
     if (from < 0) return [...roles];

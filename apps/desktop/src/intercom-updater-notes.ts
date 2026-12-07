@@ -58,32 +58,36 @@ export function selectNotes(
     const high = parseIntercomVersion(upTo);
     if ((after !== undefined && !low) || (upTo !== undefined && !high)) return [];
     const seen = new Set<string>();
-    return releases
-        .filter((r) => r && !r.draft && !r.prerelease && typeof r.tag_name === "string" && r.tag_name.startsWith("v"))
-        .map((r) => ({ release: r, version: parseIntercomVersion(r.tag_name) }))
-        .filter(
-            ({ release, version }) =>
-                version !== undefined &&
-                typeof release.body === "string" &&
-                release.body.trim() !== "" &&
-                (!low || compareIntercomVersions(version, low) > 0) &&
-                (!high || compareIntercomVersions(version, high) <= 0),
-        )
-        // Newest first, a release above its bridge, which the next line then leaves out
-        .sort((a, b) => compareIntercomVersions(b.version!, a.version!))
-        .filter(({ version }) => {
-            const key = `${version!.base.join(".")}-${version!.revision}`;
-            return !seen.has(key) && seen.add(key);
-        })
-        .slice(0, NOTES_MAX_RELEASES)
-        .map(({ release }) => ({
-            version: release.tag_name.slice(1),
-            body: release.body!,
-            url: isReleaseUrl(release.html_url)
-                ? release.html_url
-                : `https://github.com/${UPDATE_REPO}/releases/tag/${release.tag_name}`,
-            ...(isPublished(release.published_at) ? { date: release.published_at } : {}),
-        }));
+    return (
+        releases
+            .filter(
+                (r) => r && !r.draft && !r.prerelease && typeof r.tag_name === "string" && r.tag_name.startsWith("v"),
+            )
+            .map((r) => ({ release: r, version: parseIntercomVersion(r.tag_name) }))
+            .filter(
+                ({ release, version }) =>
+                    version !== undefined &&
+                    typeof release.body === "string" &&
+                    release.body.trim() !== "" &&
+                    (!low || compareIntercomVersions(version, low) > 0) &&
+                    (!high || compareIntercomVersions(version, high) <= 0),
+            )
+            // Newest first, a release above its bridge, which the next line then leaves out
+            .sort((a, b) => compareIntercomVersions(b.version!, a.version!))
+            .filter(({ version }) => {
+                const key = `${version!.base.join(".")}-${version!.revision}`;
+                return !seen.has(key) && seen.add(key);
+            })
+            .slice(0, NOTES_MAX_RELEASES)
+            .map(({ release }) => ({
+                version: release.tag_name.slice(1),
+                body: release.body!,
+                url: isReleaseUrl(release.html_url)
+                    ? release.html_url
+                    : `https://github.com/${UPDATE_REPO}/releases/tag/${release.tag_name}`,
+                ...(isPublished(release.published_at) ? { date: release.published_at } : {}),
+            }))
+    );
 }
 
 /** What decides whether "What's new" is shown after an update. */

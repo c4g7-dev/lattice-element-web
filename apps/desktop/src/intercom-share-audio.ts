@@ -496,7 +496,7 @@ function runPactlSync(args: string[]): void {
 /** The IPC channel of the preload's `intercomShareAudio` calls. */
 export const SHARE_AUDIO_CHANNEL = "intercomShareAudio";
 
-export type ShareAudioCommand = "listSinks" | "prepareShareSource" | "releaseShareSource";
+type ShareAudioCommand = "listSinks" | "prepareShareSource" | "releaseShareSource";
 
 /**
  * Answers the web app's share audio calls and lets go of the share's source when the app quits or
@@ -514,7 +514,8 @@ export function initShareAudio(shareAudio?: ShareAudio): ShareAudio {
     ipcMain.handle(SHARE_AUDIO_CHANNEL, async (ev: IpcMainInvokeEvent, command: unknown, arg?: unknown) => {
         const mainFrame = global.mainWindow?.webContents.mainFrame;
         if (!mainFrame || ev.senderFrame !== mainFrame) throw new Error("Not allowed");
-        switch (command) {
+        // The cases are checked against the commands; anything else the page sends ends in default
+        switch (command as ShareAudioCommand) {
             case "listSinks":
                 return audio.listSinks();
             case "prepareShareSource":

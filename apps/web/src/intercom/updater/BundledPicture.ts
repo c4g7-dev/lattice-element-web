@@ -54,7 +54,10 @@ export function loadBundledPicture(
     return asked;
 }
 
-/** Forgets the picture that was read; for tests. */
+/**
+ * Forgets the picture that was read; for tests.
+ * @knipignore - exported for tests
+ */
 export function forgetBundledPicture(): void {
     asked = undefined;
 }

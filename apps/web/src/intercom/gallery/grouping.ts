@@ -60,7 +60,10 @@ function notGalleryImageReason(event: MatrixEvent): string | undefined {
     return undefined;
 }
 
-/** Whether an event is a plain picture message: one that can be a cell of a gallery. */
+/**
+ * Whether an event is a plain picture message: one that can be a cell of a gallery.
+ * @knipignore - exported for tests
+ */
 export function isGalleryImage(event: MatrixEvent): boolean {
     return notGalleryImageReason(event) === undefined;
 }
@@ -288,6 +291,7 @@ export function analyseGalleries(
  * @param candidates - the timeline in order
  * @param exclude - event IDs that are not to be part of a gallery (the one being edited, …)
  * @returns each gallery under the ID of its first event
+ * @knipignore - exported for tests
  */
 export function findGalleries(
     candidates: readonly GalleryCandidate[],

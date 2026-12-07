@@ -67,6 +67,12 @@ export default {
                 // count tests as entry points. NewTimelinePanel picks it up in a follow-up PR,
                 // at which point this line can go.
                 "src/viewmodels/room/timeline/RoomTimelineViewModel.ts!",
+                // Lattice: upstream's call tiles, which Lattice's own (src/intercom/CallEventTile.tsx) replace in
+                // the timeline since 1.12.35-intercom.14; kept as upstream has them, so that merges stay simple
+                "src/components/views/messages/CallEvent.tsx!",
+                "src/components/views/messages/LegacyCallEvent.tsx!",
+                "src/viewmodels/room/timeline/event-tile/call/RootCallTileViewModel.ts!",
+                "src/viewmodels/structures/auto-collapse/behaviours/CollapseOnCallResizeBehaviour.ts!",
             ],
             project: [
                 "**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,pcss}!",
@@ -93,6 +99,9 @@ export default {
             ignoreBinaries: [
                 // Used by the fetch-package script (optional)
                 "gpg",
+                // Lattice: the system's PipeWire / PulseAudio client, which the share's sound on Linux runs
+                // (src/intercom-share-audio.ts); not a package
+                "pactl",
             ],
         },
         "modules": {
