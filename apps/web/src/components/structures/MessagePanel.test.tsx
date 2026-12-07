@@ -15,7 +15,7 @@ import { EventEmitter } from "node:events";
 import { type MatrixEvent, Room, RoomMember, type Thread, ReceiptType } from "matrix-js-sdk/src/matrix";
 import { KnownMembership } from "matrix-js-sdk/src/types";
 import type { MatrixEvent as ModuleMatrixEvent } from "@element-hq/element-web-module-api";
-import { render, within } from "test-utils-rtl";
+import { act, render, within } from "test-utils-rtl";
 import * as TestUtilsMatrix from "test-utils";
 import {
     clientAndSDKContextRenderOptions,
@@ -52,6 +52,13 @@ vi.mock("../../intercom/CallEventTile", () => ({
 vi.mock("../../utils/beacon", () => ({
     useBeacon: vi.fn(),
 }));
+
+// Lattice: a test can hold what waits for the next paint (see MessagePanel's drawNewestFirst)
+const paint = vi.hoisted(() => ({ hold: undefined as ((fn: () => void) => void) | undefined }));
+vi.mock("../../intercom/AfterNextPaint", async (importOriginal) => {
+    const real = await importOriginal<typeof import("../../intercom/AfterNextPaint")>();
+    return { afterNextPaint: (fn: () => void) => (paint.hold ? paint.hold(fn) : real.afterNextPaint(fn)) };
+});
 
 const roomId = "!roomId:server_name";
 
@@ -350,6 +357,101 @@ describe("MessagePanel", function () {
         // just check we have the right number of tiles for now
         const tiles = container.getElementsByClassName("mx_EventTile");
         expect(tiles.length).toEqual(10);
+    });
+
+    // Lattice: a room opened at its live end draws the messages in view in the frame of the click
+    describe("drawing the newest messages first", () => {
+        let held: Array<() => void>;
+        const manyEvents = (): MatrixEvent[] => {
+            const ts0 = Date.parse("09 May 2004 10:00:00 GMT");
+            return Array.from({ length: 30 }, (_, i) =>
+                TestUtilsMatrix.mkMessage({ event: true, room: roomId, user: "@user:id", ts: ts0 + i * 1000 }),
+            );
+        };
+        /** The scroll panel's content as tall as `content` px, in a view `view` px high */
+        const sizes = (content: number, view: number): void => {
+            trackSpy(vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(content));
+            trackSpy(vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(view));
+        };
+        const tileIds = (container: HTMLElement): string[] =>
+            [...container.querySelectorAll<HTMLElement>(".mx_EventTile[data-event-id]")].map((t) => t.dataset.eventId!);
+
+        beforeEach(() => {
+            held = [];
+            paint.hold = (fn) => void held.push(fn);
+        });
+        afterEach(() => {
+            paint.hold = undefined;
+        });
+
+        it("draws the last messages first, and the ones above them once that is painted", async () => {
+            sizes(1000, 500);
+            const events = manyEvents();
+            const { container } = render(
+                getComponent({ events, drawNewestFirst: true }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+
+            const first = tileIds(container);
+            expect(first.length).toBeGreaterThan(0);
+            expect(first.length).toBeLessThan(events.length);
+            expect(first).toEqual(events.slice(-first.length).map((e) => e.getId()));
+
+            await act(async () => held.splice(0).forEach((fn) => fn()));
+            expect(tileIds(container)).toEqual(events.map((e) => e.getId()));
+        });
+
+        it("draws more of them before the paint while they do not fill the view", () => {
+            sizes(100, 500);
+            const events = manyEvents();
+            const { container } = render(
+                getComponent({ events, drawNewestFirst: true }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+
+            // with nothing painted in between
+            expect(tileIds(container)).toEqual(events.map((e) => e.getId()));
+        });
+
+        it("draws everything at once when not asked to", () => {
+            sizes(1000, 500);
+            const events = manyEvents();
+            const { container } = render(
+                getComponent({ events }),
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+            expect(tileIds(container)).toHaveLength(events.length);
+            expect(held).toHaveLength(0);
+        });
+
+        it("asks for older messages only once those loaded are drawn", async () => {
+            sizes(1000, 500);
+            const onFillRequest = vi.fn().mockResolvedValue(true);
+            const panel = React.createRef<MessagePanel>();
+            render(
+                <ScopedRoomContextProvider {...defaultRoomContext}>
+                    <MessagePanel
+                        {...defaultProps}
+                        ref={panel}
+                        events={manyEvents()}
+                        drawNewestFirst={true}
+                        onFillRequest={onFillRequest}
+                    />
+                </ScopedRoomContextProvider>,
+                clientAndSDKContextRenderOptions(client, sdkContext),
+            );
+            const fill = (backwards: boolean): Promise<boolean> =>
+                (panel.current as unknown as { onFillRequest(b: boolean): Promise<boolean> }).onFillRequest(backwards);
+
+            const filled = fill(true);
+            await act(async () => held.splice(0).forEach((fn) => fn()));
+            // the loaded messages were drawn, and more may be asked for
+            await expect(filled).resolves.toBe(true);
+            expect(onFillRequest).not.toHaveBeenCalledWith(true);
+
+            await expect(fill(true)).resolves.toBe(true);
+            expect(onFillRequest).toHaveBeenCalledWith(true);
+        });
     });
 
     it("shows a call announced twice as one tile, the later one", function () {

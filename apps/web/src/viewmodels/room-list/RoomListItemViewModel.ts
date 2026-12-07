@@ -461,8 +461,8 @@ export class RoomListItemViewModel
                 // InterCom: a voice channel is joined with the click that opens it, without the lobby
                 ...(isVideoRoom(this.props.room) && { view_call: true, skipLobby: true }),
             },
-            // InterCom: in the click itself, for the list to mark the room in the frame right after it
-            // rather than one later (the room is drawn after that frame, see MatrixChat.viewRoom)
+            // InterCom: in the click itself, for the list to mark the room and the room to be drawn in
+            // the frame right after it rather than one later (see MatrixChat.viewRoom)
             !dispatcher.isDispatching(),
         );
     };

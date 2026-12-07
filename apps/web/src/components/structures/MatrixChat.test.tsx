@@ -8,7 +8,7 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { vi, describe, it, expect, beforeAll, beforeEach, afterEach, type Mocked } from "vitest";
+import { vi, describe, it, expect, beforeAll, beforeEach, afterEach, onTestFinished, type Mocked } from "vitest";
 import React, { type ComponentProps, createRef, type RefObject } from "react";
 import { cleanup, fireEvent, render, type RenderResult, screen, waitFor, within, act } from "test-utils-rtl";
 import {
@@ -961,6 +961,54 @@ describe("<MatrixChat />", () => {
 
                         await act(async () => held.forEach((fn) => fn()));
                         expect(roomScreens()).toEqual(["room/" + otherRoom.roomId]);
+                    });
+
+                    // Lattice: the click's frame shows the room asked for at once, cheaply, over the room left
+                    const cover = (): HTMLElement | null => document.querySelector(".mx_RoomSwitchCover");
+
+                    it("covers the room left with the header of the room asked for until it is drawn", async () => {
+                        const names = [room.name, otherRoom.name];
+                        onTestFinished(() => void ([room.name, otherRoom.name] = names));
+                        room.name = "Room";
+                        otherRoom.name = "Other room";
+                        await getComponentAndWaitForReady();
+                        vi.mocked(defaultProps.onNewScreen).mockClear();
+                        paint.hold = (fn) => void held.push(fn);
+
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        // nothing of the room is drawn yet, its header is
+                        expect(roomScreens()).toEqual([]);
+                        expect(cover()).toHaveTextContent("Room");
+
+                        // a key held down: the cover follows each room
+                        await view({ action: Action.ViewRoom, room_id: otherRoom.roomId });
+                        expect(cover()).toHaveTextContent("Other room");
+
+                        // and comes off as the room is drawn
+                        await act(async () => held.splice(0).forEach((fn) => fn()));
+                        expect(roomScreens()).toEqual(["room/" + otherRoom.roomId]);
+                        expect(cover()).toBeNull();
+                    });
+
+                    it("puts no cover over the room shown when it is asked for again", async () => {
+                        await getComponentAndWaitForReady();
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        await act(() => sleep(150)); // drawn after the paint
+                        expect(roomScreens()).toContain("room/" + room.roomId);
+                        paint.hold = (fn) => void held.push(fn);
+
+                        await view({ action: Action.ViewRoom, room_id: room.roomId, event_id: "$event" });
+                        expect(cover()).toBeNull();
+                    });
+
+                    it("takes the cover off when another page is asked for before the room is drawn", async () => {
+                        await getComponentAndWaitForReady();
+                        paint.hold = (fn) => void held.push(fn);
+
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        expect(cover()).not.toBeNull();
+                        await view({ action: Action.ViewHomePage });
+                        expect(cover()).toBeNull();
                     });
 
                     it("draws a room waiting for the next paint before another page asked for after it", async () => {

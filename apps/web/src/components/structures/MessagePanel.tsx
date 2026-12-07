@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, createRef, type ReactNode, type TransitionEventHandler } from "react";
+import React, { type JSX, createRef, type ReactNode, type TransitionEventHandler, startTransition } from "react";
+import { flushSync } from "react-dom";
 import classNames from "classnames";
 import { type Room, type MatrixClient, RoomStateEvent, type MatrixEvent, EventType } from "matrix-js-sdk/src/matrix";
 import { logger } from "matrix-js-sdk/src/logger";
@@ -51,8 +52,11 @@ import { findMergedCallTiles } from "../../intercom/CallTileEvents";
 import { findLastSuccessfulWeSent } from "../../viewmodels/room/timeline/event-tile/EventTileReceiptState";
 import { getReadReceiptsByShownEvent, getReadReceiptsForEvent, type ShownReadReceipt } from "../../utils/read-receipts";
 import { DateSeparatorWrapper } from "./DateSeparatorWrapper";
+import { afterNextPaint } from "../../intercom/AfterNextPaint";
 
 const CONTINUATION_MAX_INTERVAL = 5 * 60 * 1000; // 5 minutes
+/** Lattice: how many of its last items a list drawing its newest messages first starts with (see drawNewestFirst) */
+const FIRST_DRAWN_ITEMS = 12;
 const continuedTypes = [EventType.Sticker, EventType.RoomMessage];
 
 /**
@@ -197,12 +201,21 @@ interface IProps {
     disableGrouping?: boolean;
 
     callEventGroupers: Map<string, LegacyCallEventGrouper>;
+
+    /**
+     * Lattice: draw the newest messages first, those in view at the bottom, and the ones above them
+     * once that frame is painted, without moving what is in view: a room switched to then shows its
+     * messages in the frame of the click. For a list opened at its live end, not at an event.
+     */
+    drawNewestFirst?: boolean;
 }
 
 interface IState {
     ghostReadMarkers: string[];
     showTypingNotifications: boolean;
     hideSender: boolean;
+    /** Lattice: how many of the last items are drawn while the others wait (see drawNewestFirst); null once all are */
+    drawnFromEnd: number | null;
 }
 
 /* (almost) stateless UI component which builds the event tiles in the room timeline.
@@ -276,6 +289,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
             ghostReadMarkers: [],
             showTypingNotifications: SettingsStore.getValue("showTypingNotifications"),
             hideSender: this.shouldHideSender(),
+            drawnFromEnd: props.drawNewestFirst ? FIRST_DRAWN_ITEMS : null,
         };
 
         // Cache these settings on mount since Settings is expensive to query,
@@ -293,6 +307,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
         );
         this.calculateRoomMembersCount();
         this.props.room?.currentState.on(RoomStateEvent.Update, this.calculateRoomMembersCount);
+        this.drawUntilViewFilled();
     }
 
     public componentWillUnmount(): void {
@@ -304,6 +319,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
     }
 
     public componentDidUpdate(prevProps: IProps, prevState: IState): void {
+        if (prevState.drawnFromEnd !== this.state.drawnFromEnd) this.drawUntilViewFilled();
         if (prevProps.layout !== this.props.layout) {
             this.calculateRoomMembersCount();
         }
@@ -456,8 +472,63 @@ export default class MessagePanel extends React.Component<IProps, IState> {
      * defaults to 0.
      */
     public scrollToEvent(eventId: string, pixelOffset?: number, offsetBase?: number): void {
+        // Lattice: an event of those waiting to be drawn is drawn first (see drawNewestFirst)
+        if (this.waitingToBeDrawn) flushSync(() => this.setState({ drawnFromEnd: null }));
         this.scrollPanel.current?.scrollToToken(eventId, pixelOffset, offsetBase);
     }
+
+    /** Lattice: resolved once the items waiting to be drawn are (see drawNewestFirst) */
+    private restDrawn?: Promise<void>;
+    /** Lattice: the first item drawn, for so many from the end (see drawNewestFirst) */
+    private drawStart?: { drawn: number; from: number };
+
+    /** Lattice: whether some of the items loaded wait to be drawn (see drawNewestFirst) */
+    private get waitingToBeDrawn(): boolean {
+        return this.state.drawnFromEnd !== null && (this.drawStart?.from ?? 0) > 0;
+    }
+
+    /**
+     * Lattice: while the newest messages are drawn first, draws more of them before the frame is
+     * painted if they leave the top of the view empty, and the others once it is painted.
+     */
+    private drawUntilViewFilled(): void {
+        const drawn = this.state.drawnFromEnd;
+        if (drawn === null || this.restDrawn) return;
+        // all drawn already, and those coming in below will be
+        if (!this.waitingToBeDrawn) {
+            this.restDrawn = Promise.resolve();
+            return;
+        }
+        const sn = this.scrollPanel.current?.divScroll;
+        if (sn && sn.scrollHeight <= sn.clientHeight) {
+            // in this commit, before the paint
+            this.setState({ drawnFromEnd: drawn * 2 });
+            return;
+        }
+        void this.drawRest();
+    }
+
+    private drawRest(): Promise<void> {
+        this.restDrawn ??= new Promise<void>((resolve) =>
+            afterNextPaint(() => {
+                if (this.unmounted || this.state.drawnFromEnd === null) return resolve();
+                // as a transition, rendered in slices between frames; drawn above the view, and
+                // the panel keeps to its bottom
+                startTransition(() => this.setState({ drawnFromEnd: null }, resolve));
+            }),
+        );
+        return this.restDrawn;
+    }
+
+    private onFillRequest = async (backwards: boolean): Promise<boolean> => {
+        // Lattice: the messages above that are loaded but wait to be drawn come first (see
+        // drawNewestFirst), and then more may be asked for
+        if (backwards && this.waitingToBeDrawn) {
+            await this.drawRest();
+            return true;
+        }
+        return (await this.props.onFillRequest?.(backwards)) ?? false;
+    };
 
     public scrollToEventIfNeeded(eventId: string): void {
         const node = this.getNodeForEventId(eventId);
@@ -1028,6 +1099,16 @@ export default class MessagePanel extends React.Component<IProps, IState> {
         }
     }
 
+    /** Lattice: the items to draw: all, or the last of them first (see drawNewestFirst) */
+    private drawnEventTiles(): ReactNode[] {
+        const tiles = this.getEventTiles();
+        const drawn = this.state.drawnFromEnd;
+        if (drawn === null) return tiles;
+        // from the same item on while messages come in below
+        if (this.drawStart?.drawn !== drawn) this.drawStart = { drawn, from: Math.max(0, tiles.length - drawn) };
+        return tiles.slice(this.drawStart.from);
+    }
+
     public render(): React.ReactNode {
         let topSpinner;
         let bottomSpinner;
@@ -1081,14 +1162,14 @@ export default class MessagePanel extends React.Component<IProps, IState> {
                     ref={this.scrollPanel}
                     className={classes}
                     onScroll={this.props.onScroll}
-                    onFillRequest={this.props.onFillRequest}
+                    onFillRequest={this.onFillRequest}
                     onUnfillRequest={this.props.onUnfillRequest}
                     style={style}
                     stickyBottom={this.props.stickyBottom}
                     fixedChildren={ircResizer}
                 >
                     {topSpinner}
-                    {this.getEventTiles()}
+                    {this.drawnEventTiles()}
                     {whoIsTyping}
                     {bottomSpinner}
                 </ScrollPanel>

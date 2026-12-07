@@ -151,6 +151,7 @@ import { type QrLoginCredentials } from "../views/auth/LoginWithQR.tsx";
 import { configureFromCompletedOAuthLogin } from "../../Lifecycle";
 import { LegacyCryptoUnsupportedViewModel } from "../../viewmodels/crypto/legacyCryptoUnsupportedViewModel.ts";
 import { afterNextPaint } from "../../intercom/AfterNextPaint";
+import { roomSwitchCover } from "../../intercom/RoomSwitchCover";
 
 const AUTH_SCREENS = ["register", "mobile_register", "login", "forgot_password", "start_sso", "start_cas", "welcome"];
 
@@ -547,6 +548,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
 
     public componentWillUnmount(): void {
         this.pendingRoomView = undefined;
+        roomSwitchCover.hide();
         Lifecycle.stopMatrixClient();
         dis.unregister(this.dispatcherRef);
         this.themeWatcher?.off(ThemeWatcherEvent.Change, setTheme);
@@ -1099,11 +1101,13 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
         if (roomInfo.event_id && roomInfo.highlighted) {
             presentedId += "/" + roomInfo.event_id;
         }
-        // InterCom: the room list marks the room as the room view store changes (see
-        // RoomListViewModel.onRoomViewStoreUpdate), and that is painted before the room is drawn,
-        // which takes frames: the highlight moves under the click at once, and the header and the
-        // timeline then change together. Rooms asked for in the meantime (a key held down) draw
-        // only the last one; any other page first draws the room, so that the order is kept.
+        // InterCom: the click's own frame answers at once and cheaply: the room list marks the room
+        // (see RoomListViewModel.onRoomViewStoreUpdate) and RoomSwitchCover puts the room's header
+        // over the room left, hiding it. The room itself, which takes frames to draw, is drawn after
+        // that paint, in one go (its newest messages first, see MessagePanel's drawNewestFirst), and
+        // the cover comes off in the same frame. Rooms asked for in the meantime (a key held down)
+        // move the cover along and draw only the last one; any other page first draws the room, so
+        // that the order is kept.
         const view: PendingRoomView = {
             state: {
                 view: Views.LOGGED_IN,
@@ -1120,11 +1124,19 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
             },
         };
         this.pendingRoomView = view;
+        if (this.state.page_type === PageType.RoomView && roomInfo.room_id === this.state.currentRoomId) {
+            roomSwitchCover.hide();
+        } else if (roomInfo.room_id) {
+            roomSwitchCover.show(roomInfo.room_id);
+        }
         afterNextPaint(() => {
             if (this.pendingRoomView !== view) return;
             this.pendingRoomView = undefined;
-            // drawn in this task, in one go
-            flushSync(() => this.setState(view.state, view.callback));
+            // drawn in this task, in one go, and the cover taken off in the same frame
+            flushSync(() => {
+                this.setState(view.state, view.callback);
+                roomSwitchCover.hide();
+            });
         });
     }
 
@@ -1133,6 +1145,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
      * asked for after it; its screen is told at once, before that page's.
      */
     private applyPendingRoomView(): void {
+        roomSwitchCover.hide();
         const view = this.pendingRoomView;
         if (!view) return;
         this.pendingRoomView = undefined;

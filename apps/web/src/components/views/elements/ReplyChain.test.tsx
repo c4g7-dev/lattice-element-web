@@ -166,6 +166,31 @@ describe("ReplyChain", () => {
             return { cli, parentEv };
         };
 
+        /** A message replying to $quoted in a room of `cli`, with `target` (if any) resolvable in the room */
+        const setUpIn = async (
+            cli: MatrixClient,
+            roomId: string,
+            target: MatrixEvent | null,
+        ): Promise<{ parentEv: MatrixEvent }> => {
+            if (target)
+                vi.spyOn(cli.getRoom(roomId)!, "findEventById").mockImplementation((id) =>
+                    id === target.getId() ? target : undefined,
+                );
+            const parentEv = mkEvent({
+                event: true,
+                type: "m.room.message",
+                user: cli.getUserId()!,
+                room: roomId,
+                id: "$reply",
+                content: {
+                    "body": "Reply",
+                    "msgtype": "m.text",
+                    "m.relates_to": { "m.in_reply_to": { event_id: "$quoted" } },
+                },
+            });
+            return { parentEv };
+        };
+
         const mkQuoted = (cli: MatrixClient, roomId: string): MatrixEvent =>
             mkEvent({
                 event: true,
@@ -221,7 +246,8 @@ describe("ReplyChain", () => {
             expect(placeholder!.querySelectorAll(".mx_ReplyChain_placeholderRow")).toHaveLength(2);
         });
 
-        it("uses a spinner rather than the skeleton outside the new timeline", async () => {
+        // Lattice: the classic timeline's quotes hold their height the same way (upstream: a spinner)
+        it("holds the skeleton rather than a spinner in the classic timeline too", async () => {
             const { cli, parentEv } = await setUp(null);
             vi.spyOn(cli, "getEventTimeline").mockReturnValue(new Promise(() => {}) as never);
 
@@ -230,8 +256,62 @@ describe("ReplyChain", () => {
                 withClientContextRenderOptions(cli),
             );
 
-            expect(container.querySelector(".mx_ReplyChain_placeholder")).toBeNull();
-            expect(container.querySelector(".mx_Spinner")).not.toBeNull();
+            expect(container.querySelector(".mx_Spinner")).toBeNull();
+            const placeholder = container.querySelector(".mx_ReplyChain_placeholder");
+            expect(placeholder!.querySelectorAll(".mx_ReplyChain_placeholderRow")).toHaveLength(2);
+        });
+
+        it("shows a quoted message the room has on the first render in the classic timeline", async () => {
+            const cli = stubClient();
+            const { room_id: roomId } = await cli.createRoom({});
+            const quoted = mkQuoted(cli, roomId);
+            const { parentEv } = await setUpIn(cli, roomId, quoted);
+            const getEventTimeline = vi.spyOn(cli, "getEventTimeline");
+
+            const { container } = render(
+                <ReplyChain parentEv={parentEv} setQuoteExpanded={vi.fn()} />,
+                withClientContextRenderOptions(cli),
+            );
+
+            // No loading state at all: the quote is drawn in the render that mounts it
+            expect(container.querySelector("[data-testid='reply-tile']")).not.toBeNull();
+            expect(container.querySelector(".mx_ReplyChain_placeholder, .mx_Spinner")).toBeNull();
+            expect(getEventTimeline).not.toHaveBeenCalled();
+        });
+
+        it("draws who a nested reply was answering on the first render when the room has that message", async () => {
+            const cli = stubClient();
+            const { room_id: roomId } = await cli.createRoom({});
+            const room = cli.getRoom(roomId)!;
+            const grandparent = mkEvent({
+                event: true,
+                type: "m.room.message",
+                user: cli.getUserId()!,
+                room: roomId,
+                id: "$grandparent",
+                content: { body: "First", msgtype: "m.text" },
+            });
+            const quoted = mkEvent({
+                event: true,
+                type: "m.room.message",
+                user: cli.getUserId()!,
+                room: roomId,
+                id: "$quoted",
+                content: {
+                    "body": "Quoted",
+                    "msgtype": "m.text",
+                    "m.relates_to": { "m.in_reply_to": { event_id: "$grandparent" } },
+                },
+            });
+            vi.spyOn(room, "findEventById").mockImplementation((id) =>
+                id === "$quoted" ? quoted : id === "$grandparent" ? grandparent : undefined,
+            );
+            const { parentEv } = await setUpIn(cli, roomId, null);
+
+            render(<ReplyChain parentEv={parentEv} setQuoteExpanded={vi.fn()} />, withClientContextRenderOptions(cli));
+
+            // synchronously: no waitFor
+            expect(screen.getByText("In reply to", { exact: false })).toBeInTheDocument();
         });
 
         it("reports an error when the quoted message cannot be fetched", async () => {

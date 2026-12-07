@@ -64,12 +64,14 @@ function getViewModel({
     showPreview = true,
     urlPreviewKind = "fetchonly",
     content,
+    moduleUrlPreviewApi = new UrlPreviewApi(),
 }: {
     mediaVisible?: boolean;
     visible?: boolean;
     showPreview?: boolean;
     urlPreviewKind?: UrlPreviewKind;
     content?: object;
+    moduleUrlPreviewApi?: UrlPreviewApi;
 } = {}): {
     vm: UrlPreviewGroupViewModel;
     client: MockedObject<MatrixClient>;
@@ -97,7 +99,7 @@ function getViewModel({
             id: "$id",
         }),
         urlPreviewKind,
-        moduleUrlPreviewApi: new UrlPreviewApi(),
+        moduleUrlPreviewApi,
     });
     return { vm, client, onImageClicked };
 }
@@ -270,6 +272,54 @@ describe("UrlPreviewGroupViewModel", () => {
     });
 
     describe("bundled link previews (MSC4095)", () => {
+        // Lattice: the cards are drawn with the message rather than a moment after it
+        it("has the bundled previews in its first snapshot when none needs fetching", () => {
+            const { vm, client } = getViewModel({
+                urlPreviewKind: "preferbundled",
+                content: {
+                    msgtype: MsgType.Text,
+                    body: `${BUNDLE_PREVIEW_ONE.matched_url} ${BUNDLE_PREVIEW_TWO.matched_url}`,
+                    [BUNDLED_LINK_PREVIEWS]: [BUNDLE_PREVIEW_ONE, BUNDLE_PREVIEW_TWO],
+                },
+            });
+
+            expect(vm.getSnapshot().previews).toMatchObject([
+                { link: "https://example.org/1", title: "Bundled one", description: "First bundled preview" },
+                { link: "https://example.org/2", title: "Bundled two", description: "Second bundled preview" },
+            ]);
+            expect(vm.previewLinks).toEqual(["https://example.org/1", "https://example.org/2"]);
+            expect(client.getUrlPreview).not.toHaveBeenCalled();
+        });
+
+        it("waits for its previews as before when one needs the server", () => {
+            const { vm } = getViewModel({
+                urlPreviewKind: "preferbundled",
+                content: {
+                    msgtype: MsgType.Text,
+                    body: `${BUNDLE_PREVIEW_ONE.matched_url} https://example.org/bare`,
+                    [BUNDLED_LINK_PREVIEWS]: [BUNDLE_PREVIEW_ONE, { matched_url: "https://example.org/bare" }],
+                },
+            });
+
+            expect(vm.getSnapshot().previews).toEqual([]);
+        });
+
+        it("waits for its previews as before when a module previews a link", () => {
+            const moduleUrlPreviewApi = new UrlPreviewApi();
+            moduleUrlPreviewApi.registerPreviewHandler(/example\.org\/2/, async () => null);
+            const { vm } = getViewModel({
+                urlPreviewKind: "preferbundled",
+                moduleUrlPreviewApi,
+                content: {
+                    msgtype: MsgType.Text,
+                    body: `${BUNDLE_PREVIEW_ONE.matched_url} ${BUNDLE_PREVIEW_TWO.matched_url}`,
+                    [BUNDLED_LINK_PREVIEWS]: [BUNDLE_PREVIEW_ONE, BUNDLE_PREVIEW_TWO],
+                },
+            });
+
+            expect(vm.getSnapshot().previews).toEqual([]);
+        });
+
         it("should render bundled previews when the message is text and the bundle is enabled", async () => {
             const { vm, client } = getViewModel({
                 urlPreviewKind: "preferbundled",
