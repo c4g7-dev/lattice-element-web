@@ -158,6 +158,14 @@ export class MiniPlayerStore {
         this.setState(STOPPED);
     };
 
+    /**
+     * Told when a video has played to its end: it stops, so that its card shows its thumbnail and
+     * play button again rather than the site's end screen, and the window closes.
+     */
+    public ended(key: string): void {
+        if (this.state.video?.key === key) this.close();
+    }
+
     /** Whether the video of this key is the one playing. */
     public isPlaying(key: string): boolean {
         return this.state.video?.key === key;

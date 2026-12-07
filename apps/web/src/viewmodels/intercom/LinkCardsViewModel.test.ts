@@ -123,7 +123,7 @@ describe("LinkCardsViewModel", () => {
             eventId: "$message",
             title: YOUTUBE,
             providerName: "YouTube",
-            src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw?autoplay=1&rel=0&playsinline=1",
+            src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw?autoplay=1&rel=0&playsinline=1&enablejsapi=1",
             frame: true,
         });
         expect(vm.getSnapshot().cards.map((card) => card.video?.state)).toEqual(["here", "idle"]);

@@ -107,6 +107,9 @@ function youTubeId(url: URL): { id: string; short: boolean } | null {
  * `youtube.com/watch?v=ID`, `/shorts/ID`, `/live/ID`, `/embed/ID` (also on `www.`, `m.` and
  * youtube-nocookie.com) and `youtu.be/ID`, with a start time from `t=` or `start=`. A Short
  * (`/shorts/ID`) is upright.
+ *
+ * The player is asked for its events (`enablejsapi=1`), so that the card can tell when the video
+ * has ended and show its thumbnail again (see `YouTubeEvents.ts`).
  */
 export function youTubeVideo(link: string): PlayableVideo | null {
     const url = httpsUrl(link);
@@ -118,6 +121,7 @@ export function youTubeVideo(link: string): PlayableVideo | null {
     if (start !== undefined) params.set("start", String(start));
     params.set("rel", "0");
     params.set("playsinline", "1");
+    params.set("enablejsapi", "1");
     const video: PlayableVideo = {
         provider: "youtube",
         src: `${YOUTUBE_PLAYER_ORIGIN}/embed/${found.id}?${params}`,

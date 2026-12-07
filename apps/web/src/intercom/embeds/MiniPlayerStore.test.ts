@@ -125,6 +125,16 @@ describe("MiniPlayerStore", () => {
         revoke.mockRestore();
     });
 
+    it("stops a video that has played to its end, so its card shows its thumbnail again; not another", () => {
+        const first = video("$one");
+        store.play(first);
+        store.setAnchor("a1", first.key, 1);
+        store.ended(video("$two").key);
+        expect(store.getSnapshot().video).toBe(first);
+        store.ended(first.key);
+        expect(store.getSnapshot()).toEqual({ video: null, place: "window", host: null, paused: false });
+    });
+
     it("closes", () => {
         store.play(video("$one"));
         store.close();

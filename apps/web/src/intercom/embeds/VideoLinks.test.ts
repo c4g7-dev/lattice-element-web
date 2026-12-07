@@ -11,7 +11,7 @@ import { parseStartTime, playableVideo, videoFile, vimeoVideo, youTubeVideo } fr
 
 const ID = "aB3_-xY9zQw";
 const player = (query = ""): string =>
-    `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1${query}&rel=0&playsinline=1`;
+    `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1${query}&rel=0&playsinline=1&enablejsapi=1`;
 
 describe("parseStartTime", () => {
     it.each([
