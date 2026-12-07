@@ -148,6 +148,37 @@ export class UrlPreviewGroupViewModel
             props.showTooltips,
             props.moduleUrlPreviewApi,
         );
+        this.takeBundledPreviewsNow();
+    }
+
+    /**
+     * Lattice: the previews a message came with, when none needs anything fetched (see
+     * UrlPreviewFetcher.previewFromBundleNow), are the first snapshot, so that its cards are drawn
+     * with the message: when they came a moment after it, they moved the messages under it.
+     * computeSnapshot then makes the same.
+     */
+    private takeBundledPreviewsNow(): void {
+        const { mxEvent, urlPreviewKind } = this.props;
+        const content = mxEvent.getContent<RoomMessageEventContent>();
+        const bundle = content[BUNDLED_LINK_PREVIEWS];
+        if (!Array.isArray(bundle) || bundle.length === 0 || isWaitingForPreviews(mxEvent)) return;
+        if (content.msgtype !== MsgType.Text || urlPreviewKind === "fetchonly") return;
+        if (this.visibility <= PreviewVisibility.UserHidden) return;
+
+        const loadMedia = this.visibility === PreviewVisibility.Visible;
+        const previews: UrlPreview[] = [];
+        for (const single of bundle.slice(0, this.limitPreviews ? MAX_PREVIEWS_WHEN_LIMITED : undefined)) {
+            const preview = this.fetcher.previewFromBundleNow(single, mxEvent, loadMedia);
+            if (preview === undefined) return;
+            if (preview) previews.push(preview);
+        }
+        this.links = bundle.map((entry) => entry.matched_url);
+        this.snapshot.merge({
+            previews,
+            totalPreviewCount: this.links.length,
+            previewsLimited: this.limitPreviews,
+            overPreviewLimit: this.links.length > MAX_PREVIEWS_WHEN_LIMITED,
+        });
     }
 
     /**

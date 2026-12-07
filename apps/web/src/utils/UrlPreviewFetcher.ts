@@ -267,37 +267,19 @@ export class UrlPreviewFetcher {
         if (!URL.canParse(single.matched_url)) {
             return null;
         }
-        const body = event.getContent().body;
         const modulePreview = await this.previewModuleApi.getPreview(single.matched_url, event);
         if (modulePreview) {
             return modulePreview;
         }
-        const url = new URL(single.matched_url);
-        if (url.protocol !== "http:" && url.protocol !== "https:")
-            // Invalid protocol, skip.
-            return null;
-
-        if (!body.includes(single.matched_url)) return null;
+        // Lattice: what the bundle itself gives, which previewFromBundleNow makes at once
+        const preview = this.previewOfBundle(single, event);
+        if (!preview) return null;
 
         if (Object.keys(single).length === 1)
             // We ONLY have the matched_url, so request a preview.
             return allowServerFallback ? await this.fetchPreview(single.matched_url, loadMedia) : null;
 
-        const preview: UrlPreview = {
-            link: single.matched_url,
-            title: single["og:title"] ?? single.matched_url,
-            siteName: url.hostname,
-            showTooltipOnLink: !!(single.matched_url !== single["og:title"] && this.showTooltips),
-            description: single["og:description"],
-            ogUrl: single["og:url"],
-        };
-        // Lattice: the fields the card reads, and the site's name where the sender gave it
-        preview.siteName = bundledSiteName(single) ?? preview.siteName;
-        preview.additionalBundleContent = latticePreviewFields(single);
-
         const encryptedImage = single["beeper:image:encryption"];
-
-        if (!encryptedImage && !single["og:image"]) return preview;
 
         // missing fields from the bundle because backend does provide it:
         // - siteName (can be computed)
@@ -321,9 +303,55 @@ export class UrlPreviewFetcher {
                 height: UrlPreviewFetcher.getNumberFromOpenGraph(single["og:image:height"]),
                 playable: false, // no way to know from bundle, so assume false
             };
-
-            return preview;
         }
+
+        return preview;
+    }
+
+    /**
+     * Lattice: {@link previewFromBundle} at once, for a preview that needs nothing fetched or
+     * decrypted and whose link no module previews; undefined for any other. A message's cards are
+     * then drawn with it, rather than a moment after, moving what is below.
+     */
+    public previewFromBundleNow(
+        single: UnstableBundledUrlPreviewSingle,
+        event: MatrixEvent,
+        loadMedia = false,
+    ): UrlPreview | null | undefined {
+        if (!URL.canParse(single.matched_url)) return null;
+        if (this.previewModuleApi.handles(single.matched_url)) return undefined;
+        if (Object.keys(single).length === 1) return undefined;
+        if (single["beeper:image:encryption"] && loadMedia) return undefined;
+        return this.previewOfBundle(single, event);
+    }
+
+    /**
+     * Lattice: a bundle item's preview as far as the bundle gives it, with its picture unless that
+     * is encrypted; null for a link that is not on the web or not in the message. (Upstream has
+     * this in previewFromBundle.)
+     */
+    private previewOfBundle(single: UnstableBundledUrlPreviewSingle, event: MatrixEvent): UrlPreview | null {
+        const body = event.getContent().body;
+        const url = new URL(single.matched_url);
+        if (url.protocol !== "http:" && url.protocol !== "https:")
+            // Invalid protocol, skip.
+            return null;
+
+        if (!body.includes(single.matched_url)) return null;
+
+        const preview: UrlPreview = {
+            link: single.matched_url,
+            title: single["og:title"] ?? single.matched_url,
+            siteName: url.hostname,
+            showTooltipOnLink: !!(single.matched_url !== single["og:title"] && this.showTooltips),
+            description: single["og:description"],
+            ogUrl: single["og:url"],
+        };
+        // Lattice: the fields the card reads, and the site's name where the sender gave it
+        preview.siteName = bundledSiteName(single) ?? preview.siteName;
+        preview.additionalBundleContent = latticePreviewFields(single);
+
+        if (single["beeper:image:encryption"] || !single["og:image"]) return preview;
 
         // otherwise its a plain image url
         const media = mediaFromMxc(single["og:image"], this.client);
@@ -339,7 +367,7 @@ export class UrlPreviewFetcher {
             imageThumb: thumb,
             imageFull: media.srcHttp,
             imageType: single["og:image:type"],
-            mxcImageFull: single["og:image"]!,
+            mxcImageFull: single["og:image"],
             width: UrlPreviewFetcher.getNumberFromOpenGraph(single["og:image:width"]),
             height: UrlPreviewFetcher.getNumberFromOpenGraph(single["og:image:height"]),
             playable: false, // assume false

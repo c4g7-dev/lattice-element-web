@@ -16,6 +16,11 @@ export class UrlPreviewApi implements IUrlPreviewApi {
     public registerPreviewHandler(regex: RegExp, handler: UrlPreviewHandler): void {
         this.handlers.set(regex, handler);
     }
+    /** Lattice: whether a module previews this URL (see UrlPreviewFetcher.previewFromBundleNow) */
+    public handles(url: string): boolean {
+        return [...this.handlers.keys()].some((regex) => !!url.match(regex));
+    }
+
     public async getPreview(url: string, mxEvent?: MatrixEvent): Promise<UrlPreview | null> {
         for (const [regex, handler] of this.handlers) {
             // If the regex matches, we skip other handler regardless of the outcome.
