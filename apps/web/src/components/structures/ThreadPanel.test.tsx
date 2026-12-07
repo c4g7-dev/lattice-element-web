@@ -229,7 +229,9 @@ describe("ThreadPanel", () => {
                 <TestThreadPanel />,
                 clientAndSDKContextRenderOptions(createTestClient(), SDKContextClass.instance),
             );
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
+            // Lattice: TimelinePanel takes the live timeline at once, so the list is drawn without the
+            // loading state upstream waits for here and after each change of filter; the waits for
+            // the tiles below see the list change.
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(3);
@@ -239,7 +241,6 @@ describe("ThreadPanel", () => {
             });
             await waitFor(() => expect(renderResult.container.querySelector(".mx_ThreadPanel_dropdown")).toBeTruthy());
             toggleThreadFilter(renderResult.container, ThreadFilterType.My);
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(2);
@@ -247,7 +248,6 @@ describe("ThreadPanel", () => {
                 expect(events[1]).toEqual(toEventData(ownThread.rootEvent));
             });
             toggleThreadFilter(renderResult.container, ThreadFilterType.All);
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(3);
@@ -277,7 +277,9 @@ describe("ThreadPanel", () => {
                 <TestThreadPanel />,
                 clientAndSDKContextRenderOptions(createTestClient(), SDKContextClass.instance),
             );
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
+            // Lattice: TimelinePanel takes the live timeline at once, so the list is drawn without the
+            // loading state upstream waits for here and after each change of filter; the waits for
+            // the tiles below see the list change.
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(1);
@@ -285,13 +287,11 @@ describe("ThreadPanel", () => {
             });
             await waitFor(() => expect(renderResult.container.querySelector(".mx_ThreadPanel_dropdown")).toBeTruthy());
             toggleThreadFilter(renderResult.container, ThreadFilterType.My);
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(0);
             });
             toggleThreadFilter(renderResult.container, ThreadFilterType.All);
-            await waitFor(() => expect(renderResult.container.querySelector(".mx_AutoHideScrollbar")).toBeFalsy());
             await waitFor(() => {
                 const events = findEvents(renderResult.container);
                 expect(events).toHaveLength(1);
