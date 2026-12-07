@@ -116,8 +116,9 @@ Audio
   A remap of the same monitor that is already loaded (your own, e.g. from pipewire-pulse.conf.d)
   is used as it is and never unloaded; what Lattice loaded is unloaded when the source leaves the
   mix, when the share ends and when the app quits. Needs pactl; without it the section is hidden.
-- Sources described as InterCom-Share-_, InterCom-Screen-_ or "InterCom share: *" are share sources:
-  they are offered for a share's audio and kept out of the microphone list.
+- Sources described as InterCom-Share-_, InterCom-Screen-_ or "Lattice share: *" ("InterCom share: *"
+  as the app called them up to 1.12.36-lattice.21) are share sources: they are offered for a share's
+  audio and kept out of the microphone list.
 - Element Call reaches this through the widget action io.intercom.share_audio, which Element Web
   answers for the bundled call widget only (apps/web/src/intercom/ShareAudioBridge.ts).
 

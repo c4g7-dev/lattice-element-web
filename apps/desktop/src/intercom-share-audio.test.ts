@@ -103,11 +103,11 @@ describe("load-module arguments", () => {
     });
 
     it("takes everything the argument parser reads out of a description", () => {
-        expect(shareSourceDescription("Virtual Music")).toBe("InterCom share: Virtual Music");
+        expect(shareSourceDescription("Virtual Music")).toBe("Lattice share: Virtual Music");
         expect(shareSourceDescription(`A "quoted" 'name' with \\ and = and\nnewline`)).toBe(
-            "InterCom share: A quoted name with and and newline",
+            "Lattice share: A quoted name with and and newline",
         );
-        expect(shareSourceDescription("")).toBe("InterCom share: sink");
+        expect(shareSourceDescription("")).toBe("Lattice share: sink");
         expect(shareSourceDescription("x".repeat(500)).length).toBeLessThanOrEqual(116);
     });
 
@@ -117,7 +117,7 @@ describe("load-module arguments", () => {
             "module-remap-source",
             "master=virtual-music.monitor",
             "source_name=intercom-share-virtual-music",
-            `source_properties="device.description='InterCom share: Virtual Music'"`,
+            `source_properties="device.description='Lattice share: Virtual Music'"`,
         ]);
     });
 
@@ -125,7 +125,7 @@ describe("load-module arguments", () => {
         expect(() => loadModuleArgs("x master=y", "d")).toThrow("Invalid sink name");
         const args = loadModuleArgs("virtual-music", `x'" master=evil source_name=evil`);
         expect(args).toHaveLength(5);
-        expect(args[4]).toBe(`source_properties="device.description='InterCom share: x master evil source_name evil'"`);
+        expect(args[4]).toBe(`source_properties="device.description='Lattice share: x master evil source_name evil'"`);
     });
 
     it("unloads by a whole, positive number only", () => {
@@ -205,12 +205,12 @@ describe("parsing pactl", () => {
     it("reads a module's arguments, quoted or not", () => {
         expect(
             parseModuleArgument(
-                `master=virtual-music.monitor source_name=intercom-share-virtual-music source_properties="device.description='InterCom share: Virtual Music'"`,
+                `master=virtual-music.monitor source_name=intercom-share-virtual-music source_properties="device.description='Lattice share: Virtual Music'"`,
             ),
         ).toEqual({
             master: "virtual-music.monitor",
             source_name: "intercom-share-virtual-music",
-            source_properties: "device.description='InterCom share: Virtual Music'",
+            source_properties: "device.description='Lattice share: Virtual Music'",
         });
     });
 
@@ -303,7 +303,7 @@ describe("ShareAudio", () => {
         const audio = new ShareAudio(run, { ...options, log });
         expect(await audio.prepare("virtual-music")).toEqual({
             sourceName: "intercom-share-virtual-music",
-            description: "InterCom share: Virtual Music",
+            description: "Lattice share: Virtual Music",
             reused: false,
         });
         expect(run).toHaveBeenCalledWith(loadModuleArgs("virtual-music", "Virtual Music"));
@@ -386,7 +386,7 @@ describe("ShareAudio", () => {
             "virtual-music": undefined,
         });
         await audio.prepare("virtual-music");
-        expect((await byName())["virtual-music"]).toBe("InterCom share: Virtual Music");
+        expect((await byName())["virtual-music"]).toBe("Lattice share: Virtual Music");
     });
 
     it("loads one module for two requests made at once", async () => {
@@ -451,7 +451,7 @@ describe("initShareAudio", () => {
         await expect(handler({ senderFrame: mainFrame }, "rm -rf")).rejects.toThrow("Unknown");
         expect(await handler({ senderFrame: mainFrame }, "listSinks")).toMatchObject({ supported: true });
         expect(await handler({ senderFrame: mainFrame }, "prepareShareSource", "virtual-music")).toMatchObject({
-            description: "InterCom share: Virtual Music",
+            description: "Lattice share: Virtual Music",
         });
         await handler({ senderFrame: mainFrame }, "releaseShareSource", "virtual-discord");
         expect(audio.ownedModules).toHaveLength(1);

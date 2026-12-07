@@ -26,8 +26,11 @@ import { logDiagnostics } from "./intercom-diagnostics.js";
 
 /** The prefix of every source InterCom makes, which is also how one left by a crash is recognised. */
 export const SHARE_SOURCE_PREFIX = "intercom-share-";
-/** What the source is called in a device list, before the sink's own description. */
-export const SHARE_DESCRIPTION_PREFIX = "InterCom share: ";
+/**
+ * What the source is called in a device list, before the sink's own description. It was "InterCom share: " up to
+ * 1.12.36-lattice.21; Element Call takes both as a share's source, and a remap left from then is reused as it is.
+ */
+export const SHARE_DESCRIPTION_PREFIX = "Lattice share: ";
 
 const REMAP_MODULE = "module-remap-source";
 

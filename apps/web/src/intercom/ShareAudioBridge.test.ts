@@ -42,7 +42,7 @@ function fakeShareAudio(): NonNullable<NonNullable<Window["electron"]>["intercom
         listSinks: vi.fn().mockResolvedValue({ supported: true, sinks: [] }),
         prepareShareSource: vi
             .fn()
-            .mockResolvedValue({ sourceName: "intercom-share-a", description: "InterCom share: A", reused: false }),
+            .mockResolvedValue({ sourceName: "intercom-share-a", description: "Lattice share: A", reused: false }),
         releaseShareSource: vi.fn().mockResolvedValue(undefined),
     };
 }
@@ -88,7 +88,7 @@ describe("attachShareAudioBridge", () => {
         expect(shareAudio.prepareShareSource).toHaveBeenCalledWith("a");
         expect(api.reply).toHaveBeenLastCalledWith(prepare.detail, {
             sourceName: "intercom-share-a",
-            description: "InterCom share: A",
+            description: "Lattice share: A",
             reused: false,
         });
 
