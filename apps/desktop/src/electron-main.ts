@@ -53,7 +53,7 @@ import { type ConfigOptions, loadConfig } from "./config.js";
 import { configureChromium, grantDisplayMedia, WINDOW_BACKGROUND } from "./intercom.js";
 import { initDiagnostics, labelDiagnosticsWindow, logDiagnostics } from "./intercom-diagnostics.js";
 import { initShareAudio } from "./intercom-share-audio.js";
-import { initShareCapture, isFrameOf, type ShareCapture } from "./intercom-share-capture.js";
+import { initShareCapture, isCallFrame, type ShareCapture } from "./intercom-share-capture.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
@@ -441,9 +441,11 @@ app.on("ready", async () => {
 
             // InterCom: the system's sound for the share that is on, asked for by the call in this
             // window just before: the source the user picked for it, without the picker again
-            const armed = shareCapture?.takeArmed(
-                request.audioRequested && isFrameOf(request.frame, global.mainWindow?.webContents.mainFrame),
-            );
+            // Only the bundled call's own frame may take it; a request from any other frame neither gets nor
+            // uses up the armed grant
+            const fromCall =
+                request.audioRequested && isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
+            const armed = fromCall ? shareCapture?.takeArmed(true) : undefined;
             if (armed) {
                 logDiagnostics("display_media_regrant", { sourceKind: armed.id.split(":")[0] || "none" });
                 grantDisplayMedia(callback, armed, true);

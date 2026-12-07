@@ -240,6 +240,26 @@ export function isFrameOf(
     return !!top && !!mainFrame && top.processId === mainFrame.processId && top.routingId === mainFrame.routingId;
 }
 
+/**
+ * Whether a frame is the call this app bundles (`widgets/element-call/` beside the main frame's page) inside the
+ * main window. Only that frame may take the armed grant: any other frame of the window (a room's widget, an
+ * embedded player) gets the picker, so it can never capture the screen without the user choosing it.
+ */
+export function isCallFrame(
+    frame: (Pick<WebFrameMain, "top"> & { url?: string }) | null | undefined,
+    mainFrame: (Pick<WebFrameMain, "processId" | "routingId"> & { url?: string }) | undefined,
+): boolean {
+    if (!frame?.url || !mainFrame?.url || !isFrameOf(frame, mainFrame)) return false;
+    try {
+        const call = new URL("./widgets/element-call/", mainFrame.url);
+        const url = new URL(frame.url);
+        // Protocol and host, not origin: the origin of a vector:// URL is "null" for every such URL
+        return url.protocol === call.protocol && url.host === call.host && url.pathname.startsWith(call.pathname);
+    } catch {
+        return false;
+    }
+}
+
 /** The display each capturer source shows, as the picker last listed them. */
 const sourceDisplays = new Map<string, string>();
 

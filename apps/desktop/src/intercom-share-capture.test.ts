@@ -13,6 +13,7 @@ import {
     hostDisplay,
     HyprlandWatch,
     hyprlandCorrection,
+    isCallFrame,
     isFrameOf,
     macosVersion,
     noteCapturerSources,
@@ -196,4 +197,24 @@ it("tells a frame of the main window from one of another", () => {
     expect(isFrameOf({ top: { processId: 4, routingId: 1 } as Electron.WebFrameMain }, main)).toBe(false);
     expect(isFrameOf(null, main)).toBe(false);
     expect(isFrameOf({ top: null }, main)).toBe(false);
+});
+
+it("gives the armed grant's frame check only to the bundled call in the main window", () => {
+    const top = { processId: 3, routingId: 1 } as Electron.WebFrameMain;
+    const main = { processId: 3, routingId: 1, url: "vector://vector/webapp/#/room/!a:example.org" };
+    const frame = (url: string, frameTop: Electron.WebFrameMain | null = top) => ({ top: frameTop, url });
+    // The call this app bundles
+    expect(isCallFrame(frame("vector://vector/webapp/widgets/element-call/room?roomId=!a"), main)).toBe(true);
+    // Other frames of the same window: a room's widget, an embedded player, the page itself
+    expect(isCallFrame(frame("https://widgets.example.org/widgets/element-call/"), main)).toBe(false);
+    expect(isCallFrame(frame("https://www.youtube-nocookie.com/embed/abcdefghijk"), main)).toBe(false);
+    expect(isCallFrame(frame("vector://vector/webapp/#/room/!a:example.org"), main)).toBe(false);
+    // Another scheme or host with the same path; a vector:// URL's origin is "null", so it must not decide
+    expect(isCallFrame(frame("evil://vector/webapp/widgets/element-call/"), main)).toBe(false);
+    expect(isCallFrame(frame("vector://other/webapp/widgets/element-call/"), main)).toBe(false);
+    // The call's address, but in another window
+    const otherTop = { processId: 9, routingId: 1 } as Electron.WebFrameMain;
+    expect(isCallFrame(frame("vector://vector/webapp/widgets/element-call/", otherTop), main)).toBe(false);
+    expect(isCallFrame(null, main)).toBe(false);
+    expect(isCallFrame(frame("not a url"), main)).toBe(false);
 });
