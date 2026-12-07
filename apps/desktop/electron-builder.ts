@@ -159,8 +159,8 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         "!**/node_modules/*/build/Release/{obj,*.iobj,*.ipdb,*.exp,*.lib}",
         // pkcs11js is compiled from source on install, its sources are not needed at runtime
         "!**/node_modules/pkcs11js/{src,includes}",
-        // Lattice: koffi (Windows only, see the platforms below) runs from its prebuilt binary; its
-        // sources, docs and the import libraries beside the binaries are not needed
+        // Lattice: koffi (Windows only, see below) runs from its prebuilt binary; its sources, docs
+        // and the import libraries beside the binaries are not needed
         "!**/node_modules/koffi/{src,vendor,doc,lib}",
         "!**/node_modules/koffi/build/koffi/*/koffi.{exp,lib}",
     ],
@@ -179,8 +179,6 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
     },
     linux: {
         target: ["tar.gz", "deb"],
-        // Lattice: koffi finds the app of a shared window on Windows only (src/intercom-win32.ts)
-        files: ["!**/node_modules/koffi{,/**}"],
         category: "Network;InstantMessaging;Chat",
         icon: "icon.png",
         executableName: variant.name, // element-desktop or element-desktop-nightly
@@ -218,7 +216,6 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
     },
     mac: {
         target: ["dmg", "zip"],
-        files: ["!**/node_modules/koffi{,/**}"],
         category: "public.app-category.social-networking",
         darkModeSupport: true,
         hardenedRuntime: true,
@@ -245,11 +242,6 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         },
         icon: "build/icon.ico",
         signExts: [".msi", ".exe", ".dll", ".node"],
-        // Lattice: of koffi's prebuilt binaries only those for Windows on x64 and arm64
-        files: [
-            "!**/node_modules/koffi/build/koffi/{darwin,freebsd,linux,musl,openbsd}_*{,/**}",
-            "!**/node_modules/koffi/build/koffi/win32_ia32{,/**}",
-        ],
     },
     msi: {
         perMachine: true,
@@ -350,6 +342,23 @@ if (process.env.INTERCOM_TARGET === "win") {
     // manager and "Open with" show, is the new name.
     config.win.executableName = variant.productName;
 }
+
+/**
+ * Lattice: koffi finds the app of a shared window on Windows only (src/intercom-win32.ts). The Windows
+ * installer keeps its prebuilt binaries for Windows on x64 and arm64; other builds leave koffi out.
+ * This goes into the top-level `files`, not a platform's: electron-builder makes a platform's
+ * patterns a file set of their own, which, holding exclusions only, takes in everything in
+ * apps/desktop (src, playwright, earlier builds in dist…).
+ */
+config.files = [
+    ...(config.files as string[]),
+    ...(process.env.INTERCOM_TARGET === "win"
+        ? [
+              "!**/node_modules/koffi/build/koffi/{darwin,freebsd,linux,musl,openbsd}_*{,/**}",
+              "!**/node_modules/koffi/build/koffi/win32_ia32{,/**}",
+          ]
+        : ["!**/node_modules/koffi{,/**}"]),
+];
 
 /**
  * Allow specifying the version via env var.
