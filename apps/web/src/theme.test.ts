@@ -304,6 +304,23 @@ describe("theme", () => {
                 { id: "custom-Zebra Striped", name: "Zebra Striped" },
             ]);
         });
+
+        it("puts Lattice's themes first, the default dark one leading", () => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue([
+                { name: "InterCom Light" },
+                { name: "Apple Green" },
+                { name: "Lattice Dark" },
+                { name: "InterCom Dark" },
+            ]);
+            expect(getOrderedThemes()).toEqual([
+                { id: "custom-InterCom Dark", name: "Lattice Midnight" },
+                { id: "custom-Lattice Dark", name: "Lattice Dark" },
+                { id: "custom-InterCom Light", name: "Lattice Light" },
+                { id: "light", name: "Light" },
+                { id: "dark", name: "Dark" },
+                { id: "custom-Apple Green", name: "Apple Green" },
+            ]);
+        });
     });
 
     describe("clearCustomTheme", () => {

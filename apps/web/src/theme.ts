@@ -149,16 +149,23 @@ export interface ITheme {
     name: string;
 }
 
+/**
+ * Lattice: its own themes, first in the picker and in this order: the default dark one, the other
+ * dark one, the light one. Element's and any other custom themes follow as upstream orders them.
+ */
+const LATTICE_THEME_ORDER = ["custom-InterCom Dark", "custom-Lattice Dark", "custom-InterCom Light"];
+
 export function getOrderedThemes(): ITheme[] {
     const themes = Object.entries(enumerateThemes())
         .map((p) => ({ id: p[0], name: p[1] })) // convert pairs to objects for code readability
         .filter((p) => !isHighContrastTheme(p.id));
+    const latticeThemes = LATTICE_THEME_ORDER.flatMap((id) => themes.filter((p) => p.id === id));
     const builtInThemes = themes.filter((p) => !p.id.startsWith("custom-"));
     const collator = new Intl.Collator();
     const customThemes = themes
-        .filter((p) => !builtInThemes.includes(p))
+        .filter((p) => !builtInThemes.includes(p) && !latticeThemes.includes(p))
         .sort((a, b) => collator.compare(a.name, b.name));
-    return [...builtInThemes, ...customThemes];
+    return [...latticeThemes, ...builtInThemes, ...customThemes];
 }
 
 function clearCustomTheme(): void {
