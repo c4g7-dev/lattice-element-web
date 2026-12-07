@@ -409,6 +409,17 @@ Please see LICENSE files in the repository root for full details.
         visibility: hidden;
     }
 
+    /*
+     * Hidden at once. A part of the app with a transition on all its properties (the room header has
+     * `transition: all 0.2s`) would otherwise fade its inherited visibility, and so stay drawn, above
+     * the layer now under the app, for as long as the transition takes. The floating window keeps its
+     * transitions: it stays in view.
+     */
+    #matrixchat *:not(.mx_PictureInPictureDragger, .mx_PictureInPictureDragger *),
+    #mx_PersistedElement_container *:not(.mx_PersistedElement_pip, .mx_PersistedElement_pip *) {
+        transition: none !important;
+    }
+
     .mx_PictureInPictureDragger,
     .mx_PersistedElement_pip {
         visibility: visible;
