@@ -7,12 +7,12 @@
 
 /*
  * Docked to the top of the timeline, across its column; clicks beside the bar reach the messages.
- * The same dark surface and hairline as the bar at the bottom (JumpToPresentBar.module.css).
+ * The same surface and hairline as the bar at the bottom (JumpToPresentBar.module.css).
  */
 .dock {
-    --jump-surface: var(--roomlist-background-color, var(--cpd-color-bg-subtle-secondary));
+    --jump-surface: var(--lattice-raised-color, var(--roomlist-background-color, var(--cpd-color-bg-subtle-secondary)));
     --jump-hairline: var(--roomlist-separator-color, var(--cpd-color-gray-400));
-    --jump-raised: var(--cpd-color-gray-300);
+    --jump-raised: var(--lattice-selected-color, var(--cpd-color-gray-300));
 
     position: absolute;
     top: 0;
@@ -102,7 +102,7 @@
 
 .jump:active,
 .markRead:active {
-    background-color: var(--cpd-color-gray-400);
+    background-color: var(--lattice-pressed-color, var(--cpd-color-gray-400));
 }
 
 /* A column too narrow for both: "Mark as read" alone */

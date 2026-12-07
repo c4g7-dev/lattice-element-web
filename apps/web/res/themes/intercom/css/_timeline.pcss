@@ -75,6 +75,16 @@ Please see LICENSE files in the repository root for full details.
     border-radius: 0;
 }
 
+/*
+ * Code in a message. A block takes the theme's `system` surface and `quinary-content` border, which
+ * Lattice Dark names in config.json (its raised surface and hairline); code within a sentence the
+ * same, as a chip. Elsewhere it stays as upstream draws it.
+ */
+:root:root .mx_EventTile_content .markdown-body code:not(pre *) {
+    background-color: var(--lattice-raised-color, $inlinecode-background-color);
+    border-color: var(--lattice-selected-color, $inlinecode-border-color);
+}
+
 /* The line under the last message read */
 :root:root .mx_MessagePanel_myReadMarker hr,
 :root:root .mx_RoomView_myReadMarker {

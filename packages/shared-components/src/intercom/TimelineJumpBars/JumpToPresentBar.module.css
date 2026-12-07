@@ -10,15 +10,16 @@
  * with the composer's side margins. Clicks fall through to the messages, except on the bar and
  * the arrow themselves.
  *
- * The surfaces are the dark ones of the room list and the user panel, a step below the timeline,
- * with a hairline around them: the bar belongs to the frame, not to the messages. Where no theme
+ * A hairline around the bar: it belongs to the frame, not to the messages. In Lattice Dark it is
+ * raised a step from the timeline, as the composer under it is, and its button a step more (the
+ * --lattice-* colours of config.json); other themes give it the room list's surface. Where no theme
  * names the room list's colours, Compound's subtle surface stands in.
  */
 .dock {
-    --jump-surface: var(--roomlist-background-color, var(--cpd-color-bg-subtle-secondary));
+    --jump-surface: var(--lattice-raised-color, var(--roomlist-background-color, var(--cpd-color-bg-subtle-secondary)));
     --jump-hairline: var(--roomlist-separator-color, var(--cpd-color-gray-400));
-    --jump-raised: var(--cpd-color-gray-300);
-    --jump-raised-hovered: var(--cpd-color-gray-400);
+    --jump-raised: var(--lattice-selected-color, var(--cpd-color-gray-300));
+    --jump-raised-hovered: var(--lattice-pressed-color, var(--cpd-color-gray-400));
 
     position: absolute;
     inset-inline: var(--cpd-space-4x);

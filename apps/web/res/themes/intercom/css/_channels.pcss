@@ -9,11 +9,13 @@ Please see LICENSE files in the repository root for full details.
 /* stylelint-disable csstools/value-no-unknown-custom-properties */
 
 /*
- * InterCom's shell: the app reads as a place with text and voice channels. Three layers of
- * surface (the space rail darkest, the room list between, the timeline lightest), a rail of round
- * space icons, a room list of channel rows, compact bars at the top. Colours come from the
+ * InterCom's shell: the app reads as a place with text and voice channels. The rail, the room list
+ * and the timeline are drawn in the theme's colours (in Lattice Dark one dark surface for all three,
+ * parted by hairlines; what sits on it, the user panel and the search, one step lighter), a rail of
+ * round space icons, a room list of channel rows, compact bars at the top. Colours come from the
  * InterCom themes in config.json; with another theme the fallbacks keep the surfaces as upstream
- * has them.
+ * has them. The --lattice-* colours are named by Lattice Dark only: each falls back to what the
+ * other themes had before.
  *
  * Like _flat.pcss this only restyles: it can be deleted without consequence. The rows of the room
  * list and its section headers are sized in their own style sheets in shared-components.
@@ -32,6 +34,11 @@ Please see LICENSE files in the repository root for full details.
 :root:root .mx_SpacePanel {
     background-color: var(--ic-rail-bg);
     border-right: none;
+    /*
+     * In Lattice Dark the rail and the list are one surface: the hairline between them, drawn
+     * inside the rail so that its width stays as it is. No line in the other themes.
+     */
+    box-shadow: inset -1px 0 0 var(--lattice-selected-color, transparent);
 }
 
 :root:root .mx_RoomListPanel {
@@ -39,8 +46,8 @@ Please see LICENSE files in the repository root for full details.
     --cpd-color-bg-canvas-default: var(--ic-roomlist-bg);
     background-color: var(--ic-roomlist-bg);
     border-right: var(--ic-hairline);
-    /* The user panel sits on the list as the rail sits beside it */
-    --intercom-user-panel-bg: var(--ic-rail-bg);
+    /* The user panel: a card raised from the list (Lattice Dark), or the rail's colour */
+    --intercom-user-panel-bg: var(--lattice-raised-color, var(--ic-rail-bg));
     /* Rows on this surface: one step lighter when pointed at, two when open */
     --cpd-color-bg-action-tertiary-hovered: var(--cpd-color-gray-200);
     --cpd-color-bg-action-tertiary-selected: var(--cpd-color-gray-400);
@@ -49,6 +56,15 @@ Please see LICENSE files in the repository root for full details.
 :root:root .mx_LeftPanel_outerWrapper,
 :root:root .mx_LeftPanel {
     border-right: none;
+}
+
+/*
+ * The controls of the user panel sit on the card, so their surfaces are a step above the card's:
+ * in Lattice Dark, where the card is raised from the list; elsewhere as on the list.
+ */
+:root:root .mx_RoomListPanel .mx_IntercomUserPanel {
+    --cpd-color-bg-action-tertiary-hovered: var(--lattice-selected-color, var(--cpd-color-gray-200));
+    --cpd-color-bg-action-tertiary-selected: var(--lattice-pressed-color, var(--cpd-color-gray-400));
 }
 
 /* --- Space rail ------------------------------------------------------------------------ */
@@ -260,7 +276,7 @@ Please see LICENSE files in the repository root for full details.
     padding-inline: var(--cpd-space-2x);
     border: var(--cpd-border-width-1) solid transparent;
     border-radius: var(--ic-radius-md);
-    background-color: var(--ic-rail-bg);
+    background-color: var(--lattice-raised-color, var(--ic-rail-bg));
     color: var(--cpd-color-text-secondary);
     font: var(--cpd-font-body-sm-regular);
 }
