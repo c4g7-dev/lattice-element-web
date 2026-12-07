@@ -9,7 +9,9 @@ import { describe, expect, it, vi } from "vitest";
 import { type Display } from "electron";
 
 import {
+    type AppAudioOptions,
     ARM_WINDOW_MS,
+    grantArmedDisplayMedia,
     hostDisplay,
     HyprlandWatch,
     hyprlandCorrection,
@@ -19,14 +21,18 @@ import {
     noteCapturerSources,
     parseHyprlandEvent,
     parseHyprlandVersion,
+    initShareCapture,
     ShareCapture,
     shareCaptureCapabilities,
     type HostDisplay,
 } from "./intercom-share-capture.js";
+import { type Win32Lookup } from "./intercom-share-apps.js";
 
 vi.mock("electron", () => ({
     ipcMain: { handle: vi.fn() },
     screen: { getAllDisplays: vi.fn().mockReturnValue([]) },
+    desktopCapturer: { getSources: vi.fn().mockResolvedValue([]) },
+    app: { commandLine: { appendSwitch: vi.fn(), getSwitchValue: vi.fn() } },
 }));
 vi.mock("./intercom-diagnostics.js", () => ({ logDiagnostics: vi.fn() }));
 
@@ -36,6 +42,18 @@ describe("what the share capture can do", () => {
             platform: "windows",
             systemAudio: "live",
             appAudio: false,
+        });
+    });
+
+    it("offers single apps on Windows 10 2004 and later, where the process lookup loaded", () => {
+        expect(shareCaptureCapabilities("win32", "10.0.19041", true, true).appAudio).toBe(true);
+        expect(shareCaptureCapabilities("win32", "10.0.22631", true, false).appAudio).toBe(false);
+        // Too old: said so, for the dialog to say it
+        expect(shareCaptureCapabilities("win32", "10.0.18363", true, true)).toEqual({
+            platform: "windows",
+            systemAudio: "live",
+            appAudio: false,
+            appAudioReason: "os-version",
         });
     });
 
@@ -74,7 +92,7 @@ describe("the share that is on", () => {
         expect(capture.arm()).toBe(false); // nothing granted yet
         capture.granted(screen);
         expect(capture.arm()).toBe(true);
-        expect(capture.takeArmed(true)).toEqual({ id: "screen:1:0", name: "Screen 2" });
+        expect(capture.takeArmed(true)).toEqual({ video: { id: "screen:1:0", name: "Screen 2" }, audio: "system" });
         // Once only
         expect(capture.takeArmed(true)).toBeUndefined();
 
@@ -217,4 +235,152 @@ it("gives the armed grant's frame check only to the bundled call in the main win
     expect(isCallFrame(frame("vector://vector/webapp/widgets/element-call/", otherTop), main)).toBe(false);
     expect(isCallFrame(null, main)).toBe(false);
     expect(isCallFrame(frame("not a url"), main)).toBe(false);
+});
+
+describe("one app's sound (Windows)", () => {
+    const window: Electron.Streams["video"] = { id: "window:1001:0", name: "News - Browser" };
+    const screen: Electron.Streams["video"] = { id: "screen:0:0", name: "Entire screen" };
+    // A browser (200) whose window was made by a helper (201), a player, and this app (900)
+    const images: Record<number, string> = {
+        200: "C:\\Apps\\browser.exe",
+        201: "C:\\Apps\\browser.exe",
+        400: "C:\\Apps\\tunebox.exe",
+        900: "C:\\Apps\\InterCom.exe",
+    };
+    const lookup: Win32Lookup = {
+        windowProcessId: (hwnd) => ({ 1001: 201, 1006: 900 })[hwnd],
+        coreWindowProcessId: () => undefined,
+        processes: () => [
+            { pid: 200, parentPid: 100, exe: "browser.exe" },
+            { pid: 201, parentPid: 200, exe: "browser.exe" },
+            { pid: 400, parentPid: 100, exe: "tunebox.exe" },
+            { pid: 900, parentPid: 100, exe: "InterCom.exe" },
+        ],
+        imagePath: (pid) => images[pid],
+        creationTime: (pid) => BigInt(pid),
+    };
+    /** With the lookup, or with none (null: it failed to load). */
+    const apps = (found: Win32Lookup | null = lookup): AppAudioOptions => ({
+        lookup: async () => found ?? undefined,
+        windows: async () => [
+            { id: "window:1001:0", name: "News - Browser" },
+            { id: "window:1006:0", name: "Lattice" },
+        ],
+        ownPid: 900,
+        systemDir: "C:\\Windows\\System32",
+    });
+    const windows = shareCaptureCapabilities("win32", "10.0.22631");
+
+    it("is offered once the process lookup is loaded, and not where it failed to load", async () => {
+        await expect(new ShareCapture({ capabilities: windows, apps: apps() }).capabilities()).resolves.toMatchObject({
+            appAudio: true,
+        });
+        const failed = new ShareCapture({ capabilities: windows, apps: apps(null) });
+        await expect(failed.capabilities()).resolves.toMatchObject({ appAudio: false });
+        await expect(failed.listApps()).resolves.toEqual({ supported: false, apps: [] });
+        await expect(failed.armApp("tunebox.exe")).resolves.toEqual({ armed: false, reason: "unsupported" });
+        // Nor on a Windows too old for it, whatever the lookup
+        const old = new ShareCapture({ capabilities: shareCaptureCapabilities("win32", "10.0.18363"), apps: apps() });
+        await expect(old.capabilities()).resolves.toMatchObject({ appAudio: false, appAudioReason: "os-version" });
+        await expect(old.armApp("tunebox.exe")).resolves.toEqual({ armed: false, reason: "unsupported" });
+    });
+
+    it("lists the apps with windows, without this app", async () => {
+        const capture = new ShareCapture({ capabilities: windows, apps: apps() });
+        await expect(capture.listApps()).resolves.toEqual({
+            supported: true,
+            apps: [{ key: "browser.exe", name: "Browser", windows: ["News - Browser"] }],
+        });
+    });
+
+    it("is granted once, with the shared source, for the process looked up here", async () => {
+        let now = 1000;
+        const capture = new ShareCapture({ capabilities: windows, apps: apps(), now: () => now });
+        // Nothing is shared yet
+        await expect(capture.armApp("tunebox.exe")).resolves.toEqual({ armed: false, reason: "no-share" });
+        capture.granted(window);
+        await expect(capture.armApp("tunebox.exe")).resolves.toEqual({ armed: true });
+        expect(capture.takeArmed(true)).toEqual({ video: window, audio: { pid: 400 } });
+        expect(capture.takeArmed(true)).toBeUndefined();
+
+        // The shared window's app: the browser's main process, not the helper that made the window
+        await capture.armApp("*");
+        expect(capture.takeArmed(true)).toEqual({ video: window, audio: { pid: 200 } });
+
+        await capture.armApp("tunebox.exe");
+        now += ARM_WINDOW_MS + 1;
+        expect(capture.takeArmed(true)).toBeUndefined();
+    });
+
+    it("is refused for a screen's window app, an app not running, and this app", async () => {
+        const capture = new ShareCapture({ capabilities: windows, apps: apps() });
+        capture.granted(screen);
+        await expect(capture.armApp("*")).resolves.toEqual({ armed: false, reason: "no-window" });
+        await expect(capture.armApp("missing.exe")).resolves.toEqual({ armed: false, reason: "not-running" });
+        await expect(capture.armApp("intercom.exe")).resolves.toEqual({ armed: false, reason: "not-running" });
+        capture.granted({ id: "window:1006:0", name: "Lattice" });
+        await expect(capture.armApp("*")).resolves.toEqual({ armed: false, reason: "not-running" });
+        expect(capture.takeArmed(true)).toBeUndefined();
+    });
+
+    it("never takes a process id or a path from the web app", async () => {
+        const capture = new ShareCapture({ capabilities: windows, apps: apps() });
+        capture.granted(window);
+        for (const app of [400, "400", "C:\\Apps\\tunebox.exe", { pid: 400 }, undefined]) {
+            await expect(capture.armApp(app)).rejects.toThrow("Invalid app");
+        }
+        expect(capture.takeArmed(true)).toBeUndefined();
+    });
+
+    it("is disarmed by a request without audio, and replaces an armed system sound", async () => {
+        const capture = new ShareCapture({ capabilities: windows, apps: apps() });
+        capture.granted(window);
+        await capture.armApp("tunebox.exe");
+        expect(capture.takeArmed(false)).toBeUndefined();
+        expect(capture.takeArmed(true)).toBeUndefined();
+        capture.arm();
+        await capture.armApp("tunebox.exe");
+        expect(capture.takeArmed(true)?.audio).toEqual({ pid: 400 });
+    });
+
+    it("answers the armed request with Chromium's device for the process tree", () => {
+        const callback = vi.fn();
+        grantArmedDisplayMedia(callback, { video: window, audio: { pid: 400 } }, "win32");
+        expect(callback).toHaveBeenCalledWith({ video: window, audio: "applicationLoopback:400" });
+
+        callback.mockClear();
+        grantArmedDisplayMedia(callback, { video: window, audio: "system" }, "win32");
+        expect(callback).toHaveBeenCalledWith({ video: window, audio: "loopbackWithoutChrome" });
+
+        callback.mockClear();
+        expect(() => grantArmedDisplayMedia(callback, { video: window, audio: { pid: 0 } }, "win32")).toThrow();
+        expect(callback).not.toHaveBeenCalled();
+    });
+});
+
+describe("the share capture channel", () => {
+    it("answers the main window's page only", async () => {
+        const { ipcMain } = await import("electron");
+        vi.mocked(ipcMain.handle).mockClear();
+        initShareCapture();
+        const handler = vi.mocked(ipcMain.handle).mock.calls.at(-1)![1];
+        const mainFrame = { url: "vector://vector/webapp/" };
+        global.mainWindow = { webContents: { mainFrame } } as unknown as Electron.BrowserWindow;
+        try {
+            // The call's frame, or any other, goes through the web app
+            const other = { senderFrame: { url: "vector://vector/webapp/widgets/element-call/" } };
+            await expect(handler(other as never, "armApp", "tunebox.exe")).rejects.toThrow("Not allowed");
+            await expect(handler(other as never, "apps")).rejects.toThrow("Not allowed");
+            const page = { senderFrame: mainFrame };
+            // Not Windows here: nothing to list or arm
+            await expect(handler(page as never, "apps")).resolves.toEqual({ supported: false, apps: [] });
+            await expect(handler(page as never, "armApp", "tunebox.exe")).resolves.toEqual({
+                armed: false,
+                reason: "unsupported",
+            });
+            await expect(handler(page as never, "nonsense")).rejects.toThrow("Unknown share capture command");
+        } finally {
+            global.mainWindow = null;
+        }
+    });
 });

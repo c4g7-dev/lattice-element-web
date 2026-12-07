@@ -102,6 +102,8 @@ allowBuilds:
     "@parcel/watcher": false
     # Builds native bindings, which we do not need as they are handled by `electron-builder install-app-deps`
     pkcs11js: false
+    # Lattice: only checks that its prebuilt binary loads (or builds one with cmake); the binaries ship in its tarball
+    koffi: false
 
 patchedDependencies:
     # Workaround for missing types export

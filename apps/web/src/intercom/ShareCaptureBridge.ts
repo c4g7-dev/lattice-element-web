@@ -15,7 +15,10 @@ import { isBundledElementCall } from "./ShareAudioBridge";
  * capture of its screen share: what the system's sound can be (`{ op: "caps" }`), a second capture
  * of the shared source with the system's sound without the picker (`{ op: "arm_system_audio" }`,
  * answered `{ armed }`), and what is shared (`{ op: "source" }`, for turning a screen whose frames
- * come sideways). See the desktop app's intercom-share-capture.ts.
+ * come sideways). On Windows also the apps with windows (`{ op: "list_apps" }`, answered
+ * `{ supported, apps }`) and a second capture with one app's sound (`{ op: "arm_app_audio", app }`,
+ * the app named by its program file or `*` for the shared window's, answered `{ armed, reason? }`);
+ * the desktop app looks the process up itself. See the desktop app's intercom-share-capture.ts.
  */
 export const SHARE_CAPTURE_ACTION = "io.intercom.share_capture";
 
@@ -43,6 +46,18 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
             case "source":
                 answer = capture.sharedSource();
                 break;
+            case "list_apps":
+                answer = capture.listApps?.() ?? Promise.resolve({ supported: false, apps: [] });
+                break;
+            case "arm_app_audio": {
+                const app = (data as { app?: unknown }).app;
+                if (typeof app !== "string") {
+                    answer = Promise.reject(new Error("No app given"));
+                    break;
+                }
+                answer = capture.armAppAudio?.(app) ?? Promise.resolve({ armed: false, reason: "unsupported" });
+                break;
+            }
             default:
                 answer = Promise.reject(new Error("Unknown share capture operation"));
         }

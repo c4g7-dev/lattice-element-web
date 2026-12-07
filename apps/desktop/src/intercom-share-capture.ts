@@ -5,12 +5,32 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { ipcMain, screen, type Display, type IpcMainInvokeEvent, type Streams, type WebFrameMain } from "electron";
+import {
+    desktopCapturer,
+    ipcMain,
+    screen,
+    type Display,
+    type IpcMainInvokeEvent,
+    type Streams,
+    type WebFrameMain,
+} from "electron";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
 import { logDiagnostics } from "./intercom-diagnostics.js";
+import { grantDisplayMedia } from "./intercom.js";
+import {
+    type AppAudioRefusal,
+    appAudioProcess,
+    applicationLoopbackDeviceId,
+    type CapturerWindow,
+    hasProcessLoopback,
+    listShareApps,
+    SHARED_WINDOW_APP,
+    type ShareAppList,
+    type Win32Lookup,
+} from "./intercom-share-apps.js";
 
 /**
  * What the desktop app can do for a screen share beyond its picker, for Element Call's share
@@ -27,7 +47,10 @@ export type SystemAudioSupport = "live" | "start" | "none";
 export interface ShareCaptureCapabilities {
     platform: "linux" | "windows" | "macos" | "other";
     systemAudio: SystemAudioSupport;
+    /** Whether single apps can be picked: outputs on Linux, apps (process trees) on Windows. */
     appAudio: boolean;
+    /** Why they cannot, where it is the system's version: Windows before 10 2004. */
+    appAudioReason?: "os-version";
 }
 
 export interface HostDisplay {
@@ -66,7 +89,9 @@ export function macosVersion(darwinRelease: string): [number, number] | undefine
 /**
  * What the system's sound can be with a share here.
  *  - Windows: Chromium loops it back for any capture, so a share that is on can have it added
- *    by a second capture of the same source, granted here without the picker.
+ *    by a second capture of the same source, granted here without the picker. One app's sound
+ *    the same way (see intercom-share-apps.ts), from Windows 10 2004 on and where the process
+ *    lookup could be loaded (`appLookup`).
  *  - macOS 14.2 and later: the same, through the CoreAudio tap, where this app's own picker is
  *    used; on macOS 15 and later the system's picker is used, which bypasses the request handler,
  *    so the sound only comes with the share. Before 14.2 there is no tap.
@@ -77,8 +102,17 @@ export function shareCaptureCapabilities(
     platform: NodeJS.Platform = process.platform,
     release: string = os.release(),
     useSystemPicker = true,
+    appLookup = false,
 ): ShareCaptureCapabilities {
-    if (platform === "win32") return { platform: "windows", systemAudio: "live", appAudio: false };
+    if (platform === "win32") {
+        const loopback = hasProcessLoopback(release);
+        return {
+            platform: "windows",
+            systemAudio: "live",
+            appAudio: loopback && appLookup,
+            ...(!loopback && { appAudioReason: "os-version" as const }),
+        };
+    }
     if (platform === "linux") return { platform: "linux", systemAudio: "none", appAudio: true };
     if (platform === "darwin") {
         const [major, minor] = macosVersion(release) ?? [0, 0];
@@ -273,13 +307,34 @@ export const ARM_WINDOW_MS = 10_000;
 
 type GrantedVideo = { id: string; name: string };
 
+/** The sound a second capture of the shared source is granted with: the system's, or one process tree's. */
+export type ArmedAudio = "system" | { pid: number };
+
+/** What a request armed for is answered with. */
+export interface ArmedGrant {
+    video: GrantedVideo;
+    audio: ArmedAudio;
+}
+
+/** What one app's sound needs from the system (Windows). */
+export interface AppAudioOptions {
+    /** The process lookup, undefined where it could not be loaded. */
+    lookup: () => Promise<Win32Lookup | undefined>;
+    /** The windows there are, as the picker lists them. */
+    windows: () => Promise<CapturerWindow[]>;
+    /** This app's main process, never offered: the call would hear itself. */
+    ownPid: number;
+    /** Where ApplicationFrameHost.exe lives (System32). */
+    systemDir: string;
+}
+
 /**
  * The share that is on, as far as this app granted it: its source, for a second capture of it with
- * the system's sound, and what it shows.
+ * the system's sound or one app's, and what it shows.
  */
 export class ShareCapture {
     private last: GrantedVideo | undefined;
-    private armedUntil = 0;
+    private armed: { until: number; audio: ArmedAudio } | undefined;
 
     public constructor(
         private readonly options: {
@@ -288,6 +343,7 @@ export class ShareCapture {
             displays?: () => HostDisplay[];
             wayland?: boolean;
             hyprland?: HyprlandWatch;
+            apps?: AppAudioOptions;
         },
     ) {}
 
@@ -300,6 +356,14 @@ export class ShareCapture {
         this.last = video && "id" in video && video.id ? { id: video.id, name: video.name ?? "" } : undefined;
     }
 
+    /** What this system can do, once the process lookup is loaded or failed to. */
+    public async capabilities(): Promise<ShareCaptureCapabilities> {
+        const base = this.options.capabilities;
+        if (base.platform !== "windows" || base.appAudio || base.appAudioReason) return base;
+        const lookup = await this.options.apps?.lookup();
+        return lookup === undefined ? base : { ...base, appAudio: true };
+    }
+
     /**
      * Has the next request with audio answered with the source granted last and the system's
      * sound, without the picker, within {@link ARM_WINDOW_MS}.
@@ -307,18 +371,45 @@ export class ShareCapture {
      */
     public arm(): boolean {
         if (this.options.capabilities.systemAudio !== "live" || this.last === undefined) return false;
-        this.armedUntil = this.now() + ARM_WINDOW_MS;
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "system" };
         return true;
     }
 
+    /** The apps with windows that the share dialog can offer, on Windows. */
+    public async listApps(): Promise<ShareAppList> {
+        const apps = this.options.apps;
+        const lookup = (await this.capabilities()).appAudio ? await apps?.lookup() : undefined;
+        if (apps === undefined || lookup === undefined) return { supported: false, apps: [] };
+        return {
+            supported: true,
+            apps: listShareApps(await apps.windows(), lookup, apps),
+        };
+    }
+
     /**
-     * The source to grant a request with at once, where one was armed for it. Disarms either way:
-     * it answers one request only.
+     * Has the next request with audio answered with the source granted last and the sound of one
+     * app, without the picker, within {@link ARM_WINDOW_MS}. The app is named by its program file,
+     * or is the app of the shared window ({@link SHARED_WINDOW_APP}); its process is looked up here.
+     * @throws where the app is not named as one can be
      */
-    public takeArmed(audioRequested: boolean): GrantedVideo | undefined {
-        const armed = this.armedUntil >= this.now();
-        this.armedUntil = 0;
-        return armed && audioRequested ? this.last : undefined;
+    public async armApp(app: unknown): Promise<{ armed: boolean; reason?: AppAudioRefusal }> {
+        const apps = this.options.apps;
+        const lookup = (await this.capabilities()).appAudio ? await apps?.lookup() : undefined;
+        if (apps === undefined || lookup === undefined) return { armed: false, reason: "unsupported" };
+        const found = appAudioProcess(app, this.last?.id, lookup, apps);
+        if ("refused" in found) return { armed: false, reason: found.refused };
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: { pid: found.pid } };
+        return { armed: true };
+    }
+
+    /**
+     * What to grant a request with at once, where one was armed for it. Disarms either way: it
+     * answers one request only.
+     */
+    public takeArmed(audioRequested: boolean): ArmedGrant | undefined {
+        const armed = this.armed !== undefined && this.armed.until >= this.now() ? this.armed : undefined;
+        this.armed = undefined;
+        return armed && audioRequested && this.last ? { video: this.last, audio: armed.audio } : undefined;
     }
 
     /** What the share that is on shows, as far as this app can tell. */
@@ -340,7 +431,58 @@ export class ShareCapture {
     }
 }
 
-export type ShareCaptureCommand = "caps" | "arm" | "source";
+/**
+ * Answers a request that was armed for: the shared source again, with the system's sound (as the
+ * picker's grant has it) or with one process tree's (`applicationLoopback:<pid>`, which Electron
+ * passes to Chromium as the audio device; not in its typings).
+ */
+export function grantArmedDisplayMedia(
+    callback: (streams: Streams) => void,
+    armed: ArmedGrant,
+    platform: NodeJS.Platform = process.platform,
+): void {
+    if (armed.audio === "system") {
+        grantDisplayMedia(callback, armed.video, true, platform);
+        return;
+    }
+    callback({ video: armed.video, audio: applicationLoopbackDeviceId(armed.audio.pid) as Streams["audio"] });
+}
+
+export type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp";
+
+/** The windows the picker would list, with their apps' icons, small. */
+async function capturerWindows(): Promise<CapturerWindow[]> {
+    const sources = await desktopCapturer.getSources({
+        types: ["window"],
+        thumbnailSize: { width: 0, height: 0 },
+        fetchWindowIcons: true,
+    });
+    return sources.map((source) => ({
+        id: source.id,
+        name: source.name,
+        ...(source.appIcon &&
+            !source.appIcon.isEmpty() && {
+                icon: source.appIcon.resize({ width: 32, height: 32, quality: "good" }).toDataURL(),
+            }),
+    }));
+}
+
+/** The process lookup of Windows, loaded once; undefined where it cannot be. */
+function windowsLookup(): (() => Promise<Win32Lookup | undefined>) | undefined {
+    if (process.platform !== "win32" || !hasProcessLoopback(os.release())) return undefined;
+    let loading: Promise<Win32Lookup | undefined> | undefined;
+    return async () => {
+        loading ??= import("./intercom-win32.js")
+            .then(async ({ loadWin32Lookup }) => loadWin32Lookup())
+            .catch((e: unknown) => {
+                logDiagnostics("share_app_audio_unavailable", {
+                    error: String((e as Error)?.message ?? e).slice(0, 200),
+                });
+                return undefined;
+            });
+        return loading;
+    };
+}
 
 /**
  * Answers the web app's share capture calls. Only the main frame of the main window is answered:
@@ -351,19 +493,28 @@ export function initShareCapture(): ShareCapture {
     const wayland = process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland";
     const hyprland = wayland && hyprlandSockets() ? new HyprlandWatch() : undefined;
     hyprland?.start();
+    const lookup = windowsLookup();
     const capture = new ShareCapture({
         capabilities,
         wayland,
         hyprland,
         displays: () => screen.getAllDisplays().map(hostDisplay),
+        ...(lookup && {
+            apps: {
+                lookup,
+                windows: capturerWindows,
+                ownPid: process.pid,
+                systemDir: path.win32.join(process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows", "System32"),
+            },
+        }),
     });
 
-    ipcMain.handle(SHARE_CAPTURE_CHANNEL, async (ev: IpcMainInvokeEvent, command: unknown) => {
+    ipcMain.handle(SHARE_CAPTURE_CHANNEL, async (ev: IpcMainInvokeEvent, command: unknown, arg?: unknown) => {
         const mainFrame = global.mainWindow?.webContents.mainFrame;
         if (!mainFrame || ev.senderFrame !== mainFrame) throw new Error("Not allowed");
         switch (command) {
             case "caps":
-                return capabilities;
+                return capture.capabilities();
             case "arm": {
                 const armed = capture.arm();
                 logDiagnostics("share_capture_arm", { armed });
@@ -371,6 +522,18 @@ export function initShareCapture(): ShareCapture {
             }
             case "source":
                 return (await capture.source()) ?? null;
+            case "apps":
+                return capture.listApps();
+            case "armApp": {
+                const result = await capture.armApp(arg);
+                // Which app is the user's business: only whether it was the shared window's
+                logDiagnostics("share_capture_arm_app", {
+                    armed: result.armed,
+                    sharedWindow: arg === SHARED_WINDOW_APP,
+                    ...(result.reason && { reason: result.reason }),
+                });
+                return result;
+            }
             default:
                 throw new Error("Unknown share capture command");
         }
