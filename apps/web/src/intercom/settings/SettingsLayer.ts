@@ -22,8 +22,25 @@ export const SETTINGS_LAYER_CLASS = "mx_SettingsLayer";
  */
 export const SETTINGS_LAYER_OPEN_ROOT_CLASS = "mx_SettingsLayer_rootOpen";
 
-/** How many layers are in place now; the class stays while any is. */
-let layersInPlace = 0;
+/**
+ * The class on `<html>` for as long as a layer is there, coming in and going too: what
+ * `:root:has(.mx_SettingsLayer)` said, without a `:has()` on the root (see above).
+ */
+export const SETTINGS_LAYER_PRESENT_ROOT_CLASS = "mx_SettingsLayer_rootPresent";
+
+/** How many layers hold each class on `<html>`; a class stays while any does. */
+const rootClassHolders = new Map<string, number>();
+
+/** Puts a class on `<html>` for a layer, until the returned function is called. */
+function holdRootClass(className: string): () => void {
+    rootClassHolders.set(className, (rootClassHolders.get(className) ?? 0) + 1);
+    document.documentElement.classList.add(className);
+    return () => {
+        const left = (rootClassHolders.get(className) ?? 1) - 1;
+        rootClassHolders.set(className, left);
+        if (left === 0) document.documentElement.classList.remove(className);
+    };
+}
 
 /** How long the layer takes to come in and to go, in ms; as the motion in _settings.pcss. */
 export const SETTINGS_LAYER_MOTION_MS = 150;
@@ -80,13 +97,11 @@ export function useSettingsLayer<A extends unknown[]>(onFinished: (...args: A) =
     // the same frame as the layer's phase changes
     useLayoutEffect(() => {
         if (phase !== "open") return;
-        layersInPlace++;
-        document.documentElement.classList.add(SETTINGS_LAYER_OPEN_ROOT_CLASS);
-        return () => {
-            layersInPlace--;
-            if (layersInPlace === 0) document.documentElement.classList.remove(SETTINGS_LAYER_OPEN_ROOT_CLASS);
-        };
+        return holdRootClass(SETTINGS_LAYER_OPEN_ROOT_CLASS);
     }, [phase]);
+
+    // From the layer's first frame to its last
+    useLayoutEffect(() => holdRootClass(SETTINGS_LAYER_PRESENT_ROOT_CLASS), []);
 
     useEffect(() => {
         if (phase === "open") return;

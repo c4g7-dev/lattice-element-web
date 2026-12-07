@@ -14,6 +14,7 @@ import {
     SETTINGS_LAYER_CLASS,
     SETTINGS_LAYER_MOTION_MS,
     SETTINGS_LAYER_OPEN_ROOT_CLASS,
+    SETTINGS_LAYER_PRESENT_ROOT_CLASS,
     useSettingsLayer,
 } from "./SettingsLayer";
 
@@ -70,6 +71,24 @@ describe("useSettingsLayer", () => {
 
         unmount();
         expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(false);
+    });
+
+    it("marks <html> as having a layer from its first frame to its last, as it comes in and goes too", () => {
+        const root = document.documentElement.classList;
+        const first = renderHook(() => useSettingsLayer(vi.fn()));
+        expect(root.contains(SETTINGS_LAYER_PRESENT_ROOT_CLASS)).toBe(true);
+        const second = renderHook(() => useSettingsLayer(vi.fn()));
+        act(() => {
+            vi.advanceTimersByTime(SETTINGS_LAYER_MOTION_MS);
+        });
+        act(() => {
+            first.result.current.close();
+        });
+        expect(root.contains(SETTINGS_LAYER_PRESENT_ROOT_CLASS)).toBe(true);
+        first.unmount();
+        expect(root.contains(SETTINGS_LAYER_PRESENT_ROOT_CLASS)).toBe(true);
+        second.unmount();
+        expect(root.contains(SETTINGS_LAYER_PRESENT_ROOT_CLASS)).toBe(false);
     });
 
     it("keeps the mark while another layer is still in place", () => {

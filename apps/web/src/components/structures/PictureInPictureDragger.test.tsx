@@ -13,7 +13,7 @@ import React, { type MouseEventHandler } from "react";
 import { screen, render, type RenderResult } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 
-import PictureInPictureDragger, { type CreatePipChildren } from "./PictureInPictureDragger";
+import PictureInPictureDragger, { type CreatePipChildren, PIP_SHOWN_ROOT_CLASS } from "./PictureInPictureDragger";
 
 describe("PictureInPictureDragger", () => {
     let renderResult: RenderResult;
@@ -112,5 +112,13 @@ describe("PictureInPictureDragger", () => {
             await userEvent.pointer([{ keys: "[MouseLeft>]", target }, { coords: { x: 4, y: 4 } }, "[/MouseLeft]"]);
             expect(clickSpy).toHaveBeenCalled();
         });
+    });
+
+    it("marks <html> while it is shown (Lattice: for the theme, without a :has() on the root)", () => {
+        const root = document.documentElement.classList;
+        const { unmount } = render(<PictureInPictureDragger>{mkContent1}</PictureInPictureDragger>);
+        expect(root.contains(PIP_SHOWN_ROOT_CLASS)).toBe(true);
+        unmount();
+        expect(root.contains(PIP_SHOWN_ROOT_CLASS)).toBe(false);
     });
 });
