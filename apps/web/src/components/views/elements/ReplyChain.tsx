@@ -28,6 +28,7 @@ import { useMatrixClientContext } from "../../../contexts/MatrixClientContext";
 import { type GetRelationsForEvent } from "../rooms/EventTile";
 import { ReplyTileViewModel } from "../../../viewmodels/room/timeline/event-tile/ReplyTileViewModel";
 import { useUserStatus } from "../../../hooks/useUserStatus";
+import { afterNextPaint } from "../../../intercom/AfterNextPaint";
 
 /**
  * This number is based on the previous behavior - if we have message of height
@@ -177,7 +178,7 @@ export default class ReplyChain extends React.Component<IProps, IState> {
             // "In reply to" header above it is left to fetch.
             void this.loadHeaderEvent(this.state.events[0]);
         }
-        this.trySetExpandableQuotes();
+        this.checkExpandableQuotesAfterPaint();
     }
 
     /**
@@ -192,7 +193,23 @@ export default class ReplyChain extends React.Component<IProps, IState> {
     }
 
     public componentDidUpdate(): void {
-        this.trySetExpandableQuotes();
+        this.checkExpandableQuotesAfterPaint();
+    }
+
+    private expandableQuotesCheck = false;
+
+    /**
+     * Lattice: the quote's size is read once the frame it is drawn in is painted, where the layout
+     * is there already, rather than while the room is drawn, where reading it forces a layout of
+     * all that is drawn (it decides only whether the quote may be expanded, nothing on screen).
+     */
+    private checkExpandableQuotesAfterPaint(): void {
+        if (this.expandableQuotesCheck) return;
+        this.expandableQuotesCheck = true;
+        afterNextPaint(() => {
+            this.expandableQuotesCheck = false;
+            if (!this.unmounted) this.trySetExpandableQuotes();
+        });
     }
 
     public componentWillUnmount(): void {
