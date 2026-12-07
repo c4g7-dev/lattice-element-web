@@ -19,8 +19,11 @@ import {
     type WindowOpenHandlerResponse,
 } from "electron";
 
-/** Background painted before the web app has rendered; matches the default (dark) InterCom theme. */
-export const WINDOW_BACKGROUND = "#1b1e24";
+/**
+ * Background painted before the web app has rendered, and under the loading screen (which has none
+ * of its own): the chat of the default theme, Lattice Midnight.
+ */
+export const WINDOW_BACKGROUND = "#070708";
 
 /**
  * Element Call (InterCom build) pops a participant's video out with

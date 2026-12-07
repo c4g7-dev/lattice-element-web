@@ -162,9 +162,9 @@ Please see LICENSE files in the repository root for full details.
     overflow-y: auto;
     background-color: var(--ic-settings-sidebar-bg);
     border-inline-end: var(--cpd-border-width-1) solid var(--roomlist-separator-color, var(--cpd-color-gray-400));
-    /* Rows on this surface, as the room list's: one step lighter when pointed at, two when open */
-    --cpd-color-bg-action-tertiary-hovered: var(--cpd-color-gray-200);
-    --cpd-color-bg-action-tertiary-selected: var(--cpd-color-gray-400);
+    /* Rows on this surface, as the room list's (_channels.pcss) */
+    --cpd-color-bg-action-tertiary-hovered: var(--lattice-list-raised-color, var(--cpd-color-gray-200));
+    --cpd-color-bg-action-tertiary-selected: var(--lattice-selected-color, var(--cpd-color-gray-400));
 }
 
 :root:root .mx_SettingsLayer .mx_TabbedView_tabLabel,

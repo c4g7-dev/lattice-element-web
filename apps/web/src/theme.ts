@@ -92,6 +92,35 @@ export function isHighContrastTheme(theme: string): boolean {
     return Object.values(HIGH_CONTRAST_THEMES).includes(theme);
 }
 
+/**
+ * Lattice: the themes the app comes with kept the names they had while it was called InterCom,
+ * since the name is what the setting stores (as custom-<name>); these are the names people see.
+ * "InterCom Dark" was Lattice Dark up to .22 and is Lattice Midnight since, the default, so that
+ * whoever had it has Midnight; the theme called Lattice Dark since is a new one, "Lattice Dark" in
+ * config.json.
+ */
+const LATTICE_THEME_NAMES: Record<string, string> = {
+    "InterCom Dark": "Lattice Midnight",
+    "InterCom Light": "Lattice Light",
+};
+
+/**
+ * Lattice: the theme "Match system theme" shows when the system is dark, or light. Element's own
+ * "dark" and "light" are not Lattice's: the custom theme of that kind chosen in the picker, so
+ * that a dark style chosen there stays when the system turns dark, or else the first custom theme
+ * of that kind (the order of config.json: Lattice Midnight, Lattice Light). Undefined when there
+ * is no custom theme of that kind, for Element's.
+ */
+export function findCustomThemeForSystem(dark: boolean): string | undefined {
+    const customThemes = SettingsStore.getValue("custom_themes");
+    if (!Array.isArray(customThemes)) return undefined;
+    const ofKind = customThemes
+        .filter((theme) => typeof theme?.name === "string" && !!theme.is_dark === dark)
+        .map((theme) => `custom-${theme.name}`);
+    const chosen = SettingsStore.getValue("theme");
+    return ofKind.includes(chosen) ? chosen : ofKind[0];
+}
+
 export function enumerateThemes(): { [key: string]: string } {
     const BUILTIN_THEMES = {
         "light": _t("common|light"),
@@ -103,9 +132,7 @@ export function enumerateThemes(): { [key: string]: string } {
 
     try {
         for (const { name } of customThemes) {
-            // Lattice: the themes the app comes with kept the names they had while it was called
-            // InterCom, since the name is what the setting stores; people see the new one
-            customThemeNames[`custom-${name}`] = name.replace(/^InterCom(?= )/, "Lattice");
+            customThemeNames[`custom-${name}`] = LATTICE_THEME_NAMES[name] ?? name;
         }
     } catch (err) {
         logger.warn("Error loading custom themes", {

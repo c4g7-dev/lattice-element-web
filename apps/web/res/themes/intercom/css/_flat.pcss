@@ -21,14 +21,23 @@ Please see LICENSE files in the repository root for full details.
     --ic-radius-sm: 6px;
     --ic-radius-md: 8px;
     --ic-radius-lg: 12px;
-    --ic-surface-border: var(--cpd-border-width-1) solid var(--cpd-color-gray-400);
-    /* The line between two surfaces, and the curve of everything that moves */
-    --ic-separator-color: var(--roomlist-separator-color, var(--cpd-color-gray-400));
-    --ic-hairline: var(--cpd-border-width-1) solid var(--ic-separator-color);
+    /* The curve of everything that moves */
     --ic-ease: cubic-bezier(0.2, 0, 0, 1);
 
     /* Message bubbles, images and other message bodies */
     --MBody-border-radius: var(--ic-radius-md);
+}
+
+/*
+ * The line between two surfaces, and the border of what floats: the theme's hairline. Worked out
+ * on body, where a custom theme's colours are (theme.ts sets them on it); on :root they cannot be
+ * seen, and the line was Compound's gray-400 whatever the theme said. Lattice Light's hairline is
+ * that grey; in the dark themes it is a step under the selected grey.
+ */
+body {
+    --ic-separator-color: var(--roomlist-separator-color, var(--cpd-color-gray-400));
+    --ic-hairline: var(--cpd-border-width-1) solid var(--ic-separator-color);
+    --ic-surface-border: var(--cpd-border-width-1) solid var(--ic-separator-color);
 }
 
 /* Floating surfaces: separated from the page by a border rather than by a shadow */
@@ -46,22 +55,25 @@ Please see LICENSE files in the repository root for full details.
 :root:root .mx_Autocomplete {
     border-bottom: none;
     border-radius: var(--ic-radius-md) var(--ic-radius-md) 0 0;
-    /* Raised in Lattice Dark, as the menus below are */
-    background: var(--lattice-raised-color, $background);
+    /* Floating in the dark themes, as the menus below are */
+    background: var(--lattice-float-color, var(--lattice-raised-color, $background));
 }
 
 /*
- * In Lattice Dark what floats is a step above the page, as the composer is: the menus, and the
- * completions over the composer (above), whose chosen row is a step more. Compound's menu rows
- * paint the canvas colour behind them, so inside a menu that is the raised colour too. The
- * --lattice-* colours are named by Lattice Dark only (config.json); with any other theme these are
- * the colours the surfaces had before.
+ * In the dark themes what floats is a step above everything under it (--lattice-float-color): the
+ * menus, and the completions over the composer (above), whose chosen row is a step more.
+ * Compound's menu rows paint the canvas colour behind them, so inside a menu that is the menu's
+ * colour too. The --lattice-* colours are named by Lattice's dark themes only (config.json); with
+ * any other theme these are the colours the surfaces had before.
  */
 :root:root .mx_ContextualMenu,
 :root:root [data-radix-menu-content][role="menu"] {
-    --cpd-color-bg-action-secondary-rest: var(--lattice-raised-color, var(--cpd-color-theme-bg));
+    --cpd-color-bg-action-secondary-rest: var(
+        --lattice-float-color,
+        var(--lattice-raised-color, var(--cpd-color-theme-bg))
+    );
 
-    background-color: var(--lattice-raised-color, var(--cpd-color-bg-canvas-default));
+    background-color: var(--lattice-float-color, var(--lattice-raised-color, var(--cpd-color-bg-canvas-default)));
 }
 
 :root:root .mx_Autocomplete_Completion.selected,

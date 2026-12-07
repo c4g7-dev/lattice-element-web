@@ -18,13 +18,15 @@
  * corners; the text, and a thumbnail on the right or a large picture under the text. As wide as
  * its text, at most 430 px; a card with a large picture or a wide video takes the whole width.
  *
- * Its colours are the theme's: the raised surface (`--lattice-raised-color`, named by Lattice
- * Dark) and the hairline between surfaces (`--ic-separator-color`, Lattice's flat layer), each
- * with what other themes have.
+ * Its colours are the theme's: the card's surface and the hairline (`--lattice-card-color` and
+ * `--lattice-hairline-color`, named by Lattice's dark themes: in Lattice Midnight barely lighter
+ * than the chat, in Lattice Dark a step), or else the raised surface and the hairline between
+ * surfaces (`--lattice-raised-color`, `--ic-separator-color` of Lattice's flat layer), each with
+ * what other themes have.
  */
 .card {
-    --link-card-surface: var(--lattice-raised-color, var(--cpd-color-bg-subtle-secondary));
-    --link-card-border: var(--ic-separator-color, var(--cpd-color-gray-400));
+    --link-card-surface: var(--lattice-card-color, var(--lattice-raised-color, var(--cpd-color-bg-subtle-secondary)));
+    --link-card-border: var(--lattice-hairline-color, var(--ic-separator-color, var(--cpd-color-gray-400)));
 
     position: relative;
     display: grid;
