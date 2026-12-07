@@ -88,6 +88,7 @@ export class LinkCardsViewModel
             video: card.video && {
                 providerName: card.video.providerName,
                 state: this.videoState(card, player),
+                ...(card.video.portrait && { portrait: true }),
             },
         }));
         this.snapshot.merge({ cards, canHide: this.props.canHide && cards.length > 0 });

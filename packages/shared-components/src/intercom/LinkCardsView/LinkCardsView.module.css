@@ -14,12 +14,17 @@
 }
 
 /*
- * One card: a subtle surface with a 4 px bar on the left in the site's colour (or the accent), the
- * text, and a thumbnail on the right or a large picture under the text. As wide as its text, at
- * most 430 px; a card with a large picture or a video takes the whole width.
+ * One card, as Discord's: a surface barely lighter than the chat, a hairline all round, rounded
+ * corners; the text, and a thumbnail on the right or a large picture under the text. As wide as
+ * its text, at most 430 px; a card with a large picture or a wide video takes the whole width.
+ *
+ * Its colours are the theme's: the raised surface (`--lattice-raised-color`, named by Lattice
+ * Dark) and the hairline between surfaces (`--ic-separator-color`, Lattice's flat layer), each
+ * with what other themes have.
  */
 .card {
-    --link-card-accent: var(--cpd-color-bg-accent-rest);
+    --link-card-surface: var(--lattice-raised-color, var(--cpd-color-bg-subtle-secondary));
+    --link-card-border: var(--ic-separator-color, var(--cpd-color-gray-400));
 
     position: relative;
     display: grid;
@@ -28,15 +33,21 @@
     box-sizing: border-box;
     width: fit-content;
     max-width: min(100%, 430px);
-    padding: var(--cpd-space-3x) var(--cpd-space-4x) var(--cpd-space-4x) var(--cpd-space-3x);
-    border-left: 4px solid var(--link-card-accent);
-    border-radius: 4px;
-    background-color: var(--cpd-color-bg-subtle-secondary);
+    padding: var(--cpd-space-3x) var(--cpd-space-4x) var(--cpd-space-4x);
+    border: var(--cpd-border-width-1) solid var(--link-card-border);
+    border-radius: var(--cpd-space-2x);
+    background-color: var(--link-card-surface);
     color: var(--cpd-color-text-primary);
     text-align: start;
 }
 
-.card:has(.media) {
+/* Only a site that names its own colour (`theme-color`) gets a bar on the left, in that colour */
+.withAccent {
+    padding-inline-start: var(--cpd-space-3x);
+    border-inline-start: 4px solid var(--link-card-accent);
+}
+
+.card:has(.media:not(.portrait)) {
     width: min(100%, 430px);
 }
 
@@ -96,7 +107,7 @@
     padding: 0;
     overflow: hidden;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--cpd-space-1x);
     background-color: var(--cpd-color-bg-subtle-primary);
     cursor: zoom-in;
 }
@@ -120,7 +131,7 @@
     padding: 0;
     overflow: hidden;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--cpd-space-1x);
     background-color: var(--cpd-color-bg-subtle-primary);
     cursor: zoom-in;
 }
@@ -143,6 +154,18 @@
 
 .video[data-state="elsewhere"] .mediaImage {
     opacity: 0.35;
+}
+
+/*
+ * An upright video (YouTube's Shorts): a 9:16 frame of a set height, at the card's start, rather
+ * than a wide one with the video in a narrow band in its middle. Its thumbnail fills it: YouTube's
+ * is the upright picture in the middle of a 4:3 one, which the frame cuts to.
+ */
+.portrait {
+    justify-self: start;
+    width: auto;
+    height: 340px;
+    max-width: 100%;
 }
 
 /* The round play button in the middle, on a dark disc that reads over any thumbnail */
@@ -179,18 +202,6 @@
 /* The triangle sits a little right of the middle to look centred */
 .play svg {
     margin-inline-start: 3px;
-}
-
-.provider {
-    position: absolute;
-    bottom: var(--cpd-space-2x);
-    left: var(--cpd-space-2x);
-    padding: 2px var(--cpd-space-1-5x);
-    border-radius: 4px;
-    background-color: rgb(0 0 0 / 60%);
-    color: #fff;
-    font: var(--cpd-font-body-xs-semibold);
-    pointer-events: none;
 }
 
 .elsewhere {

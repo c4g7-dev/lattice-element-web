@@ -130,7 +130,7 @@ describe("linkCardFromPreview", () => {
         expect(card.video).toBeUndefined();
     });
 
-    it("makes a small picture's card in the app's accent", () => {
+    it("makes a small picture's card without a bar when the site has no plain colour", () => {
         const card = linkCardFromPreview(
             preview({ image: image(200, 200), additionalBundleContent: { "theme-color": "javascript:alert(1)" } }),
         );
@@ -154,7 +154,43 @@ describe("linkCardFromPreview", () => {
             preview({ link: YOUTUBE, siteName: "YouTube", title: "A jam jar station", image: image(120, 90) }),
         );
         expect(card.video).toMatchObject({ provider: "youtube", providerName: "YouTube" });
+        expect(card.video?.portrait).toBeUndefined();
         expect(card.image).toMatchObject({ layout: "large", aspectRatio: 16 / 9 });
+    });
+
+    it("makes a Short's card with an upright 9:16 thumbnail", () => {
+        const card = linkCardFromPreview(
+            preview({
+                link: "https://youtube.com/shorts/aB3_-xY9zQw",
+                siteName: "YouTube",
+                title: "Three knots in one minute",
+                // YouTube's thumbnail of a Short is 4:3, the upright picture in its middle
+                image: image(480, 360),
+            }),
+        );
+        expect(card.video).toMatchObject({ provider: "youtube", portrait: true });
+        expect(card.image).toMatchObject({ layout: "large", aspectRatio: 9 / 16 });
+    });
+
+    it("leaves out a video site's description, as Discord does: the title and the video say it", () => {
+        const card = linkCardFromPreview(
+            preview({
+                link: YOUTUBE,
+                siteName: "YouTube",
+                title: "A jam jar station",
+                description: "Subscribe for more",
+            }),
+        );
+        expect(card.description).toBeUndefined();
+        // A page that plays a video file keeps its own
+        expect(
+            linkCardFromPreview(
+                preview({
+                    description: "The quay at dusk",
+                    additionalBundleContent: { "og:video": "https://cdn.example.org/lights.mp4" },
+                }),
+            ).description,
+        ).toBe("The quay at dusk");
     });
 
     it("plays a page whose og:video is a video file", () => {
@@ -203,6 +239,114 @@ describe("linkCards", () => {
 
     it("has none without links", () => {
         expect(linkCards([], [])).toEqual([]);
+    });
+
+    it("leaves out a card that says nothing a plain link does not, and keeps the others", () => {
+        const tiktok = "https://vm.tiktok.com/ZTabc1234/";
+        const cards = linkCards(
+            [
+                preview({ link: tiktok, siteName: "vm.tiktok.com", title: "TikTok - Make Your Day" }),
+                preview({ description: "The quay has its lamps back." }),
+            ],
+            [tiktok, ARTICLE],
+        );
+        expect(cards.map((card) => card.link)).toEqual([ARTICLE]);
+    });
+
+    it("never leaves out a video's card", () => {
+        const short = "https://youtube.com/shorts/aB3_-xY9zQw";
+        expect(linkCards([preview({ link: short, siteName: "YouTube", title: "YouTube" })], [short])).toHaveLength(1);
+        expect(linkCards([], [short])).toHaveLength(1);
+    });
+
+    it("leaves out a site's name that only repeats the title", () => {
+        const [card] = linkCards(
+            [
+                preview({
+                    link: "https://www.instagram.com/p/Cabc/",
+                    siteName: "Instagram",
+                    title: "Instagram",
+                    image: image(1080, 720),
+                }),
+            ],
+            ["https://www.instagram.com/p/Cabc/"],
+        );
+        expect(card).toMatchObject({ siteName: "", title: "Instagram" });
+    });
+});
+
+/**
+ * What the homeserver (Synapse) makes of what some sites give it, as it parses them (checked with
+ * Synapse 1.166's own parser): the cards are made, or left out, the whole way through.
+ */
+describe("generic previews from the homeserver", () => {
+    const client = {
+        getUrlPreview: vi.fn(),
+        mxcUrlToHttp: vi.fn((mxc: string) => mxc.replace("mxc://", "https://matrix.example.org/")),
+    } as unknown as MatrixClient;
+    const moduleApi = { getPreview: vi.fn().mockResolvedValue(null) } as unknown as UrlPreviewApi;
+
+    const cardsFor = async (link: string, response: Record<string, unknown>): Promise<ReturnType<typeof linkCards>> => {
+        vi.mocked(client.getUrlPreview).mockResolvedValueOnce(response as IPreviewUrlResponse);
+        const fetched = await new UrlPreviewFetcher(client, 0, false, moduleApi).fetchPreview(link, true);
+        return linkCards(fetched ? [fetched] : [], [link]);
+    };
+
+    it.each([
+        // TikTok gives a robot the same page for every link, short or not
+        "https://vm.tiktok.com/ZTabc1234/",
+        "https://www.tiktok.com/@harbourclips/video/7300000000000000001",
+    ])("shows no card for TikTok's generic page (%s): the plain link", async (link) => {
+        expect(await cardsFor(link, { "og:title": "TikTok - Make Your Day", "og:description": null })).toEqual([]);
+    });
+
+    it("shows no card for Instagram's login page: its name and its logo", async () => {
+        const cards = await cardsFor("https://www.instagram.com/reel/Cabc123xyz/", {
+            "og:title": "Instagram",
+            "og:description": null,
+            "og:image": "mxc://example.org/logo",
+            "og:image:type": "image/png",
+            "og:image:width": 160,
+            "og:image:height": 160,
+        });
+        expect(cards).toEqual([]);
+    });
+
+    it("shows a card for a public Instagram post", async () => {
+        const cards = await cardsFor("https://www.instagram.com/p/Cabc123xyz/", {
+            "og:type": "article",
+            "og:site_name": "Instagram",
+            "og:title": 'Harbour Walks on Instagram: "The quay at dusk"',
+            "og:description": "120 likes, 4 comments - harbourwalks on December 1, 2026",
+            "og:image": "mxc://example.org/post",
+            "og:image:width": 1080,
+            "og:image:height": 720,
+        });
+        expect(cards).toHaveLength(1);
+        expect(cards[0]).toMatchObject({ siteName: "Instagram", image: { layout: "large" } });
+    });
+
+    it("shows a card for a normal site", async () => {
+        const cards = await cardsFor(ARTICLE, {
+            "og:site_name": "Harbour News",
+            "og:title": "The harbour's new lights go on this weekend",
+            "og:description": "After two years of work the old quay has its lamps back.",
+            "og:image": "mxc://example.org/harbour",
+            "og:image:width": 1200,
+            "og:image:height": 630,
+        });
+        expect(cards[0]).toMatchObject({ siteName: "Harbour News", description: expect.stringMatching(/old quay/) });
+    });
+
+    it("shows a card for a site with only a picture, named once", async () => {
+        const link = "https://photos.example.org/p/4411";
+        const cards = await cardsFor(link, {
+            "og:image": "mxc://example.org/photo",
+            "og:image:width": 1200,
+            "og:image:height": 800,
+        });
+        expect(cards).toHaveLength(1);
+        expect(cards[0]).toMatchObject({ siteName: "", title: "photos.example.org", image: { layout: "large" } });
     });
 });
 
