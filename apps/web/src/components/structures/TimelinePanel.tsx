@@ -1949,6 +1949,8 @@ class TimelinePanel extends React.Component<IProps, IState> {
                 hideThreadedMessages={this.props.hideThreadedMessages}
                 disableGrouping={this.props.disableGrouping}
                 callEventGroupers={this.callEventGroupers}
+                // Lattice: opened at the live end, the messages in view are drawn first
+                drawNewestFirst={!this.props.eventId}
             />
         );
     }

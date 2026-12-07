@@ -87,7 +87,7 @@ import { storeAuthContext } from "../../utils/oauth/persistOAuthSettings.ts";
 vi.mock("../../settings/watchers/ThemeWatcher");
 vi.mock("../../theme");
 
-// InterCom: a test can hold the rooms that wait for the next paint (see MatrixChat.viewRoom)
+// InterCom: a test can hold the paints that rooms asked for in a row wait for (see MatrixChat.viewRoom)
 const paint = vi.hoisted(() => ({ hold: undefined as ((fn: () => void) => void) | undefined }));
 vi.mock("../../intercom/AfterNextPaint", async (importOriginal) => {
     const real = await importOriginal<typeof import("../../intercom/AfterNextPaint")>();
@@ -948,19 +948,43 @@ describe("<MatrixChat />", () => {
                         await flushPromises();
                     };
 
-                    it("draws the room after the next paint, and only the last one asked for", async () => {
+                    it("draws the room before the next paint, in the task that asked for it", async () => {
+                        await getComponentAndWaitForReady();
+                        vi.mocked(defaultProps.onNewScreen).mockClear();
+                        paint.hold = (fn) => void held.push(fn);
+
+                        // drawn once the task's own work is done, with no paint in between
+                        await act(async () => {
+                            defaultDispatcher.dispatch({ action: Action.ViewRoom, room_id: room.roomId }, true);
+                            await Promise.resolve();
+                        });
+                        expect(roomScreens()).toEqual(["room/" + room.roomId]);
+                        expect(held).toHaveLength(1); // only the note that it is to be painted
+                    });
+
+                    it("draws the rooms asked for before that is painted after the paint, only the last one", async () => {
                         await getComponentAndWaitForReady();
                         vi.mocked(defaultProps.onNewScreen).mockClear();
                         paint.hold = (fn) => void held.push(fn);
 
                         await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        expect(roomScreens()).toEqual(["room/" + room.roomId]);
+                        // a key held down: these wait for the room drawn to be painted
                         await view({ action: Action.ViewRoom, room_id: otherRoom.roomId });
-                        // the room list may show the room asked for, but nothing is drawn yet
-                        expect(held).toHaveLength(2);
-                        expect(roomScreens()).toEqual([]);
+                        await view({ action: Action.ViewRoom, room_id: room.roomId });
+                        expect(roomScreens()).toEqual(["room/" + room.roomId]);
 
-                        await act(async () => held.forEach((fn) => fn()));
-                        expect(roomScreens()).toEqual(["room/" + otherRoom.roomId]);
+                        await act(async () => held.splice(0).forEach((fn) => fn()));
+                        expect(roomScreens()).toEqual(["room/" + room.roomId, "room/" + room.roomId]);
+
+                        // and once that is painted, the next room is drawn at once again
+                        await act(async () => held.splice(0).forEach((fn) => fn()));
+                        await view({ action: Action.ViewRoom, room_id: otherRoom.roomId });
+                        expect(roomScreens()).toEqual([
+                            "room/" + room.roomId,
+                            "room/" + room.roomId,
+                            "room/" + otherRoom.roomId,
+                        ]);
                     });
 
                     it("draws a room waiting for the next paint before another page asked for after it", async () => {
@@ -968,13 +992,14 @@ describe("<MatrixChat />", () => {
                         vi.mocked(defaultProps.onNewScreen).mockClear();
                         paint.hold = (fn) => void held.push(fn);
 
+                        await view({ action: Action.ViewRoom, room_id: otherRoom.roomId });
                         await view({ action: Action.ViewRoom, room_id: room.roomId });
                         await view({ action: Action.ViewHomePage });
-                        expect(roomScreens()).toEqual(["room/" + room.roomId, "home"]);
+                        expect(roomScreens()).toEqual(["room/" + otherRoom.roomId, "room/" + room.roomId, "home"]);
 
                         // and the paint, when it comes, draws nothing more
-                        await act(async () => held.forEach((fn) => fn()));
-                        expect(roomScreens()).toEqual(["room/" + room.roomId, "home"]);
+                        await act(async () => held.splice(0).forEach((fn) => fn()));
+                        expect(roomScreens()).toEqual(["room/" + otherRoom.roomId, "room/" + room.roomId, "home"]);
                     });
                 });
 

@@ -171,6 +171,20 @@ Please see LICENSE files in the repository root for full details.
     margin-bottom: 80px; /* visually center the content (intentional offset) */
 }
 
+/* Lattice: a room's messages come in with a short fade as it is opened: they are there at once,
+   nothing waits for it, and it is left out for those who ask for less motion */
+@media (prefers-reduced-motion: no-preference) {
+    .mx_RoomView_MessageList {
+        animation: mx_RoomView_MessageList_arrive 120ms ease-out;
+    }
+}
+
+@keyframes mx_RoomView_MessageList_arrive {
+    from {
+        opacity: 0.4;
+    }
+}
+
 .mx_RoomView_MessageList {
     list-style-type: none;
     padding: var(--RoomView_MessageList-padding); /* mx_ProfileResizer depends on this value */
