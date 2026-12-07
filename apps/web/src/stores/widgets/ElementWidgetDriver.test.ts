@@ -134,6 +134,9 @@ describe("ElementWidgetDriver", () => {
             "org.matrix.msc3819.receive.to_device:org.matrix.call.sdp_stream_metadata_changed",
             "org.matrix.msc3819.send.to_device:m.call.replaces",
             "org.matrix.msc3819.receive.to_device:m.call.replaces",
+            // InterCom: opt-in stream watching
+            "org.matrix.msc3819.send.to_device:io.intercom.watching",
+            "org.matrix.msc3819.receive.to_device:io.intercom.watching",
             "org.matrix.msc4157.send.delayed_event",
             "org.matrix.msc4157.update_delayed_event",
             "org.matrix.msc4407.send.sticky_event",
