@@ -6,10 +6,20 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { defineProject } from "vitest/config";
+import type { BrowserCommand } from "vitest/node";
 import svgr from "vite-plugin-svgr";
 import { playwright } from "@vitest/browser-playwright";
 import { env, platform } from "node:process";
+import postcss from "postcss";
+import postcssScss from "postcss-scss";
+import postcssSimpleVars from "postcss-simple-vars";
+import postcssHexrgba from "postcss-hexrgba";
+import postcssPresetEnv from "postcss-preset-env";
+import postcssImport from "postcss-import";
+import postcssMixins from "postcss-mixins";
+import postcssNested from "postcss-nested";
 
 import rootConfig from "../../vitest.config.ts";
 import { getMinimumBrowserVersions } from "./supportedBrowsers.ts";
@@ -32,6 +42,28 @@ function resolve(specifier: string): string {
 const wsEndpoint = env["PW_TEST_CONNECT_WS_ENDPOINT"];
 const canCompareScreenshots = Boolean(wsEndpoint || env["CI"]);
 const browserPlatform = canCompareScreenshots ? "linux" : platform;
+
+/**
+ * Lattice: the app's own style sheets (paths from apps/web), compiled as webpack.config.ts compiles
+ * a .pcss file, for the browser tests that measure how the app lays itself out.
+ */
+const compileStyleSheets: BrowserCommand<[files: string[]]> = async (_context, files) => {
+    const sheets = await Promise.all(
+        files.map(async (file) => {
+            const from = fileURLToPath(new URL(file, import.meta.url));
+            const result = await postcss([
+                postcssImport(),
+                postcssMixins(),
+                postcssSimpleVars(),
+                postcssNested(),
+                postcssHexrgba(),
+                postcssPresetEnv({ stage: 3, browsers: "last 2 versions" }),
+            ]).process(await readFile(from, "utf8"), { from, parser: postcssScss });
+            return result.css;
+        }),
+    );
+    return sheets.join("\n");
+};
 
 export default defineProject({
     // Matches the DefinePlugin values in webpack.config.ts
@@ -145,6 +177,7 @@ export default defineProject({
                             connectOptions: wsEndpoint ? { wsEndpoint, exposeNetwork: "<loopback>" } : undefined,
                         }),
                         instances: [{ browser: "chromium" }],
+                        commands: { compileStyleSheets },
                         expect: {
                             toMatchScreenshot: {
                                 comparatorName: "pixelmatch",

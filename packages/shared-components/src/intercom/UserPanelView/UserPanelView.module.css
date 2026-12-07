@@ -10,6 +10,8 @@
     display: flex;
     flex-direction: column;
     margin: var(--cpd-space-2x);
+    /* As far from the window's bottom as the composer beside it (the app's theme names the gap) */
+    margin-block-end: var(--intercom-dock-gap, var(--cpd-space-2x));
     border-radius: 12px;
     background-color: var(--intercom-user-panel-bg, var(--cpd-color-bg-subtle-secondary));
     /* A card on the room list: its own surface, no frame */
@@ -265,10 +267,16 @@
     height: 16px;
 }
 
+/*
+ * The row with the name: as high as the composer beside it at rest, the app's theme naming the
+ * height (its own, at the default font size); the strip of a call goes on top of it.
+ */
 .user {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: var(--cpd-space-0-5x);
+    min-height: var(--intercom-dock-height, auto);
     padding: var(--cpd-space-1-5x) var(--cpd-space-2x);
     min-width: 0;
 }
