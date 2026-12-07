@@ -21,14 +21,23 @@ Please see LICENSE files in the repository root for full details.
     --ic-radius-sm: 6px;
     --ic-radius-md: 8px;
     --ic-radius-lg: 12px;
-    --ic-surface-border: var(--cpd-border-width-1) solid var(--cpd-color-gray-400);
-    /* The line between two surfaces, and the curve of everything that moves */
-    --ic-separator-color: var(--roomlist-separator-color, var(--cpd-color-gray-400));
-    --ic-hairline: var(--cpd-border-width-1) solid var(--ic-separator-color);
+    /* The curve of everything that moves */
     --ic-ease: cubic-bezier(0.2, 0, 0, 1);
 
     /* Message bubbles, images and other message bodies */
     --MBody-border-radius: var(--ic-radius-md);
+}
+
+/*
+ * The line between two surfaces, and the border of what floats: the theme's hairline. Worked out
+ * on body, where a custom theme's colours are (theme.ts sets them on it); on :root they cannot be
+ * seen, and the line was Compound's gray-400 whatever the theme said. Lattice Light's hairline is
+ * that grey; in the dark themes it is a step under the selected grey.
+ */
+body {
+    --ic-separator-color: var(--roomlist-separator-color, var(--cpd-color-gray-400));
+    --ic-hairline: var(--cpd-border-width-1) solid var(--ic-separator-color);
+    --ic-surface-border: var(--cpd-border-width-1) solid var(--ic-separator-color);
 }
 
 /* Floating surfaces: separated from the page by a border rather than by a shadow */
