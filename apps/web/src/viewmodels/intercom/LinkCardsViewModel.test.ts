@@ -90,6 +90,20 @@ describe("LinkCardsViewModel", () => {
         expect(cards[1].video).toBeUndefined();
     });
 
+    it("gives a Short's card an upright frame, and makes no card of a generic page", () => {
+        const vm = make();
+        const short = "https://youtube.com/shorts/aB3_-xY9zQw";
+        const tiktok = "https://vm.tiktok.com/ZTabc1234/";
+        previews.set(
+            [short, tiktok, YOUTUBE],
+            [{ link: tiktok, title: "TikTok - Make Your Day", siteName: "vm.tiktok.com", showTooltipOnLink: false }],
+        );
+        const { cards } = vm.getSnapshot();
+        expect(cards.map((card) => card.link)).toEqual([short, YOUTUBE]);
+        expect(cards[0].video).toEqual({ providerName: "YouTube", state: "idle", portrait: true });
+        expect(cards[1].video).toEqual({ providerName: "YouTube", state: "idle" });
+    });
+
     it("shows nothing while previews are off, and the cards once they are on", () => {
         const vm = make(false, true);
         previews.set([YOUTUBE], []);
@@ -109,7 +123,7 @@ describe("LinkCardsViewModel", () => {
             eventId: "$message",
             title: YOUTUBE,
             providerName: "YouTube",
-            src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw?autoplay=1&rel=0&playsinline=1",
+            src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw?autoplay=1&rel=0&playsinline=1&enablejsapi=1",
             frame: true,
         });
         expect(vm.getSnapshot().cards.map((card) => card.video?.state)).toEqual(["here", "idle"]);

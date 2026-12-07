@@ -5,13 +5,23 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, type RefObject, useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import React, {
+    type JSX,
+    type RefObject,
+    useCallback,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
 import { useCreateAutoDisposedViewModel, VideoMiniPlayerView } from "@element-hq/web-shared-components";
 
 import PersistedElement from "../../components/views/elements/PersistedElement";
 import { type CreatePipChildren } from "../../components/structures/PictureInPictureDragger";
 import { VideoMiniPlayerViewModel } from "../../viewmodels/intercom/VideoMiniPlayerViewModel";
 import { MiniPlayerStore, type MiniPlayerState } from "./MiniPlayerStore";
+import { isYouTubePlayer, watchForEnd } from "./YouTubeEvents";
 
 /**
  * The player of the video that plays (see {@link MiniPlayerStore}), and the places it is shown in:
@@ -142,11 +152,24 @@ export function scrollToShow(rect: DOMRect, viewport: DOMRect, margin = REVEAL_M
 function PlayingVideo(): JSX.Element | null {
     const store = MiniPlayerStore.instance;
     const { video } = useMiniPlayer(store);
+    const [iframe, setIframe] = useState<HTMLIFrameElement | null>(null);
     const setFrame = useCallback((element: HTMLDivElement | null) => store.setFrame(element), [store]);
     const setMedia = useCallback(
-        (element: HTMLIFrameElement | HTMLVideoElement | null) => store.setMedia(element),
+        (element: HTMLIFrameElement | HTMLVideoElement | null) => {
+            store.setMedia(element);
+            setIframe(element instanceof HTMLIFrameElement ? element : null);
+        },
         [store],
     );
+
+    // YouTube's player, at the end of its video, gives way to the card's thumbnail rather than showing its end screen
+    const key = video?.key;
+    const youTube = !!video?.frame && isYouTubePlayer(video.src);
+    useEffect(() => {
+        if (!iframe || !key || !youTube) return;
+        return watchForEnd(iframe, () => store.ended(key));
+    }, [iframe, key, youTube, store]);
+
     if (!video) return null;
 
     return (

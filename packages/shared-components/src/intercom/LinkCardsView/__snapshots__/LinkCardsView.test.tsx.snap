@@ -1,10 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`LinkCardsView > shows an article's site, title as a link, description and large picture, in the site's colour 1`] = `
+exports[`LinkCardsView > shows an article's site, title as a link, description and large picture, without a bar 1`] = `
 <article
   aria-label="The harbour's new lights go on this weekend"
   class="LinkCardsView-module_card"
-  style="--link-card-accent: #e88f6a;"
 >
   <div
     class="LinkCardsView-module_text"

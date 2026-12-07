@@ -229,6 +229,8 @@ export class ElementWidgetDriver extends WidgetDriver {
                 EventType.CallSDPStreamMetadataChangedPrefix,
                 EventType.CallReplaces,
                 EventType.CallEncryptionKeysPrefix,
+                // InterCom: who watches which screen share, said to the call's other devices
+                "io.intercom.watching",
             ];
             for (const eventType of sendRecvToDevice) {
                 this.allowedCapabilities.add(

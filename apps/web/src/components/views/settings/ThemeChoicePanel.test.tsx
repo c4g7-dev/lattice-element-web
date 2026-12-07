@@ -162,5 +162,23 @@ describe("<ThemeChoicePanel />", () => {
             expect(screen.getByRole("radio", { name: aliceTheme.name })).toBeInTheDocument();
             expect(asFragment()).toMatchSnapshot();
         });
+
+        it("draws a theme whose name shown is not its own after the theme (Lattice's)", async () => {
+            await SettingsStore.setValue("custom_themes", null, SettingLevel.DEVICE, [
+                { name: "InterCom Dark", is_dark: true, colors: {} },
+                { name: "Lattice Dark", is_dark: true, colors: {} },
+                { name: "InterCom Light", is_dark: false, colors: {} },
+            ]);
+            render(<ThemeChoicePanel />);
+
+            const field = (name: string): HTMLElement =>
+                screen.getByRole("radio", { name }).closest<HTMLElement>(".mx_ThemeChoicePanel_themeSelector")!;
+            expect(field("Lattice Midnight")).toHaveClass("cpd-theme-dark");
+            expect(field("Lattice Dark")).toHaveClass("cpd-theme-dark");
+            expect(field("Lattice Light")).toHaveClass("cpd-theme-light");
+            // After Element's own themes and the high-contrast one, as other custom themes are
+            const names = screen.getAllByRole("radio").map((radio) => radio.getAttribute("value"));
+            expect(names.indexOf("custom-InterCom Dark")).toBeGreaterThan(names.indexOf("light-high-contrast"));
+        });
     });
 });
