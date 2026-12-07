@@ -243,6 +243,22 @@ describe("theme", () => {
                 "dark": "Dark",
             });
         });
+
+        it("names Lattice's themes as people know them, keeping the ids the setting stores", () => {
+            vi.spyOn(SettingsStore, "getValue").mockReturnValue([
+                { name: "InterCom Dark" },
+                { name: "Lattice Dark" },
+                { name: "InterCom Light" },
+            ]);
+            expect(enumerateThemes()).toEqual({
+                "light": "Light",
+                "light-high-contrast": "Light high contrast",
+                "dark": "Dark",
+                "custom-InterCom Dark": "Lattice Midnight",
+                "custom-Lattice Dark": "Lattice Dark",
+                "custom-InterCom Light": "Lattice Light",
+            });
+        });
     });
 
     describe("getOrderedThemes", () => {

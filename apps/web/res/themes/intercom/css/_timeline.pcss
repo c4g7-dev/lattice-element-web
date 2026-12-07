@@ -18,12 +18,27 @@ Please see LICENSE files in the repository root for full details.
 
 /* --- Timeline -------------------------------------------------------------------------- */
 
+/*
+ * What sits in a message on the chat's surface, a card: a link's preview (shared-components'
+ * LinkCardsView, which paints the raised colour, or Compound's subtle-secondary in other themes),
+ * a call's tile, code within a sentence (below). In the dark themes that is --lattice-card-color,
+ * a step up from the chat and quieter than the composer; everything else in the list that is
+ * drawn on Compound's subtle-secondary takes it too. With a theme that names no card colour,
+ * what these had before.
+ */
+:root:root .mx_RoomView_MessageList {
+    --lattice-raised-color: var(--lattice-card-color);
+    --cpd-color-bg-subtle-secondary: var(--lattice-card-color, var(--cpd-color-gray-300));
+    --intercom-call-tile-bg: var(--lattice-card-color, var(--ic-roomlist-bg));
+}
+
 /* Only in a room's timeline: the thread list and the cards set their own */
 :root:root .mx_RoomView_MessageList .mx_EventTile {
     --event-tile-block-start: 16px;
     --event-tile-group-line-spacing-block-start: 1px;
     --event-tile-group-line-spacing-block-end: 1px;
-    --event-tile-state-hover-background: var(--cpd-color-gray-200);
+    /* A message pointed at: the dark themes' hover step, a shade from the chat */
+    --event-tile-state-hover-background: var(--lattice-hover-color, var(--cpd-color-gray-200));
 }
 
 :root:root .mx_RoomView_MessageList .mx_EventTile > [data-testid="event-tile-slot-sender"] .mx_DisambiguatedProfile {
@@ -77,12 +92,12 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * Code in a message. A block takes the theme's `system` surface and `quinary-content` border, which
- * Lattice Dark names in config.json (its raised surface and hairline); code within a sentence the
- * same, as a chip. Elsewhere it stays as upstream draws it.
+ * the dark themes name in config.json (their card and hairline); code within a sentence the same,
+ * as a chip. Elsewhere it stays as upstream draws it.
  */
 :root:root .mx_EventTile_content .markdown-body code:not(pre *) {
-    background-color: var(--lattice-raised-color, $inlinecode-background-color);
-    border-color: var(--lattice-selected-color, $inlinecode-border-color);
+    background-color: var(--lattice-card-color, $inlinecode-background-color);
+    border-color: var(--lattice-hairline-color, $inlinecode-border-color);
 }
 
 /* The line under the last message read */
@@ -108,7 +123,8 @@ Please see LICENSE files in the repository root for full details.
     padding: 0 10px 0 8px;
     border: 1px solid var(--ic-separator-color);
     border-radius: var(--ic-radius-lg);
-    background-color: var(--cpd-color-gray-300);
+    /* Raised from the chat in the dark themes */
+    background-color: var(--lattice-raised-color, var(--cpd-color-gray-300));
     transition: border-color 0.15s linear;
 }
 

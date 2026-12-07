@@ -55,22 +55,25 @@ body {
 :root:root .mx_Autocomplete {
     border-bottom: none;
     border-radius: var(--ic-radius-md) var(--ic-radius-md) 0 0;
-    /* Raised in Lattice Dark, as the menus below are */
-    background: var(--lattice-raised-color, $background);
+    /* Floating in the dark themes, as the menus below are */
+    background: var(--lattice-float-color, var(--lattice-raised-color, $background));
 }
 
 /*
- * In Lattice Dark what floats is a step above the page, as the composer is: the menus, and the
- * completions over the composer (above), whose chosen row is a step more. Compound's menu rows
- * paint the canvas colour behind them, so inside a menu that is the raised colour too. The
- * --lattice-* colours are named by Lattice Dark only (config.json); with any other theme these are
- * the colours the surfaces had before.
+ * In the dark themes what floats is a step above everything under it (--lattice-float-color): the
+ * menus, and the completions over the composer (above), whose chosen row is a step more.
+ * Compound's menu rows paint the canvas colour behind them, so inside a menu that is the menu's
+ * colour too. The --lattice-* colours are named by Lattice's dark themes only (config.json); with
+ * any other theme these are the colours the surfaces had before.
  */
 :root:root .mx_ContextualMenu,
 :root:root [data-radix-menu-content][role="menu"] {
-    --cpd-color-bg-action-secondary-rest: var(--lattice-raised-color, var(--cpd-color-theme-bg));
+    --cpd-color-bg-action-secondary-rest: var(
+        --lattice-float-color,
+        var(--lattice-raised-color, var(--cpd-color-theme-bg))
+    );
 
-    background-color: var(--lattice-raised-color, var(--cpd-color-bg-canvas-default));
+    background-color: var(--lattice-float-color, var(--lattice-raised-color, var(--cpd-color-bg-canvas-default)));
 }
 
 :root:root .mx_Autocomplete_Completion.selected,

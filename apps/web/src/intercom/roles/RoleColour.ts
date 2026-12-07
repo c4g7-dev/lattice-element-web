@@ -12,7 +12,11 @@ export const MIN_ROLE_CONTRAST = 3;
 /** How far each step moves the lightness, in HSL, while a colour is made readable. */
 const LIGHTNESS_STEP = 0.02;
 
-/** The background a role's colour is read against in a dark theme: Lattice Dark's timeline. */
+/**
+ * The background a role's colour is read against in a dark theme: the timeline of Lattice Dark as it
+ * was up to .22, a shade lighter than the chat of either dark theme now (Midnight #070708, Dark
+ * #0a0a0c), so that a colour readable on it is readable on both.
+ */
 export const DARK_THEME_BACKGROUND = "#0e0e11";
 /** The background a role's colour is read against in a light theme. */
 export const LIGHT_THEME_BACKGROUND = "#ffffff";

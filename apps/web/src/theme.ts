@@ -92,6 +92,18 @@ export function isHighContrastTheme(theme: string): boolean {
     return Object.values(HIGH_CONTRAST_THEMES).includes(theme);
 }
 
+/**
+ * Lattice: the themes the app comes with kept the names they had while it was called InterCom,
+ * since the name is what the setting stores (as custom-<name>); these are the names people see.
+ * "InterCom Dark" was Lattice Dark up to .22 and is Lattice Midnight since, the default, so that
+ * whoever had it has Midnight; the theme called Lattice Dark since is a new one, "Lattice Dark" in
+ * config.json.
+ */
+const LATTICE_THEME_NAMES: Record<string, string> = {
+    "InterCom Dark": "Lattice Midnight",
+    "InterCom Light": "Lattice Light",
+};
+
 export function enumerateThemes(): { [key: string]: string } {
     const BUILTIN_THEMES = {
         "light": _t("common|light"),
@@ -103,9 +115,7 @@ export function enumerateThemes(): { [key: string]: string } {
 
     try {
         for (const { name } of customThemes) {
-            // Lattice: the themes the app comes with kept the names they had while it was called
-            // InterCom, since the name is what the setting stores; people see the new one
-            customThemeNames[`custom-${name}`] = name.replace(/^InterCom(?= )/, "Lattice");
+            customThemeNames[`custom-${name}`] = LATTICE_THEME_NAMES[name] ?? name;
         }
     } catch (err) {
         logger.warn("Error loading custom themes", {

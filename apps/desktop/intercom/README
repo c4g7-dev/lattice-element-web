@@ -29,7 +29,8 @@ see was renamed. What stays, so that an update is an update and nobody is signed
 - The app id (chat.intercom.desktop), the URL schemes (com.c4g7.intercom, intercom), the names of
   the environment variables (INTERCOM_…), the command line switches, the files in the profile
   (intercom-updater.json, …), the keys in localStorage, the io.intercom.* event fields, the theme
-  ids ("custom-InterCom Dark", shown as "Lattice Dark") and the git branch.
+  ids ("custom-InterCom Dark", shown as "Lattice Midnight" since .23 and as "Lattice Dark" before;
+  "custom-InterCom Light", shown as "Lattice Light"; src/theme.ts) and the git branch.
 - The executable: intercom on Linux (a link named lattice sits beside it), InterCom.exe on
   Windows, in the same install directory (%LOCALAPPDATA%\Programs\intercom). Launchers, key
   bindings, pinned taskbar icons, the autostart entry and firewall rules point to it.
