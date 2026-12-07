@@ -53,7 +53,7 @@ import { type ConfigOptions, loadConfig } from "./config.js";
 import { configureChromium, grantDisplayMedia, WINDOW_BACKGROUND } from "./intercom.js";
 import { initDiagnostics, labelDiagnosticsWindow, logDiagnostics } from "./intercom-diagnostics.js";
 import { initShareAudio } from "./intercom-share-audio.js";
-import { initShareCapture, isCallFrame, type ShareCapture } from "./intercom-share-capture.js";
+import { grantArmedDisplayMedia, initShareCapture, isCallFrame, type ShareCapture } from "./intercom-share-capture.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
@@ -449,16 +449,19 @@ app.on("ready", async () => {
                 grantDisplayMedia(callback, streams.video, request.audioRequested);
             };
 
-            // InterCom: the system's sound for the share that is on, asked for by the call in this
-            // window just before: the source the user picked for it, without the picker again
-            // Only the bundled call's own frame may take it; a request from any other frame neither gets nor
-            // uses up the armed grant
+            // InterCom: the system's sound, or one app's (Windows), for the share that is on, asked for
+            // by the call in this window just before: the source the user picked for it, without the
+            // picker again. Only the bundled call's own frame may take it; a request from any other frame
+            // neither gets nor uses up the armed grant
             const fromCall =
                 request.audioRequested && isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
             const armed = fromCall ? shareCapture?.takeArmed(true) : undefined;
             if (armed) {
-                logDiagnostics("display_media_regrant", { sourceKind: armed.id.split(":")[0] || "none" });
-                grantDisplayMedia(callback, armed, true);
+                logDiagnostics("display_media_regrant", {
+                    sourceKind: armed.video.id.split(":")[0] || "none",
+                    audio: armed.audio === "system" ? "system" : "app",
+                });
+                grantArmedDisplayMedia(callback, armed);
                 return;
             }
 

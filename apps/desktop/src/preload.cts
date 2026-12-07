@@ -109,6 +109,9 @@ contextBridge.exposeInMainWorld("electron", {
         capabilities: () => ipcRenderer.invoke("intercomShareCapture", "caps"),
         armSystemAudio: () => ipcRenderer.invoke("intercomShareCapture", "arm"),
         sharedSource: () => ipcRenderer.invoke("intercomShareCapture", "source"),
+        // Windows: the apps with windows, and one app's sound for the next capture (named, never by its process)
+        listApps: () => ipcRenderer.invoke("intercomShareCapture", "apps"),
+        armAppAudio: (app: string) => ipcRenderer.invoke("intercomShareCapture", "armApp", app),
     },
 
     // Lattice: the invite link of `lattice://invite?url=…`, see intercom-invite-links.ts

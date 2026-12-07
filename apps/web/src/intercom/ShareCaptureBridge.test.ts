@@ -42,6 +42,11 @@ function fakeCapture(): NonNullable<NonNullable<Window["electron"]>["intercomSha
         capabilities: vi.fn().mockResolvedValue({ platform: "windows", systemAudio: "live", appAudio: false }),
         armSystemAudio: vi.fn().mockResolvedValue({ armed: true }),
         sharedSource: vi.fn().mockResolvedValue(null),
+        listApps: vi.fn().mockResolvedValue({
+            supported: true,
+            apps: [{ key: "tunebox.exe", name: "Tunebox", windows: ["Song - Tunebox"] }],
+        }),
+        armAppAudio: vi.fn().mockResolvedValue({ armed: true }),
     };
 }
 
@@ -77,6 +82,36 @@ describe("attachShareCaptureBridge", () => {
         expect(api.reply).toHaveBeenLastCalledWith(source.detail, {});
     });
 
+    it("lists the apps and arms one app's sound, by the name the call gives", async () => {
+        const capture = setUp();
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const list = await request(api, { op: "list_apps" });
+        expect(api.reply).toHaveBeenLastCalledWith(list.detail, {
+            supported: true,
+            apps: [{ key: "tunebox.exe", name: "Tunebox", windows: ["Song - Tunebox"] }],
+        });
+        const arm = await request(api, { op: "arm_app_audio", app: "tunebox.exe" });
+        expect(capture.armAppAudio).toHaveBeenCalledWith("tunebox.exe");
+        expect(api.reply).toHaveBeenLastCalledWith(arm.detail, { armed: true });
+        // Only a name goes to the desktop app, which looks the process up itself
+        const bad = await request(api, { op: "arm_app_audio", app: 400 });
+        expect(api.reply).toHaveBeenLastCalledWith(bad.detail, { error: { message: "No app given" } });
+        expect(capture.armAppAudio).toHaveBeenCalledOnce();
+    });
+
+    it("says single apps are not there with a desktop app from before them", async () => {
+        const capture = setUp();
+        delete capture.listApps;
+        delete capture.armAppAudio;
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const list = await request(api, { op: "list_apps" });
+        expect(api.reply).toHaveBeenLastCalledWith(list.detail, { supported: false, apps: [] });
+        const arm = await request(api, { op: "arm_app_audio", app: "tunebox.exe" });
+        expect(api.reply).toHaveBeenLastCalledWith(arm.detail, { armed: false, reason: "unsupported" });
+    });
+
     it("answers a failure and an unknown request with an error", async () => {
         const capture = setUp();
         vi.mocked(capture.sharedSource).mockRejectedValue(new Error("Not allowed"));
@@ -96,6 +131,8 @@ describe("attachShareCaptureBridge", () => {
         attachShareCaptureBridge(api, "https://evil.example/widgets/element-call/index.html");
         expect((await request(api, { op: "arm_system_audio" })).prevented).toBe(false);
         expect(capture.armSystemAudio).not.toHaveBeenCalled();
+        expect((await request(api, { op: "arm_app_audio", app: "tunebox.exe" })).prevented).toBe(false);
+        expect(capture.armAppAudio).not.toHaveBeenCalled();
 
         delete window.electron;
         const web = fakeApi();

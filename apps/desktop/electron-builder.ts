@@ -159,6 +159,10 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         "!**/node_modules/*/build/Release/{obj,*.iobj,*.ipdb,*.exp,*.lib}",
         // pkcs11js is compiled from source on install, its sources are not needed at runtime
         "!**/node_modules/pkcs11js/{src,includes}",
+        // Lattice: koffi (Windows only, see the platforms below) runs from its prebuilt binary; its
+        // sources, docs and the import libraries beside the binaries are not needed
+        "!**/node_modules/koffi/{src,vendor,doc,lib}",
+        "!**/node_modules/koffi/build/koffi/*/koffi.{exp,lib}",
     ],
     extraResources: ["build/icon.*", "build/tray-*.png", "webapp.asar"],
     extraMetadata: {
@@ -175,6 +179,8 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
     },
     linux: {
         target: ["tar.gz", "deb"],
+        // Lattice: koffi finds the app of a shared window on Windows only (src/intercom-win32.ts)
+        files: ["!**/node_modules/koffi{,/**}"],
         category: "Network;InstantMessaging;Chat",
         icon: "icon.png",
         executableName: variant.name, // element-desktop or element-desktop-nightly
@@ -212,6 +218,7 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
     },
     mac: {
         target: ["dmg", "zip"],
+        files: ["!**/node_modules/koffi{,/**}"],
         category: "public.app-category.social-networking",
         darkModeSupport: true,
         hardenedRuntime: true,
@@ -238,6 +245,11 @@ const config: Omit<Writable<Configuration>, "electronFuses"> & {
         },
         icon: "build/icon.ico",
         signExts: [".msi", ".exe", ".dll", ".node"],
+        // Lattice: of koffi's prebuilt binaries only those for Windows on x64 and arm64
+        files: [
+            "!**/node_modules/koffi/build/koffi/{darwin,freebsd,linux,musl,openbsd}_*{,/**}",
+            "!**/node_modules/koffi/build/koffi/win32_ia32{,/**}",
+        ],
     },
     msi: {
         perMachine: true,

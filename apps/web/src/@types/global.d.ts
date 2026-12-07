@@ -163,9 +163,20 @@ declare global {
         };
         // InterCom: a screen share's capture beyond the picker (desktop only), see ShareCaptureBridge
         intercomShareCapture?: {
-            capabilities(): Promise<{ platform: string; systemAudio: string; appAudio: boolean }>;
+            capabilities(): Promise<{
+                platform: string;
+                systemAudio: string;
+                appAudio: boolean;
+                appAudioReason?: string;
+            }>;
             armSystemAudio(): Promise<{ armed: boolean }>;
             sharedSource(): Promise<object | null>;
+            // Windows: the apps with windows, and one app's sound for the next capture (absent before round 23)
+            listApps?(): Promise<{
+                supported: boolean;
+                apps: { key: string; name: string; windows: string[]; icon?: string }[];
+            }>;
+            armAppAudio?(app: string): Promise<{ armed: boolean; reason?: string }>;
         };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;
