@@ -54,3 +54,18 @@ export const OwnPlayer: Story = { args: { title: "harbour-at-dusk.mp4", provider
 
 /** The app's own player, paused. */
 export const OwnPlayerPaused: Story = { args: { title: "harbour-at-dusk.mp4", providerName: "", paused: true } };
+
+/** An upright video (a YouTube Short): the window upright, its screen 9:16. */
+export const Upright: Story = {
+    args: { title: "Three knots every sailor should know, in one minute", providerName: "YouTube", portrait: true },
+};
+
+/** An upright video in a short app window: a lower screen, the window as wide as its bar needs. */
+export const UprightInShortWindow: Story = {
+    args: {
+        title: "Three knots every sailor should know, in one minute",
+        providerName: "YouTube",
+        portrait: true,
+        screenHeight: 200,
+    },
+};

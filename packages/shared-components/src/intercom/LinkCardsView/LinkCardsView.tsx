@@ -10,6 +10,7 @@ import classNames from "classnames";
 import { IconButton } from "@vector-im/compound-web";
 import PlaySolidIcon from "@vector-im/compound-design-tokens/assets/web/icons/play-solid";
 import CloseIcon from "@vector-im/compound-design-tokens/assets/web/icons/close";
+import FullScreenIcon from "@vector-im/compound-design-tokens/assets/web/icons/full-screen";
 
 import styles from "./LinkCardsView.module.css";
 import { type ViewModel, useViewModel } from "../../core/viewmodel";
@@ -61,6 +62,11 @@ export interface LinkCardsViewSnapshot {
 export interface LinkCardsViewActions {
     /** The play button of the card for this link */
     onPlay: (link: string) => void;
+    /**
+     * The full screen button of the card for this link: its video, played if it is not playing
+     * yet, over the whole screen
+     */
+    onFullScreen: (link: string) => void;
     /** The picture of the card for this link, to see it whole */
     onImageClick: (link: string) => void;
     /** Hides the message's cards */
@@ -132,6 +138,11 @@ function LinkCard({ card, canHide, vm, renderPlayer }: CardProps): JSX.Element {
             className={classNames(styles.card, {
                 [styles.withThumbnail]: image?.layout === "small",
                 [styles.withAccent]: !!card.accentColour,
+                // A large picture or a wide video takes the card's whole width; an upright video's
+                // card is as wide as its frame
+                [styles.wide]: image?.layout === "large" || (!!card.video && !card.video.portrait),
+                [styles.withVideo]: !!card.video,
+                [styles.upright]: !!card.video?.portrait,
             })}
             style={style}
             aria-label={card.title}
@@ -170,6 +181,18 @@ function LinkCard({ card, canHide, vm, renderPlayer }: CardProps): JSX.Element {
                 </button>
             )}
             {card.video && <VideoBox card={card} vm={vm} renderPlayer={renderPlayer} />}
+            {/* In the card's corner, not on the video's box: the player is drawn over the box while it plays */}
+            {card.video && (
+                <IconButton
+                    className={styles.fullScreen}
+                    size="28px"
+                    tooltip={_t("intercom|embeds|full_screen")}
+                    aria-label={_t("intercom|embeds|full_screen")}
+                    onClick={() => vm.onFullScreen(card.link)}
+                >
+                    <FullScreenIcon />
+                </IconButton>
+            )}
             {canHide && (
                 <IconButton
                     className={styles.hide}

@@ -7,14 +7,18 @@ Please see LICENSE files in the repository root for full details.
 
 // @vitest-environment happy-dom
 
-import { act, renderHook } from "test-utils-rtl";
+import React from "react";
+import { act, render, renderHook } from "test-utils-rtl";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
     clipOutside,
+    MIN_UPRIGHT_SCREEN_HEIGHT,
+    PlayingVideo,
     scrollParent,
     scrollToShow,
     timelineOverlays,
+    uprightScreenHeight,
     useMiniPlayerWindow,
     visibleArea,
 } from "./MiniPlayer";
@@ -180,5 +184,68 @@ describe("useMiniPlayerWindow", () => {
 
         act(() => store.setAnchor("card", key, 1));
         expect(result.current).toBeNull();
+    });
+});
+
+describe("uprightScreenHeight", () => {
+    // The frame keeps 80 px from the window's top and 87 px from its bottom; the bar and the borders are 38 px
+    const chrome = 38;
+
+    it("is the full height (the landscape window turned upright) in a window tall enough", () => {
+        expect(uprightScreenHeight(900, 0, chrome)).toBeUndefined();
+        expect(uprightScreenHeight(80 + 87 + chrome + 320, 0, chrome)).toBeUndefined();
+    });
+
+    it("is less in a short window, so that the window stays inside it", () => {
+        expect(uprightScreenHeight(500, 0, chrome)).toBe(500 - 80 - 87 - chrome);
+    });
+
+    it("is less under the call's floating window", () => {
+        // The call's window, 278 px, and the gap of 8 px over the mini player
+        expect(uprightScreenHeight(900, 286, chrome)).toBeUndefined();
+        expect(uprightScreenHeight(700, 286, chrome)).toBe(700 - 80 - 87 - 286 - chrome);
+    });
+
+    it("has a least height, however short the window", () => {
+        expect(uprightScreenHeight(300, 286, chrome)).toBe(MIN_UPRIGHT_SCREEN_HEIGHT);
+    });
+});
+
+describe("the player of a video site", () => {
+    const store = MiniPlayerStore.instance;
+
+    afterEach(() => {
+        act(() => store.close());
+    });
+
+    // The test's page loads no frame: what is checked is the element the app makes
+    it.each([
+        ["a video", false],
+        ["a Short", true],
+    ])("may go full screen, for %s: the site's own button and the app's", (_, portrait) => {
+        const src = "about:blank";
+        const key = videoKey("$one", `https://youtube.com/${portrait ? "shorts/" : "watch?v="}aB3_-xY9zQw`);
+        act(() =>
+            store.play({
+                key,
+                roomId: "!harbour:example.org",
+                eventId: "$one",
+                title: "A jam jar station",
+                providerName: "YouTube",
+                src,
+                frame: true,
+                portrait,
+            }),
+        );
+        const { container } = render(<PlayingVideo />);
+        const frame = container.querySelector("iframe.mx_IntercomVideo_media")!;
+        expect(frame).toBeTruthy();
+        // Full screen is allowed by both the attribute and the permissions policy, and the sandbox has
+        // no say in it: inside the frame, document.fullscreenEnabled is true (checked in Chromium)
+        expect(frame.hasAttribute("allowfullscreen")).toBe(true);
+        expect(frame.getAttribute("allow")?.split(/;\s*/)).toContain("fullscreen");
+        expect(frame.getAttribute("sandbox")?.split(" ")).toEqual(
+            expect.arrayContaining(["allow-scripts", "allow-same-origin", "allow-presentation"]),
+        );
     });
 });

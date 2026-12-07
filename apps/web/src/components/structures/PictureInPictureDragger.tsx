@@ -19,12 +19,20 @@ const PIP_VIEW_HEIGHT = 232;
 const MOVING_AMT = 0.2;
 const SNAPPING_AMT = 0.1;
 
-const PADDING = {
+export const PADDING = {
     top: 80,
     bottom: 87,
     left: 84,
     right: 16,
 };
+
+/**
+ * Lattice: the class on `<html>` while a floating window is shown, for the theme's rules that depend
+ * on it, rather than a `:root:has(.mx_PictureInPictureDragger)` that the browser would check again
+ * for every element added anywhere.
+ */
+export const PIP_SHOWN_ROOT_CLASS = "mx_PictureInPictureDragger_shown";
+let shownDraggers = 0;
 
 /**
  * The type of a callback which will create the pip content children.
@@ -73,6 +81,8 @@ export default class PictureInPictureDragger extends React.Component<IProps> {
     }
 
     public componentDidMount(): void {
+        shownDraggers++;
+        document.documentElement.classList.add(PIP_SHOWN_ROOT_CLASS);
         document.addEventListener("pointermove", this.onMoving);
         document.addEventListener("mouseup", this.onEndMoving);
         UIStore.instance.on(UI_EVENTS.Resize, this.onResize);
@@ -81,6 +91,8 @@ export default class PictureInPictureDragger extends React.Component<IProps> {
     }
 
     public componentWillUnmount(): void {
+        shownDraggers--;
+        if (shownDraggers === 0) document.documentElement.classList.remove(PIP_SHOWN_ROOT_CLASS);
         document.removeEventListener("pointermove", this.onMoving);
         document.removeEventListener("mouseup", this.onEndMoving);
         UIStore.instance.off(UI_EVENTS.Resize, this.onResize);

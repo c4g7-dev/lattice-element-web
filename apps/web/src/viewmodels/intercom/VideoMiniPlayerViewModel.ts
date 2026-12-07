@@ -17,12 +17,14 @@ interface Props {
     store?: MiniPlayerStore;
 }
 
-function snapshotOf({ video, paused }: MiniPlayerState): VideoMiniPlayerViewSnapshot {
+function snapshotOf({ video, paused }: MiniPlayerState, screenHeight?: number): VideoMiniPlayerViewSnapshot {
     return {
         title: video?.title ?? "",
         providerName: video?.providerName ?? "",
         // A video site's player has its own play button
         paused: video && !video.frame ? paused : undefined,
+        // An upright video (a Short) gets an upright window, as high as the app's window allows
+        ...(video?.portrait && { portrait: true, screenHeight }),
     };
 }
 
@@ -34,7 +36,21 @@ export class VideoMiniPlayerViewModel
     public constructor(props: Props) {
         const store = props.store ?? MiniPlayerStore.instance;
         super(props, snapshotOf(store.getSnapshot()));
-        this.disposables.track(store.subscribe(() => this.snapshot.merge(snapshotOf(store.getSnapshot()))));
+        this.disposables.track(store.subscribe(this.update));
+    }
+
+    /** The height an upright video's screen can have, in px: see `uprightScreenHeight`. */
+    private screenHeight?: number;
+
+    private readonly update = (): void => {
+        this.snapshot.set(snapshotOf(this.store.getSnapshot(), this.screenHeight));
+    };
+
+    /** Told by the window how high an upright video's screen can be for it to stay in the app's window. */
+    public setScreenHeight(height: number | undefined): void {
+        if (height === this.screenHeight) return;
+        this.screenHeight = height;
+        this.update();
     }
 
     private get store(): MiniPlayerStore {

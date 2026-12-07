@@ -228,6 +228,41 @@ describe("MiniPlayerStore", () => {
         expect(store.getSnapshot().paused).toBe(true);
     });
 
+    it("shows a card's video full screen from its button: the player made at once, then full screen", () => {
+        store.play(video("$one"));
+        const first = document.createElement("iframe");
+        first.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+        store.setMedia(first);
+
+        // Another card's button: its video starts, and its player is shown full screen once it is made
+        const short = { ...video("$two", "https://youtube.com/shorts/aB3_-xY9zQw"), portrait: true };
+        store.playFullScreen(short);
+        expect(store.getSnapshot().video).toBe(short);
+        expect(first.requestFullscreen).not.toHaveBeenCalled();
+        store.setMedia(null);
+        const player = document.createElement("iframe");
+        player.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+        store.setMedia(player);
+        expect(player.requestFullscreen).toHaveBeenCalledTimes(1);
+        // Once only: the player put back in the card after full screen is not sent there again
+        store.setMedia(player);
+        expect(player.requestFullscreen).toHaveBeenCalledTimes(1);
+
+        // The button of the card that plays: the same player, full screen, without starting again
+        store.playFullScreen(short);
+        expect(store.getSnapshot().video).toBe(short);
+        expect(player.requestFullscreen).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not show full screen a video stopped before its player was made", () => {
+        store.playFullScreen(video("$one"));
+        store.play(video("$two"));
+        const player = document.createElement("iframe");
+        player.requestFullscreen = vi.fn().mockResolvedValue(undefined);
+        store.setMedia(player);
+        expect(player.requestFullscreen).not.toHaveBeenCalled();
+    });
+
     it("cuts the player to what is in view, and shows all of it again when the video stops", () => {
         const frame = document.createElement("div");
         store.setFrame(frame);

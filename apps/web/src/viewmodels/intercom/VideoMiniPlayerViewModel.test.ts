@@ -60,6 +60,30 @@ describe("VideoMiniPlayerViewModel", () => {
         vm.dispose();
     });
 
+    it("is upright for an upright video, as high as the window tells it can be", () => {
+        const store = newStore();
+        const vm = new VideoMiniPlayerViewModel({ store });
+        const short = {
+            key: "$three https://youtube.com/shorts/aB3_-xY9zQw",
+            roomId: "!harbour:example.org",
+            eventId: "$three",
+            title: "Three knots",
+            providerName: "YouTube",
+            src: "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw",
+            frame: true,
+            portrait: true,
+        };
+        store.play(short);
+        expect(vm.getSnapshot()).toMatchObject({ portrait: true, screenHeight: undefined });
+        vm.setScreenHeight(240);
+        expect(vm.getSnapshot()).toMatchObject({ portrait: true, screenHeight: 240 });
+        // A wide video after it: the window is wide again
+        store.play({ ...short, key: "$four", portrait: undefined });
+        expect(vm.getSnapshot().portrait).toBeUndefined();
+        expect(vm.getSnapshot().screenHeight).toBeUndefined();
+        vm.dispose();
+    });
+
     it("hands its buttons to the store", () => {
         const store = newStore();
         const vm = new VideoMiniPlayerViewModel({ store });

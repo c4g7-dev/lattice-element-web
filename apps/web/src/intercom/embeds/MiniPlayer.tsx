@@ -11,14 +11,20 @@ import React, {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useRef,
     useState,
     useSyncExternalStore,
 } from "react";
-import { useCreateAutoDisposedViewModel, VideoMiniPlayerView } from "@element-hq/web-shared-components";
+import {
+    UPRIGHT_SCREEN_HEIGHT,
+    useCreateAutoDisposedViewModel,
+    VideoMiniPlayerView,
+} from "@element-hq/web-shared-components";
 
 import PersistedElement from "../../components/views/elements/PersistedElement";
-import { type CreatePipChildren } from "../../components/structures/PictureInPictureDragger";
+import { type CreatePipChildren, PADDING as PIP_PADDING } from "../../components/structures/PictureInPictureDragger";
+import UIStore, { UI_EVENTS } from "../../stores/UIStore";
 import { VideoMiniPlayerViewModel } from "../../viewmodels/intercom/VideoMiniPlayerViewModel";
 import { MiniPlayerStore, type MiniPlayerState } from "./MiniPlayerStore";
 import { isYouTubePlayer, watchForEnd } from "./YouTubeEvents";
@@ -148,8 +154,8 @@ export function scrollToShow(rect: DOMRect, viewport: DOMRect, margin = REVEAL_M
     return 0;
 }
 
-/** The player itself, in the persisted tree. */
-function PlayingVideo(): JSX.Element | null {
+/** The player itself, in the persisted tree. Exported for its tests. */
+export function PlayingVideo(): JSX.Element | null {
     const store = MiniPlayerStore.instance;
     const { video } = useMiniPlayer(store);
     const [iframe, setIframe] = useState<HTMLIFrameElement | null>(null);
@@ -306,21 +312,77 @@ export function CardVideoSlot({ videoKey }: { videoKey: string }): JSX.Element {
 }
 
 /** The window's screen: the player is drawn over it while the video is out of its card. */
-function WindowVideoSlot(): JSX.Element {
-    const ref = useRef<HTMLDivElement>(null);
+function WindowVideoSlot({ slot }: { slot: RefObject<HTMLDivElement | null> }): JSX.Element {
     return (
-        <div ref={ref} className="mx_IntercomVideoSlot">
-            <PersistedVideo slot={ref} zIndex={WINDOW_Z_INDEX} clip={false} />
+        <div ref={slot} className="mx_IntercomVideoSlot">
+            <PersistedVideo slot={slot} zIndex={WINDOW_Z_INDEX} clip={false} />
         </div>
     );
 }
 
-/** The mini player's window. */
+/** The least height of an upright video's screen in the window, in px, however short the app's window. */
+export const MIN_UPRIGHT_SCREEN_HEIGHT = 160;
+
+/**
+ * How high an upright video's screen (a Short's) can be in the mini player's window for the window
+ * to stay inside the app's window, in px; undefined for its full height ({@link UPRIGHT_SCREEN_HEIGHT}).
+ *
+ * The frame of the floating windows keeps clear of the window's top and bottom edges (`PADDING` of
+ * `PictureInPictureDragger`), and holds the call's floating window, when there is one, over the
+ * mini player.
+ *
+ * @param windowHeight - the app's window's height
+ * @param above - what is over the mini player's window in the frame: the call's window and the gap
+ * @param chrome - what the mini player's window has besides its screen: the bar and the borders
+ */
+export function uprightScreenHeight(windowHeight: number, above: number, chrome: number): number | undefined {
+    const room = Math.floor(windowHeight - PIP_PADDING.top - PIP_PADDING.bottom - above - chrome);
+    if (room >= UPRIGHT_SCREEN_HEIGHT) return undefined;
+    return Math.max(MIN_UPRIGHT_SCREEN_HEIGHT, room);
+}
+
+/**
+ * Tells `vm` how high an upright video's screen can be, measured from the window's screen (`slot`):
+ * when the app's window changes its size, and when the frame does (a call's window comes or goes).
+ */
+function useUprightScreenHeight(
+    vm: VideoMiniPlayerViewModel,
+    slot: RefObject<HTMLDivElement | null>,
+    portrait: boolean,
+): void {
+    useLayoutEffect(() => {
+        const screen = slot.current;
+        const box = screen?.closest("section");
+        if (!portrait || !screen || !box) {
+            vm.setScreenHeight(undefined);
+            return;
+        }
+        const measure = (): void => {
+            // The window's offsetParent is the frame (fixed), so its offsetTop is what is over it
+            const chrome = box.offsetHeight - screen.offsetHeight;
+            vm.setScreenHeight(uprightScreenHeight(UIStore.instance.windowHeight, box.offsetTop, chrome));
+        };
+        measure();
+        UIStore.instance.on(UI_EVENTS.Resize, measure);
+        const frame = box.parentElement;
+        const observer = frame && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+        if (frame) observer?.observe(frame);
+        return () => {
+            UIStore.instance.off(UI_EVENTS.Resize, measure);
+            observer?.disconnect();
+        };
+    }, [vm, slot, portrait]);
+}
+
+/** The mini player's window: upright for an upright video. */
 function MiniPlayerWindow({ onStartMoving }: { onStartMoving: (event: React.MouseEvent) => void }): JSX.Element {
     const vm = useCreateAutoDisposedViewModel(() => new VideoMiniPlayerViewModel({}));
+    const slot = useRef<HTMLDivElement>(null);
+    const portrait = !!useMiniPlayer().video?.portrait;
+    useUprightScreenHeight(vm, slot, portrait);
     return (
         <VideoMiniPlayerView vm={vm} onStartMoving={onStartMoving}>
-            <WindowVideoSlot />
+            <WindowVideoSlot slot={slot} />
         </VideoMiniPlayerView>
     );
 }

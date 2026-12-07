@@ -25,9 +25,11 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * A dialog opened from the settings dims them as it would the app: its backdrop is only made lighter
- * over a static dialog because that one's backdrop already dims, and the layer has none.
+ * over a static dialog because that one's backdrop already dims, and the layer has none. Keyed on
+ * a class SettingsLayer.ts sets on <html> while a layer is there (SETTINGS_LAYER_PRESENT_ROOT_CLASS),
+ * not on :root:has(.mx_SettingsLayer), which the browser checks again for every element added.
  */
-:root:root:has(.mx_SettingsLayer) .mx_Dialog_wrapperWithStaticUnder > .mx_Dialog_background {
+:root:root.mx_SettingsLayer_rootPresent .mx_Dialog_wrapperWithStaticUnder > .mx_Dialog_background {
     opacity: 1;
 }
 
@@ -430,7 +432,8 @@ Please see LICENSE files in the repository root for full details.
 /*
  * The floating window rests in a corner, 80 px from the top (PictureInPictureDragger's PADDING): the
  * close button goes up into the band above it, so that the window does not cover it at the top right.
+ * Keyed on the class PictureInPictureDragger sets on <html> while it is shown (PIP_SHOWN_ROOT_CLASS).
  */
-:root:root:has(.mx_PictureInPictureDragger) .mx_SettingsLayer > .mx_Dialog_cancelButton {
+:root:root.mx_PictureInPictureDragger_shown .mx_SettingsLayer > .mx_Dialog_cancelButton {
     top: var(--cpd-space-4x);
 }

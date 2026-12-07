@@ -95,8 +95,8 @@ export const SHORT: LinkCardsViewCard = {
 
 type Props = LinkCardsViewSnapshot & LinkCardsViewActions;
 
-const Wrapper = ({ onPlay, onImageClick, onHide, ...snapshot }: Props): JSX.Element => {
-    const vm = useMockedViewModel(snapshot, { onPlay, onImageClick, onHide });
+const Wrapper = ({ onPlay, onFullScreen, onImageClick, onHide, ...snapshot }: Props): JSX.Element => {
+    const vm = useMockedViewModel(snapshot, { onPlay, onFullScreen, onImageClick, onHide });
     return (
         <div style={{ width: 520, padding: 16, background: "var(--cpd-color-bg-canvas-default)" }}>
             <LinkCardsView
@@ -121,6 +121,7 @@ const meta = {
         cards: [ARTICLE],
         canHide: false,
         onPlay: fn(),
+        onFullScreen: fn(),
         onImageClick: fn(),
         onHide: fn(),
     },

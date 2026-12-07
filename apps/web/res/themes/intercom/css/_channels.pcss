@@ -387,12 +387,15 @@ Please see LICENSE files in the repository root for full details.
     flex: none;
 }
 
-:root:root .mx_RoomListPanel .mx_RoomListItemView:has(.mx_IntercomDmAvatar) {
-    min-height: 44px;
-}
-
-:root:root .mx_RoomListPanel .mx_RoomListItemView:has(.mx_IntercomDmAvatar) > div {
-    gap: var(--cpd-space-3x);
+/*
+ * The face makes its row 44 px high (the row's 1 px paddings, none at the list's ends, included) and
+ * keeps 12 px from the name: the row's gap is 8 px. Set on the face itself rather than on a row that
+ * `:has()` one, which the browser checked again for every element added anywhere in the app.
+ */
+:root:root .mx_RoomListPanel .mx_RoomListItemView .mx_IntercomDmAvatar {
+    align-items: center;
+    min-height: calc(44px - var(--padding-top) - var(--padding-bottom));
+    margin-inline-end: var(--cpd-space-1x);
 }
 
 /* --- Room header ----------------------------------------------------------------------- */

@@ -139,7 +139,30 @@ describe("LinkCardsViewModel", () => {
         const vm = make();
         previews.set([ARTICLE], [article]);
         vm.onPlay(ARTICLE);
+        vm.onFullScreen(ARTICLE);
         expect(store.getSnapshot().video).toBeNull();
+    });
+
+    it("plays a Short upright, so that the mini player is upright too", () => {
+        const vm = make();
+        const short = "https://youtube.com/shorts/aB3_-xY9zQw";
+        previews.set([short, YOUTUBE], []);
+        vm.onPlay(short);
+        expect(store.getSnapshot().video).toMatchObject({ key: videoKey("$message", short), portrait: true });
+        vm.onPlay(YOUTUBE);
+        expect(store.getSnapshot().video?.portrait).toBeUndefined();
+    });
+
+    it("shows a card's video full screen from its button, started first if it does not play", () => {
+        const vm = make();
+        const short = "https://youtube.com/shorts/aB3_-xY9zQw";
+        previews.set([short], []);
+        const playFullScreen = vi.spyOn(store, "playFullScreen");
+        vm.onFullScreen(short);
+        expect(playFullScreen).toHaveBeenCalledWith(
+            expect.objectContaining({ key: videoKey("$message", short), portrait: true, frame: true }),
+        );
+        expect(vm.getSnapshot().cards[0].video?.state).toBe("here");
     });
 
     it("opens a card's picture with its preview", () => {

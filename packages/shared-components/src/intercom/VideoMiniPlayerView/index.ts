@@ -11,4 +11,4 @@ export type {
     VideoMiniPlayerViewProps,
     VideoMiniPlayerViewSnapshot,
 } from "./VideoMiniPlayerView";
-export { VideoMiniPlayerView } from "./VideoMiniPlayerView";
+export { VideoMiniPlayerView, UPRIGHT_SCREEN_HEIGHT } from "./VideoMiniPlayerView";
