@@ -169,14 +169,17 @@ declare global {
                 appAudio: boolean;
                 appAudioReason?: string;
             }>;
-            armSystemAudio(): Promise<{ armed: boolean }>;
-            sharedSource(): Promise<object | null>;
+            // Each of the call's shares by its number, the first where none is given (round 24)
+            armSystemAudio(share?: number): Promise<{ armed: boolean }>;
+            sharedSource(share?: number): Promise<object | null>;
+            // The next picker is for this share (absent before round 24)
+            beginCapture?(share: number): Promise<object>;
             // Windows: the apps with windows, and one app's sound for the next capture (absent before round 23)
             listApps?(): Promise<{
                 supported: boolean;
                 apps: { key: string; name: string; windows: string[]; icon?: string }[];
             }>;
-            armAppAudio?(app: string): Promise<{ armed: boolean; reason?: string }>;
+            armAppAudio?(app: string, share?: number): Promise<{ armed: boolean; reason?: string }>;
         };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;

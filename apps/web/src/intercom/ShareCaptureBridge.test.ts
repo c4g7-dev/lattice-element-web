@@ -112,6 +112,39 @@ describe("attachShareCaptureBridge", () => {
         expect(api.reply).toHaveBeenLastCalledWith(arm.detail, { armed: false, reason: "unsupported" });
     });
 
+    it("names a further share to the desktop app, and the first as before", async () => {
+        const capture = setUp();
+        capture.beginCapture = vi.fn().mockResolvedValue({});
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const begin = await request(api, { op: "begin_capture", share: 2 });
+        expect(capture.beginCapture).toHaveBeenCalledWith(2);
+        expect(api.reply).toHaveBeenLastCalledWith(begin.detail, {});
+        await request(api, { op: "arm_system_audio", share: 3 });
+        expect(capture.armSystemAudio).toHaveBeenLastCalledWith(3);
+        await request(api, { op: "source", share: 2 });
+        expect(capture.sharedSource).toHaveBeenLastCalledWith(2);
+        await request(api, { op: "arm_app_audio", app: "*", share: 2 });
+        expect(capture.armAppAudio).toHaveBeenLastCalledWith("*", 2);
+        // Share 1, or a number that is none, is asked about as before
+        await request(api, { op: "arm_system_audio", share: 1 });
+        expect(capture.armSystemAudio).toHaveBeenLastCalledWith();
+        await request(api, { op: "source", share: 9 });
+        expect(capture.sharedSource).toHaveBeenLastCalledWith();
+        const bad = await request(api, { op: "begin_capture", share: "2" });
+        expect(api.reply).toHaveBeenLastCalledWith(bad.detail, { error: { message: "No share given" } });
+    });
+
+    it("leaves a further share's picker unknown with a desktop app from before several shares", async () => {
+        setUp();
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const begin = await request(api, { op: "begin_capture", share: 2 });
+        expect(api.reply).toHaveBeenLastCalledWith(begin.detail, {
+            error: { message: "Unknown share capture operation" },
+        });
+    });
+
     it("answers a failure and an unknown request with an error", async () => {
         const capture = setUp();
         vi.mocked(capture.sharedSource).mockRejectedValue(new Error("Not allowed"));

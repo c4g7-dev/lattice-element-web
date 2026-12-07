@@ -24,7 +24,9 @@ import {
     initShareCapture,
     ShareCapture,
     shareCaptureCapabilities,
+    shareNumber,
     type HostDisplay,
+    type HyprlandScreencast,
 } from "./intercom-share-capture.js";
 import { type Win32Lookup } from "./intercom-share-apps.js";
 
@@ -355,6 +357,106 @@ describe("one app's sound (Windows)", () => {
         callback.mockClear();
         expect(() => grantArmedDisplayMedia(callback, { video: window, audio: { pid: 0 } }, "win32")).toThrow();
         expect(callback).not.toHaveBeenCalled();
+    });
+});
+
+describe("several shares of the call", () => {
+    const live = shareCaptureCapabilities("win32", "10.0");
+    const left: Electron.Streams["video"] = { id: "screen:1:0", name: "Left" };
+    const notes: Electron.Streams["video"] = { id: "window:42:0", name: "Notes" };
+
+    it("reads a share's number, 1 to 3", () => {
+        expect([1, 2, 3].map(shareNumber)).toEqual([1, 2, 3]);
+        for (const bad of [0, 4, 1.5, "2", null, undefined]) expect(shareNumber(bad)).toBeUndefined();
+    });
+
+    it("keeps each share's grant apart, a picker not said to be another's being the first's", () => {
+        const capture = new ShareCapture({ capabilities: live });
+        expect(capture.takeShare(true)).toBe(1);
+        capture.granted(left, 1);
+        capture.begin(2);
+        // Only the call's own frame says which share a picker is for
+        expect(capture.takeShare(false)).toBe(1);
+        capture.begin(2);
+        expect(capture.takeShare(true)).toBe(2);
+        capture.granted(notes, 2);
+        // Said for one picker only
+        expect(capture.takeShare(true)).toBe(1);
+
+        expect(capture.arm(2)).toBe(true);
+        expect(capture.takeArmed(true)).toEqual({ video: { id: "window:42:0", name: "Notes" }, audio: "system" });
+        expect(capture.arm()).toBe(true);
+        expect(capture.takeArmed(true)).toEqual({ video: { id: "screen:1:0", name: "Left" }, audio: "system" });
+        // A share never granted cannot be armed
+        expect(capture.arm(3)).toBe(false);
+    });
+
+    it("forgets the share a picker was said to be for once it is late", () => {
+        let now = 0;
+        const capture = new ShareCapture({ capabilities: live, now: () => now });
+        capture.begin(3);
+        now += ARM_WINDOW_MS + 1;
+        // The capture failed before its picker: the next one is the first's again
+        expect(capture.takeShare(true)).toBe(1);
+    });
+
+    it("tells what each share shows", async () => {
+        const capture = new ShareCapture({ capabilities: live });
+        capture.granted(left);
+        capture.granted(notes, 2);
+        await expect(capture.source()).resolves.toMatchObject({ kind: "screen", name: "Left" });
+        await expect(capture.source(2)).resolves.toMatchObject({ kind: "window", name: "Notes" });
+        await expect(capture.source(3)).resolves.toBeUndefined();
+    });
+
+    it("takes the screencast that starts after a share's grant on Hyprland as that share's", async () => {
+        let tell: ((event: HyprlandScreencast, named: boolean) => void) | undefined;
+        const monitor = vi.fn(async (cast?: HyprlandScreencast) =>
+            cast?.name ? { name: cast.name, correction: cast.name === "DP-2" ? 90 : 0 } : undefined,
+        );
+        const hyprland = {
+            onScreencast: (listener: typeof tell) => (tell = listener),
+            monitor,
+            sharesWindow: false,
+        } as unknown as HyprlandWatch;
+        const capture = new ShareCapture({ capabilities: live, wayland: true, hyprland });
+        capture.granted({ id: "screen:1:0", name: "" }, 1);
+        tell!({ active: true, kind: "monitor" }, false);
+        tell!({ active: true, kind: "monitor", name: "DP-1" }, true);
+        capture.granted({ id: "screen:1:0", name: "" }, 2);
+        tell!({ active: true, kind: "monitor", name: "DP-2" }, true);
+
+        await expect(capture.source(1)).resolves.toMatchObject({ monitor: { name: "DP-1", correction: 0 } });
+        await expect(capture.source(2)).resolves.toMatchObject({ monitor: { name: "DP-2", correction: 90 } });
+        // Share 1 ends: its screencast with it, share 2's stays
+        tell!({ active: false, kind: "monitor", name: "DP-1" }, true);
+        await expect(capture.source(1)).resolves.toEqual({ kind: "unknown", name: "", displays: [] });
+        await expect(capture.source(2)).resolves.toMatchObject({ monitor: { name: "DP-2" } });
+    });
+
+    it("answers over the channel by share, and says it keeps them apart", async () => {
+        const { ipcMain } = await import("electron");
+        vi.mocked(ipcMain.handle).mockClear();
+        // Not the Wayland session the tests may run in: what the picker granted is known
+        vi.stubEnv("XDG_SESSION_TYPE", "x11");
+        const capture = initShareCapture();
+        const handler = vi.mocked(ipcMain.handle).mock.calls.at(-1)![1];
+        const mainFrame = { url: "vector://vector/webapp/" };
+        global.mainWindow = { webContents: { mainFrame } } as unknown as Electron.BrowserWindow;
+        try {
+            const page = { senderFrame: mainFrame };
+            await expect(handler(page as never, "caps")).resolves.toMatchObject({ shares: true });
+            await expect(handler(page as never, "begin", 2)).resolves.toEqual({});
+            expect(capture.takeShare(true)).toBe(2);
+            await expect(handler(page as never, "begin", 7)).rejects.toThrow("No share given");
+            capture.granted(notes, 2);
+            await expect(handler(page as never, "source", 2)).resolves.toMatchObject({ name: "Notes" });
+            // Nonsense for a share is the first share, as a request without one
+            await expect(handler(page as never, "source", "x")).resolves.toBeNull();
+        } finally {
+            global.mainWindow = null;
+            vi.unstubAllEnvs();
+        }
     });
 });
 

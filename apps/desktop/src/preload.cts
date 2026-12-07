@@ -107,11 +107,13 @@ contextBridge.exposeInMainWorld("electron", {
     // InterCom: a screen share's capture beyond the picker, see intercom-share-capture.ts
     intercomShareCapture: {
         capabilities: () => ipcRenderer.invoke("intercomShareCapture", "caps"),
-        armSystemAudio: () => ipcRenderer.invoke("intercomShareCapture", "arm"),
-        sharedSource: () => ipcRenderer.invoke("intercomShareCapture", "source"),
+        // Each of the call's shares by its number (round 24), the first where none is given
+        armSystemAudio: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "arm", share),
+        sharedSource: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "source", share),
+        beginCapture: (share: number) => ipcRenderer.invoke("intercomShareCapture", "begin", share),
         // Windows: the apps with windows, and one app's sound for the next capture (named, never by its process)
         listApps: () => ipcRenderer.invoke("intercomShareCapture", "apps"),
-        armAppAudio: (app: string) => ipcRenderer.invoke("intercomShareCapture", "armApp", app),
+        armAppAudio: (app: string, share?: number) => ipcRenderer.invoke("intercomShareCapture", "armApp", app, share),
     },
 
     // Lattice: the invite link of `lattice://invite?url=…`, see intercom-invite-links.ts
