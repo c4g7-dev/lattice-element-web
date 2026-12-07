@@ -23,6 +23,19 @@ Please see LICENSE files in the repository root for full details.
 
 /* --- Layers ---------------------------------------------------------------------------- */
 
+:root {
+    /*
+     * The bars at the foot of the window, the user panel under the room list and the composer
+     * under the chat, are one line: as high as each other at rest, and as far from the window's
+     * bottom. The height is the user panel's own, two lines of text (1.25rem and 1rem) in 16px of
+     * padding, so that it follows the font size; never less than 52px, the panel at 16px. The
+     * composer takes it at rest and grows upwards from it (more lines, a reply, an attachment);
+     * during a call the call's strip sits on top of the panel and the row with the name keeps it.
+     */
+    --intercom-dock-height: max(52px, calc(2.25rem + 16px));
+    --intercom-dock-gap: var(--cpd-space-2x);
+}
+
 .mx_MatrixChat {
     /* Worked out here, above the room list, which then takes it for its canvas */
     --ic-roomlist-bg: var(--roomlist-background-color, var(--cpd-color-bg-canvas-default));

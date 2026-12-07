@@ -93,11 +93,12 @@ Please see LICENSE files in the repository root for full details.
 
 /* --- Composer -------------------------------------------------------------------------- */
 
+/* As far from the window's bottom as the user panel under the room list (_channels.pcss) */
 :root:root .mx_RoomView_body .mx_MessageComposer,
 :root:root .mx_ThreadView .mx_MessageComposer {
     box-sizing: border-box;
     border-top: none;
-    padding: 0 16px 20px;
+    padding: 0 16px var(--intercom-dock-gap);
     margin: 0;
 }
 
@@ -115,10 +116,19 @@ Please see LICENSE files in the repository root for full details.
     border-color: var(--cpd-color-gray-600);
 }
 
+/*
+ * At rest the composer is as high as the user panel beside it: the row takes the panel's height
+ * less the wrapper's two borders. Upstream holds the text field at 55px, so that the voice
+ * recorder, which takes its place, does not make it jump; the row's height does that here.
+ */
 :root:root .mx_MessageComposer .mx_MessageComposer_row {
-    min-height: 46px;
+    min-height: calc(var(--intercom-dock-height) - 2 * var(--cpd-border-width-1));
     align-items: center;
     gap: 8px;
+}
+
+:root:root .mx_MessageComposer .mx_MessageComposer_row .mx_BasicMessageComposer {
+    min-height: 0;
 }
 
 /* The lock that says the room is not encrypted: in the row, after the upload button */
