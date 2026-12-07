@@ -9,12 +9,13 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "test-utils-rtl";
 import userEvent from "@testing-library/user-event";
 import {
     EventStatus,
     EventType,
+    FeatureSupport,
     type IEventDecryptionResult,
     type MatrixClient,
     MatrixEvent,
@@ -25,6 +26,7 @@ import {
     type Relations,
     Room,
     RoomMember,
+    Thread,
 } from "matrix-js-sdk/src/matrix";
 import {
     type CryptoApi,
@@ -36,7 +38,7 @@ import {
 import { mkEncryptedMatrixEvent } from "matrix-js-sdk/src/testing";
 import { getByTestId } from "@testing-library/dom";
 import { filterConsole, flushPromises, getRoomContext, mkEvent, mkMessage, stubClient } from "test-utils";
-import { mkThread } from "test-utils/threads";
+import { makeThreadEvents, mkThread } from "test-utils/threads";
 
 import EventTile, { type EventTileProps } from "./EventTile";
 import * as EventTileFactory from "../../../events/EventTileFactory";
@@ -768,6 +770,31 @@ describe("EventTile", () => {
     describe("EventTile thread summary", () => {
         beforeEach(() => {
             vi.spyOn(client, "supportsThreads").mockReturnValue(true);
+        });
+
+        // Lattice: the summary takes its place with the message, so nothing under it moves later
+        it("draws a thread root's summary in its first render, from the replies bundled with it", async () => {
+            // as with the servers Lattice talks to (and back by hand: setting it back latches the
+            // unstable relation names)
+            const support = Thread.hasServerSideSupport;
+            Thread.setServerSideSupport(FeatureSupport.Stable);
+            onTestFinished(() => void (Thread.hasServerSideSupport = support));
+            const { rootEvent } = makeThreadEvents({
+                roomId: room.roomId,
+                authorId: "@alice:example.org",
+                participantUserIds: ["@bob:example.org"],
+                length: 4,
+                currentUserId: client.getUserId()!,
+            });
+            // the thread as the sync makes it from the root alone, long before the room is
+            // opened, and before any of its replies is fetched
+            room.createThread(rootEvent.getId()!, rootEvent, [], false);
+            await flushPromises();
+
+            getComponent({ mxEvent: rootEvent }, TimelineRenderingType.Room);
+
+            // with no waiting
+            expect(screen.getByTestId("thread-summary")).toBeInTheDocument();
         });
 
         it("removes the thread summary when thread is deleted", async () => {
