@@ -3,7 +3,7 @@
 exports[`LinkCardsView > shows an article's site, title as a link, description and large picture, without a bar 1`] = `
 <article
   aria-label="The harbour's new lights go on this weekend"
-  class="LinkCardsView-module_card"
+  class="LinkCardsView-module_card LinkCardsView-module_wide"
 >
   <div
     class="LinkCardsView-module_text"

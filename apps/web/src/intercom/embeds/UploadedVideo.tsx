@@ -106,6 +106,8 @@ export async function handOffUploadedVideo(
         frame: false,
         startAt: startAt > 0 ? startAt : undefined,
         objectUrl,
+        // A video filmed upright (with a phone) gets an upright mini player too
+        ...(video.videoHeight > video.videoWidth && { portrait: true }),
     });
 }
 

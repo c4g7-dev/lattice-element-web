@@ -16,7 +16,12 @@ import {
 import { type UrlPreview } from "shared-types";
 
 import { type LinkCard, linkCards } from "../../intercom/embeds/LinkCards";
-import { MiniPlayerStore, type MiniPlayerState, videoKey } from "../../intercom/embeds/MiniPlayerStore";
+import {
+    MiniPlayerStore,
+    type MiniPlayerState,
+    type MiniPlayerVideo,
+    videoKey,
+} from "../../intercom/embeds/MiniPlayerStore";
 
 /** What the cards need of upstream's previews of the message: the previews, and their links. */
 export interface LinkPreviewSource {
@@ -101,11 +106,12 @@ export class LinkCardsViewModel
         this.update();
     }
 
-    public onPlay = (link: string): void => {
+    /** The video of the card for this link, as the mini player plays it; null for a card without one. */
+    private videoOf(link: string): MiniPlayerVideo | null {
         const card = this.cards.find((c) => c.link === link);
         const roomId = this.props.mxEvent.getRoomId();
-        if (!card?.video || !roomId) return;
-        this.store.play({
+        if (!card?.video || !roomId) return null;
+        return {
             key: videoKey(this.eventId, link),
             roomId,
             eventId: this.eventId,
@@ -113,7 +119,18 @@ export class LinkCardsViewModel
             providerName: card.video.providerName,
             src: card.video.src,
             frame: card.video.frame,
-        });
+            ...(card.video.portrait && { portrait: true }),
+        };
+    }
+
+    public onPlay = (link: string): void => {
+        const video = this.videoOf(link);
+        if (video) this.store.play(video);
+    };
+
+    public onFullScreen = (link: string): void => {
+        const video = this.videoOf(link);
+        if (video) this.store.playFullScreen(video);
     };
 
     public onImageClick = (link: string): void => {

@@ -9,6 +9,7 @@ import { render, screen, within } from "@test-utils";
 import { composeStories } from "@storybook/react-vite";
 import React from "react";
 import userEvent from "@testing-library/user-event";
+import { userEvent as browserUserEvent } from "vitest/browser";
 import { describe, it, expect, vi } from "vitest";
 
 import * as stories from "./LinkCardsView.stories";
@@ -25,6 +26,7 @@ const { Article, SiteColour, SmallPicture, Short, VideoPlayingElsewhere, TextOnl
 
 class TestViewModel extends MockViewModel<LinkCardsViewSnapshot> implements LinkCardsViewActions {
     public onPlay = vi.fn();
+    public onFullScreen = vi.fn();
     public onImageClick = vi.fn();
     public onHide = vi.fn();
 }
@@ -86,7 +88,8 @@ describe("LinkCardsView", () => {
         const card = screen.getByRole("article", { name: stories.VIDEO.title });
         const box = card.querySelector<HTMLElement>("[data-state=idle]")!;
         expect(box).toHaveStyle({ aspectRatio: String(16 / 9) });
-        // Nothing over the thumbnail but the play button: the site's name is above it, in the card
+        // Nothing over the thumbnail but the play button: the site's name is above it, in the card,
+        // and the full screen button is in the card's corner, not on the box
         expect(within(box).getAllByRole("button")).toHaveLength(1);
         expect(within(box).queryByText("YouTube")).toBeNull();
         // Nothing is loaded from the video's site before play is pressed
@@ -103,6 +106,61 @@ describe("LinkCardsView", () => {
         expect(box.className).toMatch(/portrait/);
         expect(box).toHaveStyle({ aspectRatio: String(9 / 16) });
         expect(within(card).getByRole("button", { name: `Play ${stories.SHORT.title}` })).toBeInTheDocument();
+    });
+
+    it("makes a Short's frame as high as 70% of the window, at most 560 px, and the card hug it", () => {
+        render(<Short />);
+        const card = screen.getByRole("article", { name: stories.SHORT.title });
+        const box = card.querySelector<HTMLElement>("[data-state=idle]")!.getBoundingClientRect();
+        // The tests' window is 720 px high
+        expect(box.height).toBeCloseTo(Math.min(560, 0.7 * window.innerHeight), 0);
+        expect(box.width).toBeCloseTo((box.height * 9) / 16, 0);
+        // No empty space beside the frame: the card is the frame, its padding and its border wide,
+        // however long the title, which wraps in it
+        const style = getComputedStyle(card);
+        const sides = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"] as const;
+        const edges = sides.reduce((sum, side) => sum + parseFloat(style[side]), 0);
+        expect(card.getBoundingClientRect().width).toBeCloseTo(box.width + edges, 0);
+        const title = within(card).getByRole("link", { name: stories.SHORT.title }).getBoundingClientRect();
+        expect(title.width).toBeLessThanOrEqual(box.width);
+        expect(card.className).not.toMatch(/wide/);
+    });
+
+    it("gives a wide video's card the whole width, as a large picture's", () => {
+        const vm = new TestViewModel({ cards: [stories.VIDEO, stories.ARTICLE, stories.SMALL], canHide: false });
+        render(<LinkCardsView vm={vm} />);
+        const [video, article, small] = screen.getAllByRole("article");
+        expect(video.className).toMatch(/wide/);
+        expect(article.className).toMatch(/wide/);
+        expect(small.className).not.toMatch(/wide/);
+    });
+
+    it.each([
+        ["a video", stories.VIDEO],
+        ["a Short", stories.SHORT],
+    ])("has a full screen button in the card's corner for %s, shown while it is pointed at", async (_, card) => {
+        const vm = new TestViewModel({ cards: [card], canHide: false });
+        render(<LinkCardsView vm={vm} />);
+        const article = screen.getByRole("article", { name: card.title });
+        const button = within(article).getByRole("button", { name: "Full screen" });
+        // Not on the video's box, which the player covers while it plays
+        expect(article.querySelector("[data-state]")!.contains(button)).toBe(false);
+        expect(getComputedStyle(button).opacity).toBe("0");
+        // The real pointer, for the style sheet's :hover
+        await browserUserEvent.hover(article);
+        expect(getComputedStyle(button).opacity).toBe("1");
+        await userEvent.click(button);
+        expect(vm.onFullScreen).toHaveBeenCalledWith(card.link);
+        expect(vm.onPlay).not.toHaveBeenCalled();
+    });
+
+    it("has a full screen button while the video plays, too, and none on a card without a video", () => {
+        const vm = new TestViewModel({
+            cards: [{ ...stories.VIDEO, video: { providerName: "YouTube", state: "here" } }, stories.ARTICLE],
+            canHide: false,
+        });
+        render(<LinkCardsView vm={vm} />);
+        expect(screen.getAllByRole("button", { name: "Full screen" })).toHaveLength(1);
     });
 
     it("shows the player in the card while the video plays here", () => {

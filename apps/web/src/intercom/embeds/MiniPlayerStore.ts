@@ -41,6 +41,8 @@ export interface MiniPlayerVideo {
     startAt?: number;
     /** An object URL made for this video, given up when it stops */
     objectUrl?: string;
+    /** Set for a video made to be watched upright (YouTube's Shorts): the mini player's window is upright too */
+    portrait?: boolean;
 }
 
 /** Where the video is shown: over its card's anchor, or in the floating window. */
@@ -106,6 +108,8 @@ export class MiniPlayerStore {
     private media: HTMLVideoElement | HTMLIFrameElement | null = null;
     private frame: HTMLElement | null = null;
     private reveal?: Reveal;
+    /** The video to show full screen once its player is there: see {@link playFullScreen} */
+    private fullScreenOnceMade?: string;
     private readonly dispatcherRef: string;
 
     public constructor(
@@ -252,6 +256,21 @@ export class MiniPlayerStore {
         });
     };
 
+    /**
+     * Shows a card's video full screen, from the card's button: the player as it is when the video
+     * plays, or else the video started and its player shown full screen as soon as it is made (a
+     * moment after the click, well within the time a browser lets a click ask for full screen).
+     * The player is not moved: Escape gives it back to where it was, still playing.
+     */
+    public playFullScreen(video: MiniPlayerVideo): void {
+        if (this.state.video?.key === video.key) {
+            this.fullScreen();
+            return;
+        }
+        this.play(video);
+        this.fullScreenOnceMade = video.key;
+    }
+
     /** Plays or pauses the app's own player. */
     public togglePaused = (): void => {
         const media = this.media;
@@ -268,6 +287,10 @@ export class MiniPlayerStore {
     /** The element that plays: a frame or a video element. */
     public setMedia(media: HTMLVideoElement | HTMLIFrameElement | null): void {
         this.media = media;
+        if (media && this.fullScreenOnceMade && this.fullScreenOnceMade === this.state.video?.key) {
+            this.fullScreenOnceMade = undefined;
+            this.fullScreen();
+        }
     }
 
     /** The box around the player, which is cut to what is in view of the timeline while in a card. */
@@ -295,6 +318,7 @@ export class MiniPlayerStore {
         if (this.firstAnchorTimer) clearTimeout(this.firstAnchorTimer);
         this.firstAnchorTimer = undefined;
         this.reveal = undefined;
+        this.fullScreenOnceMade = undefined;
         if (this.state.video?.objectUrl) URL.revokeObjectURL(this.state.video.objectUrl);
         this.client?.off(RoomEvent.MyMembership, this.onMyMembership);
         this.client = undefined;

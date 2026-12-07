@@ -75,6 +75,19 @@ describe("handOffUploadedVideo", () => {
         });
     });
 
+    it("is upright in the app's player when it was filmed upright", async () => {
+        const video = playingVideo("blob:tile");
+        Object.defineProperty(video, "videoWidth", { value: 720 });
+        Object.defineProperty(video, "videoHeight", { value: 1280 });
+        await handOffUploadedVideo(video, event, helper(false), store);
+        expect(store.getSnapshot().video?.portrait).toBe(true);
+        const wide = playingVideo("blob:tile");
+        Object.defineProperty(wide, "videoWidth", { value: 1280 });
+        Object.defineProperty(wide, "videoHeight", { value: 720 });
+        await handOffUploadedVideo(wide, event, helper(false), store);
+        expect(store.getSnapshot().video?.portrait).toBeUndefined();
+    });
+
     it("gives an encrypted video a source of its own, which outlives the message's tile", async () => {
         await handOffUploadedVideo(playingVideo("blob:tile"), event, helper(true), store);
         expect(store.getSnapshot().video).toMatchObject({ src: "blob:own", objectUrl: "blob:own", startAt: undefined });

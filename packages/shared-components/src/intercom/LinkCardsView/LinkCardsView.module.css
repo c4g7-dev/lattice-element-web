@@ -49,8 +49,20 @@
     border-inline-start: 4px solid var(--link-card-accent);
 }
 
-.card:has(.media:not(.portrait)) {
+/*
+ * A large picture or a wide video: the card takes the whole width. A class set by the view rather
+ * than a `:has()`, which the browser checks again at changes of the page.
+ */
+.wide {
     width: min(100%, 430px);
+}
+
+/*
+ * An upright video's card hugs its frame: its text takes no width of its own (`contain: inline-size`),
+ * so the card is as wide as the frame, and the title wraps in it.
+ */
+.upright .text {
+    contain: inline-size;
 }
 
 .withThumbnail {
@@ -166,7 +178,7 @@
 .portrait {
     justify-self: start;
     width: auto;
-    height: 340px;
+    height: min(560px, 70vh);
     max-width: 100%;
 }
 
@@ -227,6 +239,27 @@
 .placeholder {
     width: 100%;
     border-radius: var(--cpd-space-2x);
+}
+
+/*
+ * Full screen, for a video's card: in the card's top corner, shown while the card is pointed at or
+ * has the focus. It is on the card rather than on the video's box, which the player covers while
+ * it plays. The site's name keeps clear of it.
+ */
+.fullScreen {
+    position: absolute;
+    top: var(--cpd-space-1x);
+    inset-inline-end: var(--cpd-space-1x);
+    opacity: 0;
+}
+
+.card:hover .fullScreen,
+.card:focus-within .fullScreen {
+    opacity: 1;
+}
+
+.withVideo .siteName {
+    padding-inline-end: var(--cpd-space-6x);
 }
 
 /* Hides the cards of one's own message: outside the card's right edge, while the card is hovered */

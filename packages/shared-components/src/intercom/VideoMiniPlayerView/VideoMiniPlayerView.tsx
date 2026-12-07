@@ -5,7 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-import React, { type JSX, type MouseEvent, type ReactNode } from "react";
+import React, { type CSSProperties, type JSX, type MouseEvent, type ReactNode } from "react";
+import classNames from "classnames";
 import { IconButton } from "@vector-im/compound-web";
 import PlaySolidIcon from "@vector-im/compound-design-tokens/assets/web/icons/play-solid";
 import PauseSolidIcon from "@vector-im/compound-design-tokens/assets/web/icons/pause-solid";
@@ -27,7 +28,23 @@ export interface VideoMiniPlayerViewSnapshot {
      * play button.
      */
     paused?: boolean;
+    /**
+     * Set for a video made to be watched upright (YouTube's Shorts): the window is upright too, its
+     * screen 9:16 under the bar, rather than 16:9 with the video in a narrow band in its middle.
+     */
+    portrait?: boolean;
+    /**
+     * The height of an upright video's screen, in px, so that the window stays inside the app's
+     * window: see {@link UPRIGHT_SCREEN_HEIGHT}. Absent for the full height.
+     */
+    screenHeight?: number;
 }
+
+/**
+ * The height of an upright video's screen: the landscape window's width, the window turned upright.
+ * Its width is 9/16 of its height, but not less than the bar needs for its buttons.
+ */
+export const UPRIGHT_SCREEN_HEIGHT = 320;
 
 export interface VideoMiniPlayerViewActions {
     /** Plays or pauses the app's own player */
@@ -42,7 +59,7 @@ export type VideoMiniPlayerViewModel = ViewModel<VideoMiniPlayerViewSnapshot, Vi
 
 export interface VideoMiniPlayerViewProps {
     vm: VideoMiniPlayerViewModel;
-    /** The place where the app shows its player, 16:9 under the bar */
+    /** The place where the app shows its player, 16:9 under the bar (9:16 for an upright video) */
     children?: ReactNode;
     /** Pressed on the bar: starts dragging the window */
     onStartMoving?: (event: MouseEvent) => void;
@@ -71,12 +88,17 @@ function BarButton({
  */
 export function VideoMiniPlayerView({ vm, children, onStartMoving }: Readonly<VideoMiniPlayerViewProps>): JSX.Element {
     const { translate: _t } = useI18n();
-    const { title, providerName, paused } = useViewModel(vm);
+    const { title, providerName, paused, portrait, screenHeight } = useViewModel(vm);
+    const style =
+        portrait && screenHeight !== undefined
+            ? ({ "--mini-player-upright-height": `${screenHeight}px` } as CSSProperties)
+            : undefined;
 
     return (
         // Double clicks are the call window's (it opens its room), not this one's
         <section
-            className={styles.window}
+            className={classNames(styles.window, { [styles.portrait]: portrait })}
+            style={style}
             aria-label={_t("intercom|embeds|mini_player")}
             onDoubleClick={(event) => event.stopPropagation()}
         >

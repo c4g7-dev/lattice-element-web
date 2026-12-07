@@ -19,7 +19,7 @@ import {
 } from "./VideoMiniPlayerView";
 import { MockViewModel } from "../../core/viewmodel/MockViewModel";
 
-const { VideoSite, OwnPlayerPaused } = composeStories(stories);
+const { VideoSite, OwnPlayerPaused, Upright, UprightInShortWindow } = composeStories(stories);
 
 class TestViewModel extends MockViewModel<VideoMiniPlayerViewSnapshot> implements VideoMiniPlayerViewActions {
     public onTogglePaused = vi.fn();
@@ -42,6 +42,39 @@ describe("VideoMiniPlayerView", () => {
                 .map((b) => b.getAttribute("aria-label")),
         ).toEqual(["Back to the message", "Full screen", "Close"]);
         expect(window).toMatchSnapshot();
+    });
+
+    it("is 320 px wide with a 16:9 screen for a wide video", () => {
+        render(<VideoSite />);
+        const window = screen.getByRole("region", { name: "Mini player" }).getBoundingClientRect();
+        const player = screen.getByText("Player").getBoundingClientRect();
+        expect(window.width).toBe(320);
+        expect(player.width / player.height).toBeCloseTo(16 / 9, 1);
+    });
+
+    it("is upright for an upright video: the landscape window turned, a 9:16 screen 320 px high", () => {
+        render(<Upright />);
+        const window = screen.getByRole("region", { name: "Mini player" });
+        expect(window.className).toMatch(/portrait/);
+        const box = window.getBoundingClientRect();
+        const player = screen.getByText("Player").getBoundingClientRect();
+        expect(player.height).toBe(320);
+        expect(player.width).toBe(180);
+        // The screen fills the window from border to border: no bars at its sides
+        const { borderLeftWidth, borderRightWidth } = getComputedStyle(window);
+        expect(box.width).toBe(180 + parseFloat(borderLeftWidth) + parseFloat(borderRightWidth));
+        // The bar keeps its buttons
+        expect(within(window).getAllByRole("button")).toHaveLength(3);
+        for (const button of within(window).getAllByRole("button")) {
+            expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+        }
+    });
+
+    it("has a lower screen when the app's window is short, and keeps the width its bar needs", () => {
+        render(<UprightInShortWindow />);
+        const player = screen.getByText("Player").getBoundingClientRect();
+        expect(player.height).toBe(200);
+        expect(player.width).toBe(178);
     });
 
     it("has play and pause for the app's own player", () => {

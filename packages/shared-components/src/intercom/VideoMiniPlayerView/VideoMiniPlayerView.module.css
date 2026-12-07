@@ -66,3 +66,18 @@
     background-color: #000;
     cursor: default;
 }
+
+/*
+ * An upright video's window (YouTube's Shorts): the landscape window turned upright, a 9:16 screen
+ * 320 px high (less when the app's window is short: the app sets the height) and 180 px wide; its
+ * width without the borders, 178 px at least, being what the bar needs for its buttons.
+ */
+.portrait {
+    box-sizing: content-box;
+    width: max(178px, var(--mini-player-upright-height, 320px) * 9 / 16);
+}
+
+.portrait .screen {
+    height: var(--mini-player-upright-height, 320px);
+    aspect-ratio: auto;
+}

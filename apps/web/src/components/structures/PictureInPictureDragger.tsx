@@ -19,7 +19,7 @@ const PIP_VIEW_HEIGHT = 232;
 const MOVING_AMT = 0.2;
 const SNAPPING_AMT = 0.1;
 
-const PADDING = {
+export const PADDING = {
     top: 80,
     bottom: 87,
     left: 84,
