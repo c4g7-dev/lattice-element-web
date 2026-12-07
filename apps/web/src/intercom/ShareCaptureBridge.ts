@@ -19,6 +19,10 @@ import { isBundledElementCall } from "./ShareAudioBridge";
  * `{ supported, apps }`) and a second capture with one app's sound (`{ op: "arm_app_audio", app }`,
  * the app named by its program file or `*` for the shared window's, answered `{ armed, reason? }`);
  * the desktop app looks the process up itself. See the desktop app's intercom-share-capture.ts.
+ *
+ * The call may send several shares (round 24): `{ op: "begin_capture", share }` says the next
+ * picker is for that share, and `arm_system_audio`, `source` and `arm_app_audio` name the share
+ * they are about with `share` (1 to 3; the first where absent).
  */
 export const SHARE_CAPTURE_ACTION = "io.intercom.share_capture";
 
@@ -34,17 +38,29 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
 
     const onAction = (ev: CustomEvent<IWidgetApiRequest>): void => {
         ev.preventDefault(); // stop the widget API from auto-rejecting this
-        const data = (ev.detail.data ?? {}) as { op?: unknown };
+        const data = (ev.detail.data ?? {}) as { op?: unknown; share?: unknown };
+        // A further share by its number; the first is asked about exactly as before there were several
+        const share =
+            typeof data.share === "number" && Number.isInteger(data.share) && data.share > 1 && data.share <= 3
+                ? data.share
+                : undefined;
         let answer: Promise<object | null>;
         switch (data.op) {
             case "caps":
                 answer = capture.capabilities();
                 break;
+            case "begin_capture":
+                answer =
+                    share === undefined
+                        ? Promise.reject(new Error("No share given"))
+                        : (capture.beginCapture?.(share) ??
+                          Promise.reject(new Error("Unknown share capture operation")));
+                break;
             case "arm_system_audio":
-                answer = capture.armSystemAudio();
+                answer = share === undefined ? capture.armSystemAudio() : capture.armSystemAudio(share);
                 break;
             case "source":
-                answer = capture.sharedSource();
+                answer = share === undefined ? capture.sharedSource() : capture.sharedSource(share);
                 break;
             case "list_apps":
                 answer = capture.listApps?.() ?? Promise.resolve({ supported: false, apps: [] });
@@ -55,7 +71,9 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
                     answer = Promise.reject(new Error("No app given"));
                     break;
                 }
-                answer = capture.armAppAudio?.(app) ?? Promise.resolve({ armed: false, reason: "unsupported" });
+                answer =
+                    (share === undefined ? capture.armAppAudio?.(app) : capture.armAppAudio?.(app, share)) ??
+                    Promise.resolve({ armed: false, reason: "unsupported" });
                 break;
             }
             default:

@@ -437,6 +437,9 @@ app.on("ready", async () => {
     let waylandPickerOpen = false;
     session.defaultSession.setDisplayMediaRequestHandler(
         (request, callback) => {
+            // InterCom: which of the call's shares the picker is for (the call may send several),
+            // set once the request is known to go to the picker
+            let share = 1;
             // InterCom: add system audio to the grant where the platform can loop it back (Windows, macOS)
             const grant = (streams: Electron.Streams): void => {
                 const id = streams.video && "id" in streams.video ? streams.video.id : "";
@@ -444,8 +447,9 @@ app.on("ready", async () => {
                     audioRequested: request.audioRequested,
                     // "screen" or "window"; which one is the user's business
                     sourceKind: id.split(":")[0] || "none",
+                    ...(share > 1 && { share }),
                 });
-                shareCapture?.granted(streams.video);
+                shareCapture?.granted(streams.video, share);
                 grantDisplayMedia(callback, streams.video, request.audioRequested);
             };
 
@@ -464,6 +468,8 @@ app.on("ready", async () => {
                 grantArmedDisplayMedia(callback, armed);
                 return;
             }
+            // The share the call said this picker is for; only the call's own frame can say so
+            share = shareCapture?.takeShare(isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame)) ?? 1;
 
             if (process.env.XDG_SESSION_TYPE === "wayland") {
                 if (waylandPickerOpen) {

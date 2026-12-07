@@ -51,6 +51,21 @@ export interface ShareCaptureCapabilities {
     appAudio: boolean;
     /** Why they cannot, where it is the system's version: Windows before 10 2004. */
     appAudioReason?: "os-version";
+    /**
+     * Whether each of several shares' grants is kept apart, by the number the call gives it
+     * (`begin`): always, from round 24 on. Before, every request was about the last grant.
+     */
+    shares?: boolean;
+}
+
+/** The most screen shares the call sends at once, as Element Call's `MAX_SCREEN_SHARES`. */
+export const MAX_SHARES = 3;
+
+/** A share's number as the call sends it, or undefined where it is not one. */
+export function shareNumber(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SHARES
+        ? value
+        : undefined;
 }
 
 export interface HostDisplay {
@@ -215,6 +230,15 @@ function hyprlandRequest(socket: string, command: string): Promise<unknown> {
 export class HyprlandWatch {
     private current: HyprlandScreencast = { active: false };
     private buffer = "";
+    private readonly listeners = new Set<(event: HyprlandScreencast, named: boolean) => void>();
+
+    /**
+     * Tells of every screencast that starts or ends; `named` where the event is Hyprland 0.50's,
+     * which names the monitor.
+     */
+    public onScreencast(listener: (event: HyprlandScreencast, named: boolean) => void): void {
+        this.listeners.add(listener);
+    }
 
     public constructor(private readonly sockets = hyprlandSockets()) {}
 
@@ -233,6 +257,7 @@ export class HyprlandWatch {
         for (const line of lines) {
             const event = parseHyprlandEvent(line);
             if (!event) continue;
+            for (const listener of this.listeners) listener(event, line.startsWith("screencastv2>>"));
             // The v1 event comes beside the v2 one and knows no name: it keeps the name it has
             this.current = event.active
                 ? { ...event, ...(event.name === undefined && this.current.name && { name: this.current.name }) }
@@ -240,9 +265,14 @@ export class HyprlandWatch {
         }
     }
 
-    /** The shared monitor and how its frames need to be turned, while a monitor is shared. */
-    public async monitor(): Promise<{ name: string; correction: number } | undefined> {
-        const { active, kind, name } = this.current;
+    /**
+     * The shared monitor and how its frames need to be turned, while a monitor is shared: the one
+     * of the screencast given, else of the last that started.
+     */
+    public async monitor(
+        cast: HyprlandScreencast = this.current,
+    ): Promise<{ name: string; correction: number } | undefined> {
+        const { active, kind, name } = cast;
         if (!this.sockets || !active || kind !== "monitor" || !name) return undefined;
         const [monitors, version] = await Promise.all([
             hyprlandRequest(this.sockets.requests, "monitors"),
@@ -329,12 +359,23 @@ export interface AppAudioOptions {
 }
 
 /**
- * The share that is on, as far as this app granted it: its source, for a second capture of it with
- * the system's sound or one app's, and what it shows.
+ * The shares that are on, as far as this app granted them: each one's source, for a second capture
+ * of it with the system's sound or one app's, and what it shows. The call may send several shares,
+ * each by its number; a picker the call did not say is for another share (`begin`) is the first's,
+ * as every one was before there were several.
  */
 export class ShareCapture {
-    private last: GrantedVideo | undefined;
-    private armed: { until: number; audio: ArmedAudio } | undefined;
+    private readonly grants = new Map<number, GrantedVideo>();
+    private armed: { until: number; audio: ArmedAudio; share: number } | undefined;
+    /**
+     * The share the next picker is for, as the call said, until when; the first's after it, or once
+     * the time is up (a capture that failed before asking leaves no stale number behind).
+     */
+    private next: { share: number; until: number } | undefined;
+    /** On Wayland, with Hyprland: the shares granted, waiting for their screencast to start. */
+    private readonly awaitingCast: number[] = [];
+    /** On Wayland, with Hyprland: each share's screencast, by the order they started in. */
+    private readonly casts = new Map<number, HyprlandScreencast>();
 
     public constructor(
         private readonly options: {
@@ -345,15 +386,55 @@ export class ShareCapture {
             hyprland?: HyprlandWatch;
             apps?: AppAudioOptions;
         },
-    ) {}
+    ) {
+        // The screencast that starts after a share's grant is that share's; one that ends is
+        // forgotten by its monitor's name (Hyprland 0.50's events, the only ones that name it)
+        options.hyprland?.onScreencast?.((event, named) => {
+            if (!named) return;
+            if (event.active) {
+                const share = this.awaitingCast.shift();
+                if (share !== undefined) this.casts.set(share, event);
+                return;
+            }
+            for (const [share, cast] of this.casts)
+                if (cast.kind === event.kind && (event.name === undefined || cast.name === event.name)) {
+                    this.casts.delete(share);
+                    break;
+                }
+        });
+    }
 
     private now(): number {
         return this.options.now?.() ?? Date.now();
     }
 
-    /** Remembers what the picker granted. */
-    public granted(video: Streams["video"]): void {
-        this.last = video && "id" in video && video.id ? { id: video.id, name: video.name ?? "" } : undefined;
+    /** Says that the next picker is for this share (its number); the first's after it. */
+    public begin(share: number): void {
+        this.next = { share, until: this.now() + ARM_WINDOW_MS };
+    }
+
+    /**
+     * The share a picker that opens now is for, from the call's frame: the one the call said, which
+     * holds for this picker only. Any other frame's is the first's, as it always was.
+     */
+    public takeShare(fromCall: boolean): number {
+        const next = this.next;
+        this.next = undefined;
+        return fromCall && next !== undefined && this.now() <= next.until ? next.share : 1;
+    }
+
+    /** Remembers what the picker granted, for this share (the first where not given). */
+    public granted(video: Streams["video"], share = 1): void {
+        const grant = video && "id" in video && video.id ? { id: video.id, name: video.name ?? "" } : undefined;
+        if (grant === undefined) {
+            this.grants.delete(share);
+            return;
+        }
+        this.grants.set(share, grant);
+        if (this.options.wayland && this.options.hyprland) {
+            this.casts.delete(share);
+            if (!this.awaitingCast.includes(share)) this.awaitingCast.push(share);
+        }
     }
 
     /** What this system can do, once the process lookup is loaded or failed to. */
@@ -365,13 +446,14 @@ export class ShareCapture {
     }
 
     /**
-     * Has the next request with audio answered with the source granted last and the system's
-     * sound, without the picker, within {@link ARM_WINDOW_MS}.
+     * Has the next request with audio answered with the source granted last for this share (the
+     * first where not given) and the system's sound, without the picker, within
+     * {@link ARM_WINDOW_MS}.
      * @returns whether it will be
      */
-    public arm(): boolean {
-        if (this.options.capabilities.systemAudio !== "live" || this.last === undefined) return false;
-        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "system" };
+    public arm(share = 1): boolean {
+        if (this.options.capabilities.systemAudio !== "live" || !this.grants.has(share)) return false;
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "system", share };
         return true;
     }
 
@@ -392,36 +474,44 @@ export class ShareCapture {
      * or is the app of the shared window ({@link SHARED_WINDOW_APP}); its process is looked up here.
      * @throws where the app is not named as one can be
      */
-    public async armApp(app: unknown): Promise<{ armed: boolean; reason?: AppAudioRefusal }> {
+    public async armApp(app: unknown, share = 1): Promise<{ armed: boolean; reason?: AppAudioRefusal }> {
         const apps = this.options.apps;
         const lookup = (await this.capabilities()).appAudio ? await apps?.lookup() : undefined;
         if (apps === undefined || lookup === undefined) return { armed: false, reason: "unsupported" };
-        const found = appAudioProcess(app, this.last?.id, lookup, apps);
+        const found = appAudioProcess(app, this.grants.get(share)?.id, lookup, apps);
         if ("refused" in found) return { armed: false, reason: found.refused };
-        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: { pid: found.pid } };
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: { pid: found.pid }, share };
         return { armed: true };
     }
 
     /**
-     * What to grant a request with at once, where one was armed for it. Disarms either way: it
-     * answers one request only.
+     * What to grant a request with at once, where one was armed for it: the source of the share it
+     * was armed for. Disarms either way: it answers one request only.
      */
     public takeArmed(audioRequested: boolean): ArmedGrant | undefined {
         const armed = this.armed !== undefined && this.armed.until >= this.now() ? this.armed : undefined;
         this.armed = undefined;
-        return armed && audioRequested && this.last ? { video: this.last, audio: armed.audio } : undefined;
+        const video = armed && this.grants.get(armed.share);
+        return armed && audioRequested && video ? { video, audio: armed.audio } : undefined;
     }
 
-    /** What the share that is on shows, as far as this app can tell. */
-    public async source(): Promise<SharedSource | undefined> {
+    /** What a share that is on shows (the first where not given), as far as this app can tell. */
+    public async source(share = 1): Promise<SharedSource | undefined> {
         const displays = this.options.displays?.() ?? [];
-        const monitor = await this.options.hyprland?.monitor().catch(() => undefined);
+        const hyprland = this.options.hyprland;
         if (this.options.wayland) {
-            // The portal's picker says nothing of what it shares; Hyprland does
-            const kind = monitor ? "screen" : this.options.hyprland?.sharesWindow ? "window" : "unknown";
+            // The portal's picker says nothing of what it shares; Hyprland does. A share's own
+            // screencast where it is known, else (one share) the last one that started
+            const cast = this.casts.get(share);
+            const known = cast !== undefined || this.casts.size > 0 || share > 1;
+            const monitor = await (known ? cast && hyprland?.monitor(cast) : hyprland?.monitor())?.catch(
+                () => undefined,
+            );
+            const window = known ? cast?.active === true && cast.kind === "window" : hyprland?.sharesWindow;
+            const kind = monitor ? "screen" : window ? "window" : "unknown";
             return { kind, name: "", displays, ...(monitor && { monitor }) };
         }
-        const last = this.last;
+        const last = this.grants.get(share);
         if (last === undefined) return undefined;
         const prefix = last.id.split(":")[0];
         const kind = prefix === "screen" ? "screen" : prefix === "window" ? "window" : "unknown";
@@ -448,7 +538,7 @@ export function grantArmedDisplayMedia(
     callback({ video: armed.video, audio: applicationLoopbackDeviceId(armed.audio.pid) as Streams["audio"] });
 }
 
-export type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp";
+export type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin";
 
 /** The windows the picker would list, with their apps' icons, small. */
 async function capturerWindows(): Promise<CapturerWindow[]> {
@@ -509,34 +599,47 @@ export function initShareCapture(): ShareCapture {
         }),
     });
 
-    ipcMain.handle(SHARE_CAPTURE_CHANNEL, async (ev: IpcMainInvokeEvent, command: unknown, arg?: unknown) => {
-        const mainFrame = global.mainWindow?.webContents.mainFrame;
-        if (!mainFrame || ev.senderFrame !== mainFrame) throw new Error("Not allowed");
-        switch (command) {
-            case "caps":
-                return capture.capabilities();
-            case "arm": {
-                const armed = capture.arm();
-                logDiagnostics("share_capture_arm", { armed });
-                return { armed };
+    ipcMain.handle(
+        SHARE_CAPTURE_CHANNEL,
+        async (ev: IpcMainInvokeEvent, command: unknown, arg?: unknown, shareArg?: unknown) => {
+            const mainFrame = global.mainWindow?.webContents.mainFrame;
+            if (!mainFrame || ev.senderFrame !== mainFrame) throw new Error("Not allowed");
+            switch (command) {
+                case "caps":
+                    // Each share's grant is kept apart, by the number the call gives it
+                    return { ...(await capture.capabilities()), shares: true };
+                case "begin": {
+                    const share = shareNumber(arg);
+                    if (share === undefined) throw new Error("No share given");
+                    capture.begin(share);
+                    return {};
+                }
+                case "arm": {
+                    const share = shareNumber(arg) ?? 1;
+                    const armed = capture.arm(share);
+                    logDiagnostics("share_capture_arm", { armed, ...(share > 1 && { share }) });
+                    return { armed };
+                }
+                case "source":
+                    return (await capture.source(shareNumber(arg) ?? 1)) ?? null;
+                case "apps":
+                    return capture.listApps();
+                case "armApp": {
+                    const share = shareNumber(shareArg) ?? 1;
+                    const result = await capture.armApp(arg, share);
+                    // Which app is the user's business: only whether it was the shared window's
+                    logDiagnostics("share_capture_arm_app", {
+                        armed: result.armed,
+                        sharedWindow: arg === SHARED_WINDOW_APP,
+                        ...(share > 1 && { share }),
+                        ...(result.reason && { reason: result.reason }),
+                    });
+                    return result;
+                }
+                default:
+                    throw new Error("Unknown share capture command");
             }
-            case "source":
-                return (await capture.source()) ?? null;
-            case "apps":
-                return capture.listApps();
-            case "armApp": {
-                const result = await capture.armApp(arg);
-                // Which app is the user's business: only whether it was the shared window's
-                logDiagnostics("share_capture_arm_app", {
-                    armed: result.armed,
-                    sharedWindow: arg === SHARED_WINDOW_APP,
-                    ...(result.reason && { reason: result.reason }),
-                });
-                return result;
-            }
-            default:
-                throw new Error("Unknown share capture command");
-        }
-    });
+        },
+    );
     return capture;
 }
