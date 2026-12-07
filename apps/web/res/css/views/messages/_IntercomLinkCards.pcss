@@ -1,0 +1,36 @@
+/*
+Copyright 2026 InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+/*
+ * The cards of one's own message that waited for its previews (SendWithPreviews.ts) come in after
+ * the message: they grow into place rather than appearing in one go. The timeline, pinned to the
+ * bottom, follows them frame by frame (MessagePanel's ResizeObserver), so nothing jumps. Where a
+ * browser cannot animate to `height: auto`, they fade in at their size.
+ */
+.mx_IntercomLinkCards_arrive {
+    interpolate-size: allow-keywords;
+    animation: mx_IntercomLinkCards_arrive 200ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes mx_IntercomLinkCards_arrive {
+    from {
+        height: 0;
+        margin-top: 0;
+        opacity: 0;
+        overflow: hidden;
+    }
+
+    to {
+        height: auto;
+        opacity: 1;
+        overflow: hidden;
+    }
+}

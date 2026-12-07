@@ -32,7 +32,7 @@ import { RoomUploadContextProvider } from "../../../viewmodels/room/RoomUploadVi
 import { MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer/MessageComposerUrlPreviewViewModel.ts";
 import { SDKContext } from "../../../contexts/SDKContext.ts";
 import { UrlPreviewApi } from "../../../modules/UrlPreviewApi.ts";
-import { attachUrlPreviews } from "../../../utils/messages";
+import { sendWithPreviews } from "../../../intercom/embeds/SendWithPreviews";
 import ContentMessages, { type AttachmentOutcome } from "../../../ContentMessages";
 import { AttachmentTrayStore, attachmentTrayKey } from "../../../intercom/attachments/AttachmentTrayStore";
 
@@ -40,11 +40,11 @@ vi.mock("../../../utils/local-room", () => ({
     doMaybeLocalRoomAction: vi.fn(),
 }));
 
-// Wrapped rather than replaced: every other test relies on the real attach behaviour, only the
-// cancellation test below overrides it.
-vi.mock("../../../utils/messages", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../utils/messages")>();
-    return { ...actual, attachUrlPreviews: vi.fn(actual.attachUrlPreviews) };
+// Lattice: wrapped rather than replaced, to see what the composer hands to it; the waiting for the
+// previews itself, and a cancellation meanwhile, are tested in SendWithPreviews.test.ts
+vi.mock("../../../intercom/embeds/SendWithPreviews", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../../../intercom/embeds/SendWithPreviews")>();
+    return { ...actual, sendWithPreviews: vi.fn(actual.sendWithPreviews) };
 });
 
 describe("<SendMessageComposer/>", () => {
@@ -336,7 +336,7 @@ describe("<SendMessageComposer/>", () => {
             addTextToComposer(container, "test message");
             fireEvent.keyDown(container.querySelector(".mx_SendMessageComposer")!, { key: "Enter" });
 
-            // sending awaits attachUrlPreviews, so the message goes out a tick after the keypress
+            // sending is async, so the message goes out a tick after the keypress
             await waitFor(() =>
                 expect(mockClient.sendMessage).toHaveBeenCalledWith("myfakeroom", null, {
                     "body": "test message",
@@ -346,28 +346,33 @@ describe("<SendMessageComposer/>", () => {
             );
         });
 
-        // Attaching the previews can take a while in an encrypted room, and the user may cancel the
-        // pending message in the meantime; the message must then not be sent after all.
-        it("does not send the message when attaching the previews reports a cancellation", async () => {
+        // Lattice: a message with a link goes through sendWithPreviews, which shows it at once and lets it
+        // wait a moment for previews still being fetched (SendWithPreviews.test.ts); upstream awaited
+        // attachUrlPreviews before sending instead.
+        it("hands the message and the composer's previews to sendWithPreviews", async () => {
             vi.mocked(doMaybeLocalRoomAction).mockImplementation(
                 <T,>(roomId: string, fn: (actualRoomId: string) => Promise<T>, _client?: MatrixClient) => {
                     return fn(roomId);
                 },
             );
-            vi.mocked(attachUrlPreviews).mockResolvedValueOnce(true);
 
             const { container } = getComponent();
 
-            addTextToComposer(container, "cancelled message");
+            addTextToComposer(container, "fair https://news.example.org/fair");
             fireEvent.keyDown(container.querySelector(".mx_SendMessageComposer")!, { key: "Enter" });
 
-            await waitFor(() => expect(attachUrlPreviews).toHaveBeenCalled());
-            // The client mock is shared across the suite, so look for this message specifically
-            // rather than asserting that nothing at all was sent.
-            expect(mockClient.sendMessage).not.toHaveBeenCalledWith(
-                "myfakeroom",
-                null,
-                expect.objectContaining({ body: "cancelled message" }),
+            await waitFor(() => expect(sendWithPreviews).toHaveBeenCalled());
+            const [options] = vi.mocked(sendWithPreviews).mock.calls.at(-1)!;
+            expect(options.content.body).toBe("fair https://news.example.org/fair");
+            expect(options.messageHasLinks).toBe(true);
+            expect(options.room).toBe(mockRoom);
+            expect(options.previews.pending).toBeInstanceOf(Map);
+            await waitFor(() =>
+                expect(mockClient.sendMessage).toHaveBeenCalledWith(
+                    "myfakeroom",
+                    null,
+                    expect.objectContaining({ body: "fair https://news.example.org/fair" }),
+                ),
             );
         });
 
@@ -544,7 +549,7 @@ describe("<SendMessageComposer/>", () => {
                 expect(sendAttachments.mock.calls[0][5]).toBeUndefined();
 
                 // The message waits for the files
-                await waitFor(() => expect(attachUrlPreviews).toHaveBeenCalled());
+                await waitFor(() => expect(sendWithPreviews).toHaveBeenCalled());
                 expect(mockClient.sendMessage).not.toHaveBeenCalled();
 
                 settle("sent");

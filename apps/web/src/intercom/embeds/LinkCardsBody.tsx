@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type JSX, useCallback, useEffect } from "react";
+import React, { type JSX, useCallback, useEffect, useState } from "react";
+import classNames from "classnames";
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import { LinkCardsView, useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 
@@ -13,6 +14,7 @@ import { useMatrixClientContext } from "../../contexts/MatrixClientContext";
 import { LinkCardsViewModel, type LinkPreviewSource } from "../../viewmodels/intercom/LinkCardsViewModel";
 import { CardVideoSlot } from "./MiniPlayer";
 import { videoKey } from "./MiniPlayerStore";
+import { isWaitingForPreviews } from "./WaitingForPreviews";
 
 interface Props {
     /** Upstream's previews of the message's links */
@@ -43,8 +45,17 @@ export function LinkCardsBody({ previews, mxEvent, visible, className }: Readonl
         vm.setVisible(visible);
     }, [vm, visible]);
 
+    // Our message that waits for its previews before it is sent: its cards come in after it, and grow into place
+    const [arriveLater] = useState(() => isWaitingForPreviews(mxEvent));
+
     const eventId = mxEvent.getId() ?? "";
     const renderPlayer = useCallback((link: string) => <CardVideoSlot videoKey={videoKey(eventId, link)} />, [eventId]);
 
-    return <LinkCardsView vm={vm} renderPlayer={renderPlayer} className={className} />;
+    return (
+        <LinkCardsView
+            vm={vm}
+            renderPlayer={renderPlayer}
+            className={classNames(className, { mx_IntercomLinkCards_arrive: arriveLater })}
+        />
+    );
 }

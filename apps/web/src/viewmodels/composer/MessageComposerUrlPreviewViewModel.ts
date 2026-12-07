@@ -21,6 +21,7 @@ import type { UrlPreviewApi } from "../../modules/UrlPreviewApi";
 import { type EncryptedFile } from "matrix-js-sdk/src/types";
 import PlatformPeg from "../../PlatformPeg";
 import SettingsStore from "../../settings/SettingsStore";
+import { type ComposerPreviewsAtSend } from "../../intercom/embeds/SendWithPreviews";
 
 export const DEBOUNCE_REQUEST_TIMEOUT_MS = 500;
 
@@ -108,6 +109,12 @@ export class MessageComposerUrlPreviewViewModel extends BaseViewModel<
      *   this reloads all previews and forgets all preview.include states, causing all previously removed previews to be unremoved
      */
     private readonly previewCache: Map<string, MessageComposerUrlPreviewSnapshotEntry>;
+
+    /**
+     * Lattice: the previews being fetched, by link, so that a message sent before its preview is
+     * in can still wait a moment for it (see {@link takeForSend}).
+     */
+    private readonly inflight = new Map<string, Promise<UrlPreview | null>>();
 
     public constructor(props: MessageComposerUrlPreviewViewModelProps) {
         super(props, {
@@ -209,7 +216,10 @@ export class MessageComposerUrlPreviewViewModel extends BaseViewModel<
                     matched_url: link,
                 });
 
-                void this.fetcher.fetchPreview(link, true).then((fetched) => {
+                const fetching = this.fetcher.fetchPreview(link, true).catch(() => null);
+                this.inflight.set(link, fetching);
+                void fetching.then((fetched) => {
+                    if (this.inflight.get(link) === fetching) this.inflight.delete(link);
                     this.resolvePreview(link, fetched);
                 });
             }
@@ -344,6 +354,19 @@ export class MessageComposerUrlPreviewViewModel extends BaseViewModel<
             isModified: true,
         });
     };
+
+    /**
+     * Lattice: what a message being sent takes of its links' previews: the snapshot, with the
+     * previews still being fetched. A link written less than the debounce before the message is
+     * sent is looked up now, rather than not at all.
+     */
+    public takeForSend(): ComposerPreviewsAtSend {
+        if (this.content !== "") {
+            this.computeSnapshotDebounced.cancel();
+            this.computeSnapshot(this.content);
+        }
+        return { snapshot: this.snapshot.current, pending: new Map(this.inflight) };
+    }
 
     /**
      * The {@link EncryptedFile}s of preview images seeded from an event's existing bundle, keyed by

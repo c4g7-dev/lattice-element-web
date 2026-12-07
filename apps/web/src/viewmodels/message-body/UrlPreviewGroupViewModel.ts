@@ -13,6 +13,7 @@ import { type UrlPreviewVisibilityChanged } from "@matrix-org/analytics-events/t
 import { PosthogAnalytics } from "../../PosthogAnalytics";
 import { isPermalinkHost } from "../../utils/permalinks/Permalinks";
 import { UrlPreviewFetcher } from "../../utils/UrlPreviewFetcher";
+import { isWaitingForPreviews } from "../../intercom/embeds/WaitingForPreviews";
 import { type RoomMessageEventContent } from "../../../@types/url-preview";
 import type { UrlPreviewApi } from "../../modules/UrlPreviewApi";
 
@@ -244,6 +245,13 @@ export class UrlPreviewGroupViewModel
      * @param eventElement
      */
     public async updateEventElement(eventElement: HTMLDivElement | HTMLSpanElement): Promise<void> {
+        // Lattice: our message waiting for its previews before it is sent shows none yet, rather
+        // than asking the homeserver for what it is about to carry (see SendWithPreviews.ts)
+        if (isWaitingForPreviews(this.props.mxEvent)) {
+            this.links = [];
+            return this.computeSnapshot();
+        }
+
         const previewBundle = this.props.mxEvent.getContent<RoomMessageEventContent>()["com.beeper.linkpreviews"];
 
         // Lattice: previews a message came with are read whether or not this device sends its own

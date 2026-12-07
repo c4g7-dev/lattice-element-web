@@ -25,12 +25,12 @@ import * as Commands from "../../../../../editor/commands";
 import * as Reply from "../../../../../utils/Reply";
 import { MatrixClientPeg } from "../../../../../MatrixClientPeg";
 import { Action } from "../../../../../dispatcher/actions";
-import { attachUrlPreviews } from "../../../../../utils/messages";
+import { sendWithPreviews } from "../../../../../intercom/embeds/SendWithPreviews";
 
-// Wrapped rather than replaced: only the cancellation test below overrides it.
-vi.mock("../../../../../utils/messages", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../../../utils/messages")>();
-    return { ...actual, attachUrlPreviews: vi.fn(actual.attachUrlPreviews) };
+// Lattice: wrapped rather than replaced, to see what is handed to it (SendWithPreviews.test.ts has the rest)
+vi.mock("../../../../../intercom/embeds/SendWithPreviews", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../../../../../intercom/embeds/SendWithPreviews")>();
+    return { ...actual, sendWithPreviews: vi.fn(actual.sendWithPreviews) };
 });
 
 describe("message", () => {
@@ -456,18 +456,21 @@ describe("message", () => {
                 expect(result).toBeUndefined();
             });
         });
-        // Attaching the previews can take a while in an encrypted room, and the user may cancel the
-        // pending message in the meantime; the message must then not be sent after all.
-        it("Should not send the message when attaching the previews reports a cancellation", async () => {
-            vi.mocked(attachUrlPreviews).mockResolvedValueOnce(true);
-
+        // Lattice: the message goes through sendWithPreviews, with the previews still being fetched,
+        // which shows it at once and lets it wait a moment for them (upstream awaited attachUrlPreviews)
+        it("Should hand the message and its previews to sendWithPreviews", async () => {
+            const pending = new Map([["https://news.example.org/fair", new Promise<null>(() => {})]]);
             await sendMessage(message, true, {
                 roomContext: defaultRoomContext,
                 mxClient: mockClient,
                 urlPreviewSnapshot: { entries: [], content: "", contentLinks: new Set<string>(), isModified: false },
+                pendingPreviews: pending,
             });
 
-            expect(mockClient.sendMessage).not.toHaveBeenCalled();
+            const [options] = vi.mocked(sendWithPreviews).mock.calls.at(-1)!;
+            expect(options.previews.pending).toBe(pending);
+            expect(options.messageHasLinks).toBe(false);
+            expect(options.content.body).toContain("hello");
         });
     });
 

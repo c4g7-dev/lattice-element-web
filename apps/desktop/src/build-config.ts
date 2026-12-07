@@ -30,6 +30,10 @@ interface BuildConfig {
     // the app was called before (the package's productName): the profile directory and, on Linux,
     // the keyring entry of the stored session are named after that.
     brand: string;
+    // Lattice: what desktop entries say about the app ("description" in build.json), and on Linux the
+    // name of its launcher entry and its windows' app id ("desktopName": intercom.desktop)
+    description: string;
+    desktopName: string;
 }
 
 export function getBuildConfig(): BuildConfig {
@@ -41,6 +45,8 @@ export function getBuildConfig(): BuildConfig {
             windowsCertSubjectName: packageJson["electron_windows_cert_sn"] as string,
             intercomVersion: (packageJson["intercomVersion"] as string) || undefined,
             brand: (packageJson["intercomBrand"] as string) || "Lattice",
+            description: (packageJson["description"] as string) || "Chat, voice and video, built on Matrix",
+            desktopName: (packageJson["desktopName"] as string) || "intercom.desktop",
         };
     }
 
