@@ -129,9 +129,9 @@ const AtWidths = ({
                     "alignItems": "flex-start",
                     "gap": 16,
                     "padding": 16,
-                    "backgroundColor": "#101013",
-                    "--roomlist-background-color": "#101013",
-                    "--ic-separator-color": "#202025",
+                    "backgroundColor": "#0e0e11",
+                    "--roomlist-background-color": "#0e0e11",
+                    "--ic-separator-color": "#212126",
                 } as React.CSSProperties
             }
         >

@@ -13,7 +13,7 @@ export const MIN_ROLE_CONTRAST = 3;
 const LIGHTNESS_STEP = 0.02;
 
 /** The background a role's colour is read against in a dark theme: Lattice Dark's timeline. */
-export const DARK_THEME_BACKGROUND = "#151518";
+export const DARK_THEME_BACKGROUND = "#0e0e11";
 /** The background a role's colour is read against in a light theme. */
 export const LIGHT_THEME_BACKGROUND = "#ffffff";
 
