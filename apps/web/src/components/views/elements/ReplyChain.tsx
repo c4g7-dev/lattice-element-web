@@ -18,7 +18,6 @@ import { makeUserPermalink, type RoomPermalinkCreator } from "../../../utils/per
 import SettingsStore from "../../../settings/SettingsStore";
 import { getUserNameColorClass } from "../../../utils/FormattingUtils";
 import { Action } from "../../../dispatcher/actions";
-import Spinner from "./Spinner";
 import { Pill } from "./Pill";
 import { PillType } from "./PillType";
 import AccessibleButton from "./AccessibleButton";
@@ -65,6 +64,8 @@ interface IProps {
      * timeline — where a preview that grows afterwards pushes the messages around
      * it. It shows the quoted message right away if the room already has it, and
      * stands a fixed-height skeleton in while fetching one it doesn't.
+     *
+     * Lattice: every preview does this now, in the classic timeline too, so this changes nothing.
      */
     compactPreview?: boolean;
 }
@@ -139,20 +140,25 @@ export default class ReplyChain extends React.Component<IProps, IState> {
 
         // Usually the quoted message is already loaded in this room, so take it
         // now: the first render is then the finished preview, at its final height.
+        // Lattice: in every timeline, not only for the new timeline's compact previews, and the
+        // "In reply to" line above it too when the message that one answers is loaded as well.
+        // The classic timeline drew a spinner, then the quote and then that line, each a frame or
+        // more apart and each moving the messages under it.
         let initialEvents: MatrixEvent[] = [];
+        let loadedEv: MatrixEvent | null = null;
         let loading = true;
-        if (props.compactPreview) {
-            const parentEventId = getParentEventId(props.parentEv);
-            const ev = parentEventId ? this.room?.findEventById(parentEventId) : undefined;
-            if (ev) {
-                initialEvents = [ev];
-                loading = false;
-            }
+        const parentEventId = getParentEventId(props.parentEv);
+        const ev = parentEventId ? this.room?.findEventById(parentEventId) : undefined;
+        if (ev) {
+            initialEvents = [ev];
+            loading = false;
+            const headerEventId = getParentEventId(ev);
+            loadedEv = (headerEventId && this.room?.findEventById(headerEventId)) || null;
         }
 
         this.state = {
             events: initialEvents,
-            loadedEv: null,
+            loadedEv,
             loading,
             err: false,
         };
@@ -166,7 +172,7 @@ export default class ReplyChain extends React.Component<IProps, IState> {
         this.unmounted = false;
         if (this.state.loading) {
             void this.initialize();
-        } else if (this.state.events.length > 0) {
+        } else if (this.state.events.length > 0 && !this.state.loadedEv) {
             // The constructor already found the quoted message, so only the
             // "In reply to" header above it is left to fetch.
             void this.loadHeaderEvent(this.state.events[0]);
@@ -345,15 +351,14 @@ export default class ReplyChain extends React.Component<IProps, IState> {
                 </p>
             );
         } else if (this.state.loading) {
-            header = this.props.compactPreview ? (
-                // Two rows, the same heights as the sender and message lines they
-                // stand in for, so the preview doesn't resize once it loads.
+            // Two rows, the same heights as the sender and message lines they
+            // stand in for, so the preview doesn't resize once it loads.
+            // Lattice: in every timeline (upstream: a spinner, but in the new timeline's compact previews)
+            header = (
                 <blockquote className="mx_ReplyChain mx_ReplyChain_placeholder">
                     <div className="mx_ReplyChain_placeholderRow" />
                     <div className="mx_ReplyChain_placeholderRow" />
                 </blockquote>
-            ) : (
-                <Spinner size={16} />
             );
         }
 

@@ -64,10 +64,19 @@ Please see LICENSE files in the repository root for full details.
  * growth above the viewport is compensated by the timeline. The rules here cover
  * the two states that stand in for a preview while it is fetched, or if the
  * fetch fails, so a row holds a sensible height instead of collapsing.
+ *
+ * Lattice: and in the classic timeline's lists (the room's, a thread's), whose previews stand in the
+ * same way, at the height of a one-line quote there (51px).
  */
-.mx_NewTimelinePanel {
+.mx_NewTimelinePanel,
+.mx_RoomView_MessageList {
     /* About the height of the sender row and one line of quoted text. */
     --mx-reply-row-height: 20px;
+
+    /* Lattice: the classic timeline's quote rows are the body's line high */
+    &.mx_RoomView_MessageList {
+        --mx-reply-row-height: 22.5px;
+    }
 
     /* The skeleton shown while the quoted message is being fetched: a sender row
        and a message row, spaced like the real preview. */
