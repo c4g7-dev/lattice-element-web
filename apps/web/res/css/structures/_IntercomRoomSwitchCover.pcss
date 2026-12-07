@@ -1,0 +1,76 @@
+/*
+Copyright 2026 The InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* What a click on a room shows in its own frame, over the room left, until the room is drawn: the
+   room's header where RoomHeader puts it, over the timeline's empty background */
+.mx_RoomSwitchCover {
+    position: absolute;
+    inset: 0;
+    /* over all the room view holds, its autocomplete and jump bars included */
+    z-index: 1002;
+    display: flex;
+    flex-direction: column;
+    background-color: $background;
+    pointer-events: none;
+}
+
+/* A faint skeleton of a few messages, only for a room that takes long to draw: it comes up after
+   a quarter of a second (at once then, for those who ask for less motion) */
+.mx_RoomSwitchCover_timeline {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--cpd-space-5x);
+    padding: 0 var(--cpd-space-6x) 96px;
+    opacity: 0;
+    animation: mx_RoomSwitchCover_skeleton 0s linear 250ms forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .mx_RoomSwitchCover_timeline {
+        animation-duration: 200ms;
+        animation-timing-function: ease-out;
+    }
+}
+
+@keyframes mx_RoomSwitchCover_skeleton {
+    to {
+        opacity: 0.5;
+    }
+}
+
+.mx_RoomSwitchCover_row {
+    display: flex;
+    align-items: center;
+    gap: var(--cpd-space-3x);
+
+    &::before {
+        content: "";
+        flex: 0 0 auto;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: $quinary-content;
+    }
+
+    &::after {
+        content: "";
+        height: 12px;
+        width: 45%;
+        border-radius: 6px;
+        background: $quinary-content;
+    }
+
+    &:nth-child(2)::after {
+        width: 65%;
+    }
+
+    &:nth-child(3)::after {
+        width: 30%;
+    }
+}
