@@ -42,6 +42,7 @@ import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-o
 import { EditMessageComposerWrapper } from "../rooms/EditMessageComposerWrapper";
 import { ModuleApi } from "../../../modules/Api";
 import { LinkCardsBody } from "../../../intercom/embeds/LinkCardsBody";
+import { useWaitingForPreviews } from "../../../intercom/embeds/WaitingForPreviews";
 
 const logger = rootLogger.getChild("TextualBodyFactory");
 
@@ -261,6 +262,9 @@ export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
         eventContentBodyVm.setHighlights(props.highlights);
     }, [props.highlights, eventContentBodyVm]);
 
+    // Lattice: our message waiting for its previews before it is sent gets its cards when it goes
+    const waitingForPreviews = useWaitingForPreviews(props.mxEvent);
+
     useEffect(() => {
         const eventElement = contentRef.current;
         if (!eventElement) {
@@ -276,6 +280,7 @@ export function TextualBodyFactory(props: Readonly<IBodyProps>): JSX.Element {
         props.replacingEventId,
         props.isSeeingThroughMessageHiddenForModeration,
         urlPreviewVm,
+        waitingForPreviews,
     ]);
 
     useEffect(() => {

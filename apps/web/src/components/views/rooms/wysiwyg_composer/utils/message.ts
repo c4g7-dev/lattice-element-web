@@ -34,7 +34,8 @@ import { CommandCategories, getCommand } from "../../../../../slash-commands/Sla
 import { runSlashCommand, shouldSendAnyway } from "../../../../../editor/commands";
 import { Action } from "../../../../../dispatcher/actions";
 import { addReplyToMessageContent } from "../../../../../utils/Reply";
-import { attachRelation, attachUrlPreviews } from "../../../../../utils/messages";
+import { attachRelation } from "../../../../../utils/messages";
+import { type ComposerPreviewsAtSend, sendWithPreviews } from "../../../../../intercom/embeds/SendWithPreviews";
 import { linksIn } from "../../../../../utils/UrlUtils";
 
 export interface SendMessageParams {
@@ -43,12 +44,14 @@ export interface SendMessageParams {
     replyToEvent?: MatrixEvent;
     roomContext: Pick<IRoomState, "timelineRenderingType" | "room">;
     urlPreviewSnapshot: MessageComposerUrlPreviewSnapshot;
+    /** Lattice: the previews still being fetched when the message was sent, by link */
+    pendingPreviews?: ComposerPreviewsAtSend["pending"];
 }
 
 export async function sendMessage(
     message: string,
     isHTML: boolean,
-    { roomContext, mxClient, urlPreviewSnapshot, ...params }: SendMessageParams,
+    { roomContext, mxClient, urlPreviewSnapshot, pendingPreviews, ...params }: SendMessageParams,
 ): Promise<ISendEventResponse | undefined> {
     const { relation, replyToEvent } = params;
     const { room } = roomContext;
@@ -115,9 +118,6 @@ export async function sendMessage(
 
     // if content is null, we haven't done any slash command processing, so generate some content
     content ??= await createMessageContent(message, isHTML, params);
-    if (await attachUrlPreviews(mxClient, room, urlPreviewSnapshot, content, linksIn(message).size !== 0)) {
-        return;
-    }
 
     // TODO replace emotion end of message ?
 
@@ -134,11 +134,22 @@ export async function sendMessage(
 
     const threadId = relation?.event_id && relation?.rel_type === THREAD_RELATION_TYPE.name ? relation.event_id : null;
 
-    const prom = doMaybeLocalRoomAction(
-        roomId,
-        (actualRoomId: string) => mxClient.sendMessage(actualRoomId, threadId, content),
-        mxClient,
-    );
+    // Lattice: the message shows at once; its links' previews go with it if they are in within a
+    // moment (SendWithPreviews.ts)
+    const prom = sendWithPreviews({
+        client: mxClient,
+        room,
+        threadId,
+        content,
+        previews: { snapshot: urlPreviewSnapshot, pending: pendingPreviews },
+        messageHasLinks: linksIn(message).size !== 0,
+        send: () =>
+            doMaybeLocalRoomAction(
+                roomId,
+                (actualRoomId: string) => mxClient.sendMessage(actualRoomId, threadId, content),
+                mxClient,
+            ),
+    });
 
     if (replyToEvent) {
         // Clear reply_to_event as we put the message into the queue

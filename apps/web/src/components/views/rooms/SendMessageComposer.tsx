@@ -65,7 +65,7 @@ import { type Caret } from "../../../editor/caret";
 import { type IDiff } from "../../../editor/diff";
 import { getBlobSafeMimeType } from "../../../utils/blobs";
 import { getEmojiRegex } from "../../../HtmlUtils";
-import { attachMentions, attachRelation, attachUrlPreviews } from "../../../utils/messages";
+import { attachMentions, attachRelation } from "../../../utils/messages";
 import { type RoomUploadViewModel, useRoomUploadViewModel } from "../../../viewmodels/room/RoomUploadViewModel";
 import { type MessageComposerUrlPreviewViewModel } from "../../../viewmodels/composer/MessageComposerUrlPreviewViewModel";
 import { linksIn } from "../../../utils/UrlUtils";
@@ -75,6 +75,7 @@ import {
     type TraySendResult,
 } from "../../../intercom/attachments/AttachmentTrayStore";
 import { type MessageComposerUrlPreviewSnapshot } from "@element-hq/web-shared-components";
+import { type ComposerPreviewsAtSend, sendWithPreviews } from "../../../intercom/embeds/SendWithPreviews";
 
 // The prefix used when persisting editor drafts to localstorage.
 export const EDITOR_STATE_STORAGE_PREFIX = "mx_cider_state_";
@@ -151,6 +152,8 @@ interface ISendMessageComposerProps extends MatrixClientProps {
 
 interface ISendMessageActionProps {
     urlPreviewSnapshot: MessageComposerUrlPreviewSnapshot;
+    /** Lattice: the previews still being fetched when the message was sent, by link */
+    pendingPreviews?: ComposerPreviewsAtSend["pending"];
 }
 
 export class SendMessageComposer extends React.Component<ISendMessageComposerProps> {
@@ -218,8 +221,10 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         const action = getKeyBindingsManager().getMessageComposerAction(event);
         switch (action) {
             case KeyBindingAction.SendMessage: {
-                const urlPreviewSnapshot = this.props.urlPreviewVm.getSnapshot();
-                void this.sendMessage({ urlPreviewSnapshot });
+                // Lattice: with the previews still being fetched, and a link just written looked up now
+                const { snapshot: urlPreviewSnapshot, pending: pendingPreviews } =
+                    this.props.urlPreviewVm.takeForSend();
+                void this.sendMessage({ urlPreviewSnapshot, pendingPreviews });
                 event.preventDefault();
                 break;
             }
@@ -413,7 +418,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
     /*
      * The URL preview VM snapshot before the composer is cleared
      */
-    public async sendMessage({ urlPreviewSnapshot }: ISendMessageActionProps): Promise<void> {
+    public async sendMessage({ urlPreviewSnapshot, pendingPreviews }: ISendMessageActionProps): Promise<void> {
         const model = this.model;
         // Files waiting in the attachment tray are sent with the message, or without one. A command
         // that sends no message (/join, /nick, …) leaves them where they are.
@@ -546,18 +551,6 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                 attachmentsSent = finished;
             }
 
-            if (
-                await attachUrlPreviews(
-                    this.props.mxClient,
-                    this.props.room,
-                    urlPreviewSnapshot,
-                    content,
-                    messageHasLinks,
-                )
-            ) {
-                return;
-            }
-
             if (SettingsStore.getValue("Performance.addSendMessageTimingMetadata")) {
                 decorateStartSendingTime(content);
             }
@@ -571,8 +564,19 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
                     (actualRoomId: string) => this.props.mxClient.sendMessage(actualRoomId, threadId ?? null, content!),
                     this.props.mxClient,
                 );
-            // After files that are not all pictures the text is a message of its own, below them
-            const prom = attachmentsSent ? attachmentsSent.then(send) : send();
+            // Lattice: the message shows at once; its links' previews go with it if they are in within
+            // a moment (SendWithPreviews.ts). After files that are not all pictures the text is a
+            // message of its own, below them.
+            const prom = sendWithPreviews({
+                client: this.props.mxClient,
+                room: this.props.room,
+                threadId: threadId ?? null,
+                content,
+                previews: { snapshot: urlPreviewSnapshot, pending: pendingPreviews },
+                messageHasLinks,
+                send,
+                after: attachmentsSent,
+            });
             if (replyToEvent) {
                 // Clear reply_to_event as we put the message into the queue
                 // if the send fails, retry will handle resending.

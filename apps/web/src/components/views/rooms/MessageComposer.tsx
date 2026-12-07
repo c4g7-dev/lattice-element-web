@@ -426,7 +426,8 @@ export class MessageComposer extends React.Component<IProps, IState> {
         // snapshot need to be captured before the composer is cleared
         // otherwise the send message function will think there are no URLs in
         // message and will not attach URL bundles
-        const urlPreviewSnapshot = this.props.urlPreviewVm.getSnapshot();
+        // Lattice: with the previews still being fetched, and a link just written looked up now
+        const { snapshot: urlPreviewSnapshot, pending: pendingPreviews } = this.props.urlPreviewVm.takeForSend();
         this.props.urlPreviewVm.updateWithText({ content: "", debounced: false });
         if (this.state.haveRecording && this.voiceRecordingButton.current) {
             // There shouldn't be any text message to send when a voice recording is active, so
@@ -435,7 +436,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
             return;
         }
 
-        void this.messageComposerInput.current?.sendMessage({ urlPreviewSnapshot });
+        void this.messageComposerInput.current?.sendMessage({ urlPreviewSnapshot, pendingPreviews });
 
         if (this.state.isWysiwygLabEnabled) {
             const { relation, replyToEvent } = this.props;
@@ -480,6 +481,7 @@ export class MessageComposer extends React.Component<IProps, IState> {
                 relation,
                 replyToEvent,
                 urlPreviewSnapshot,
+                pendingPreviews,
             });
         }
     };
