@@ -20,14 +20,12 @@ Please see LICENSE files in the repository root for full details.
 
 /*
  * What sits in a message on the chat's surface, a card: a link's preview (shared-components'
- * LinkCardsView, which paints the raised colour, or Compound's subtle-secondary in other themes),
- * a call's tile, code within a sentence (below). In the dark themes that is --lattice-card-color,
- * a step up from the chat and quieter than the composer; everything else in the list that is
- * drawn on Compound's subtle-secondary takes it too. With a theme that names no card colour,
- * what these had before.
+ * LinkCardsView, which reads --lattice-card-color itself), a call's tile, code within a sentence
+ * (below). In the dark themes that is --lattice-card-color, a step up from the chat and quieter
+ * than the composer; everything else in the list that is drawn on Compound's subtle-secondary
+ * takes it too. With a theme that names no card colour, what these had before.
  */
 :root:root .mx_RoomView_MessageList {
-    --lattice-raised-color: var(--lattice-card-color);
     --cpd-color-bg-subtle-secondary: var(--lattice-card-color, var(--cpd-color-gray-300));
     --intercom-call-tile-bg: var(--lattice-card-color, var(--ic-roomlist-bg));
 }
