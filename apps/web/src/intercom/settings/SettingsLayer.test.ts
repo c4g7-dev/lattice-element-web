@@ -10,7 +10,12 @@ Please see LICENSE files in the repository root for full details.
 import { act, renderHook } from "test-utils-rtl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SETTINGS_LAYER_CLASS, SETTINGS_LAYER_MOTION_MS, useSettingsLayer } from "./SettingsLayer";
+import {
+    SETTINGS_LAYER_CLASS,
+    SETTINGS_LAYER_MOTION_MS,
+    SETTINGS_LAYER_OPEN_ROOT_CLASS,
+    useSettingsLayer,
+} from "./SettingsLayer";
 
 describe("useSettingsLayer", () => {
     beforeEach(() => {
@@ -46,6 +51,39 @@ describe("useSettingsLayer", () => {
             vi.advanceTimersByTime(1);
         });
         expect(classes(result.current.className)).toEqual([SETTINGS_LAYER_CLASS, "mx_SettingsLayer_open"]);
+    });
+
+    it("marks <html> while it is in place, not while it comes in or goes, and not after it", () => {
+        const root = document.documentElement.classList;
+        const { result, unmount } = renderHook(() => useSettingsLayer(vi.fn()));
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(false);
+
+        act(() => {
+            vi.advanceTimersByTime(SETTINGS_LAYER_MOTION_MS);
+        });
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(true);
+
+        act(() => {
+            result.current.close();
+        });
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(false);
+
+        unmount();
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(false);
+    });
+
+    it("keeps the mark while another layer is still in place", () => {
+        const root = document.documentElement.classList;
+        const first = renderHook(() => useSettingsLayer(vi.fn()));
+        const second = renderHook(() => useSettingsLayer(vi.fn()));
+        act(() => {
+            vi.advanceTimersByTime(SETTINGS_LAYER_MOTION_MS);
+        });
+
+        first.unmount();
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(true);
+        second.unmount();
+        expect(root.contains(SETTINGS_LAYER_OPEN_ROOT_CLASS)).toBe(false);
     });
 
     it("finishes once it has gone, with what it was closed with, and only once", () => {

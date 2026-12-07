@@ -385,8 +385,9 @@ Please see LICENSE files in the repository root for full details.
  * above it, as it did over the popup. The window is part of the app, under the dialogs: the layer is
  * put under the app instead, and the app is not drawn but for the floating window and its call.
  * The app is drawn again before the layer goes, so that it shows as the layer fades.
+ * Keyed on a class SettingsLayer.ts sets on <html>, not on :root:has(): see SETTINGS_LAYER_OPEN_ROOT_CLASS.
  */
-:root:has(.mx_SettingsLayer_open) {
+:root.mx_SettingsLayer_rootOpen {
     #mx_Dialog_StaticContainer {
         position: relative;
         z-index: -1;

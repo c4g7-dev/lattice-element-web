@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import classNames from "classnames";
 
 /**
@@ -13,6 +13,17 @@ import classNames from "classnames";
  * (res/themes/intercom/css/_settings.pcss).
  */
 export const SETTINGS_LAYER_CLASS = "mx_SettingsLayer";
+
+/**
+ * The class on `<html>` while a layer is in place (its `open` phase), which _settings.pcss keys the
+ * app's hiding on. A class rather than `:root:has(.mx_SettingsLayer_open)`: a `:has()` on the root
+ * is looked at again for every element added anywhere, which with those rules restyled most of the
+ * app each time (about 80 ms on a slow machine for every message, menu or tooltip that appeared).
+ */
+export const SETTINGS_LAYER_OPEN_ROOT_CLASS = "mx_SettingsLayer_rootOpen";
+
+/** How many layers are in place now; the class stays while any is. */
+let layersInPlace = 0;
 
 /** How long the layer takes to come in and to go, in ms; as the motion in _settings.pcss. */
 export const SETTINGS_LAYER_MOTION_MS = 150;
@@ -64,6 +75,18 @@ export function useSettingsLayer<A extends unknown[]>(onFinished: (...args: A) =
         finish.current = () => onFinishedRef.current(...args);
         setPhase("closing");
     }, []);
+
+    // Before the paint, as the layer's own class is set, so that the app is hidden and shown again in
+    // the same frame as the layer's phase changes
+    useLayoutEffect(() => {
+        if (phase !== "open") return;
+        layersInPlace++;
+        document.documentElement.classList.add(SETTINGS_LAYER_OPEN_ROOT_CLASS);
+        return () => {
+            layersInPlace--;
+            if (layersInPlace === 0) document.documentElement.classList.remove(SETTINGS_LAYER_OPEN_ROOT_CLASS);
+        };
+    }, [phase]);
 
     useEffect(() => {
         if (phase === "open") return;
