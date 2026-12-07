@@ -104,6 +104,23 @@ const LATTICE_THEME_NAMES: Record<string, string> = {
     "InterCom Light": "Lattice Light",
 };
 
+/**
+ * Lattice: the theme "Match system theme" shows when the system is dark, or light. Element's own
+ * "dark" and "light" are not Lattice's: the custom theme of that kind chosen in the picker, so
+ * that a dark style chosen there stays when the system turns dark, or else the first custom theme
+ * of that kind (the order of config.json: Lattice Midnight, Lattice Light). Undefined when there
+ * is no custom theme of that kind, for Element's.
+ */
+export function findCustomThemeForSystem(dark: boolean): string | undefined {
+    const customThemes = SettingsStore.getValue("custom_themes");
+    if (!Array.isArray(customThemes)) return undefined;
+    const ofKind = customThemes
+        .filter((theme) => typeof theme?.name === "string" && !!theme.is_dark === dark)
+        .map((theme) => `custom-${theme.name}`);
+    const chosen = SettingsStore.getValue("theme");
+    return ofKind.includes(chosen) ? chosen : ofKind[0];
+}
+
 export function enumerateThemes(): { [key: string]: string } {
     const BUILTIN_THEMES = {
         "light": _t("common|light"),

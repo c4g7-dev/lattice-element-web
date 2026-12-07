@@ -12,7 +12,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import SettingsStore from "./settings/SettingsStore";
 import { FontWatcher } from "./settings/watchers/FontWatcher";
-import { enumerateThemes, getOrderedThemes, setTheme } from "./theme";
+import { enumerateThemes, findCustomThemeForSystem, getOrderedThemes, setTheme } from "./theme";
 
 describe("theme", () => {
     afterEach(() => {
@@ -258,6 +258,39 @@ describe("theme", () => {
                 "custom-Lattice Dark": "Lattice Dark",
                 "custom-InterCom Light": "Lattice Light",
             });
+        });
+    });
+
+    describe("findCustomThemeForSystem", () => {
+        const latticeThemes = [
+            { name: "InterCom Dark", is_dark: true },
+            { name: "Lattice Dark", is_dark: true },
+            { name: "InterCom Light", is_dark: false },
+        ];
+
+        function settings(values: Record<string, unknown>): void {
+            vi.spyOn(SettingsStore, "getValue").mockImplementation((name: string) => values[name] as any);
+        }
+
+        it("takes the first custom theme of the system's kind", () => {
+            settings({ custom_themes: latticeThemes, theme: "custom-InterCom Dark" });
+            expect(findCustomThemeForSystem(true)).toBe("custom-InterCom Dark");
+            expect(findCustomThemeForSystem(false)).toBe("custom-InterCom Light");
+        });
+
+        it("keeps the dark theme chosen in the picker for a dark system", () => {
+            settings({ custom_themes: latticeThemes, theme: "custom-Lattice Dark" });
+            expect(findCustomThemeForSystem(true)).toBe("custom-Lattice Dark");
+            expect(findCustomThemeForSystem(false)).toBe("custom-InterCom Light");
+        });
+
+        it("is undefined without a custom theme of that kind, or with malformed ones", () => {
+            settings({ custom_themes: [{ name: "pink", is_dark: true }], theme: "light" });
+            expect(findCustomThemeForSystem(false)).toBeUndefined();
+            settings({ custom_themes: [23, null], theme: "light" });
+            expect(findCustomThemeForSystem(true)).toBeUndefined();
+            settings({ theme: "light" });
+            expect(findCustomThemeForSystem(true)).toBeUndefined();
         });
     });
 

@@ -13,7 +13,7 @@ import { TypedEventEmitter } from "matrix-js-sdk/src/matrix";
 import SettingsStore from "../SettingsStore";
 import dis from "../../dispatcher/dispatcher";
 import { Action } from "../../dispatcher/actions";
-import { findHighContrastTheme, getCustomTheme } from "../../theme";
+import { findCustomThemeForSystem, findHighContrastTheme, getCustomTheme } from "../../theme";
 import { type ActionPayload } from "../../dispatcher/payloads";
 import { SettingLevel } from "../SettingLevel";
 
@@ -146,8 +146,12 @@ export default class ThemeWatcher extends TypedEventEmitter<ThemeWatcherEvent, T
         if (newTheme && this.preferHighContrast.matches) {
             const hcTheme = findHighContrastTheme(newTheme);
             if (hcTheme) {
-                newTheme = hcTheme;
+                return hcTheme;
             }
+        }
+        // Lattice: its own theme of the system's kind rather than Element's (theme.ts)
+        if (newTheme) {
+            return findCustomThemeForSystem(newTheme === "dark") ?? newTheme;
         }
         return newTheme;
     }

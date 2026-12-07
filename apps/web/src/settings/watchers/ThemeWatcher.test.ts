@@ -195,6 +195,66 @@ describe("ThemeWatcher", function () {
         expect(themeWatcher.getEffectiveTheme()).toBe("dark");
     });
 
+    describe("Lattice's themes for the system's", () => {
+        const custom_themes = [
+            { name: "InterCom Dark", is_dark: true },
+            { name: "Lattice Dark", is_dark: true },
+            { name: "InterCom Light", is_dark: false },
+        ];
+
+        it("dark: Lattice Midnight by default", () => {
+            global.matchMedia = makeMatchMedia({ "(prefers-color-scheme: dark)": true });
+            SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: true });
+            SettingsStore.getValue = makeGetValue({ custom_themes, theme: "custom-InterCom Dark" });
+
+            const themeWatcher = tearDownAfterTest(new ThemeWatcher());
+            expect(themeWatcher.getEffectiveTheme()).toBe("custom-InterCom Dark");
+            expect(themeWatcher.isUserOnDarkTheme()).toBe(true);
+        });
+
+        it("dark: Lattice Dark when that is the theme chosen", () => {
+            global.matchMedia = makeMatchMedia({ "(prefers-color-scheme: dark)": true });
+            SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: true });
+            SettingsStore.getValue = makeGetValue({ custom_themes, theme: "custom-Lattice Dark" });
+
+            const themeWatcher = tearDownAfterTest(new ThemeWatcher());
+            expect(themeWatcher.getEffectiveTheme()).toBe("custom-Lattice Dark");
+        });
+
+        it("light: Lattice Light, whichever dark theme is chosen", () => {
+            global.matchMedia = makeMatchMedia({ "(prefers-color-scheme: light)": true });
+            SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: true });
+            SettingsStore.getValue = makeGetValue({ custom_themes, theme: "custom-Lattice Dark" });
+
+            const themeWatcher = tearDownAfterTest(new ThemeWatcher());
+            expect(themeWatcher.getEffectiveTheme()).toBe("custom-InterCom Light");
+        });
+
+        it("light with high contrast: Element's high-contrast theme still", () => {
+            global.matchMedia = makeMatchMedia({
+                "(prefers-contrast: more)": true,
+                "(prefers-color-scheme: light)": true,
+            });
+            SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: true });
+            SettingsStore.getValue = makeGetValue({ custom_themes, theme: "custom-InterCom Dark" });
+
+            const themeWatcher = tearDownAfterTest(new ThemeWatcher());
+            expect(themeWatcher.getEffectiveTheme()).toBe("light-high-contrast");
+        });
+
+        it("dark with high contrast: Lattice Midnight, there being no dark high-contrast theme", () => {
+            global.matchMedia = makeMatchMedia({
+                "(prefers-contrast: more)": true,
+                "(prefers-color-scheme: dark)": true,
+            });
+            SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: true });
+            SettingsStore.getValue = makeGetValue({ custom_themes, theme: "custom-InterCom Dark" });
+
+            const themeWatcher = tearDownAfterTest(new ThemeWatcher());
+            expect(themeWatcher.getEffectiveTheme()).toBe("custom-InterCom Dark");
+        });
+    });
+
     it("should identify custom dark themes as dark", () => {
         SettingsStore.getValueAt = makeGetValueAt({ use_system_theme: false, theme: "custom-darkula" });
         SettingsStore.getValue = makeGetValue({
