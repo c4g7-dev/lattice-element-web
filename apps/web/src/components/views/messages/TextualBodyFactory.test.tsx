@@ -616,9 +616,9 @@ describe("<TextualBody />", () => {
         });
 
         /** Render a message and wait for its previews to have been fetched and rendered. */
-        const renderPreviews = async (body = `Visit ${link}`): Promise<ReturnType<typeof render>> => {
+        const renderPreviews = async (body = `Visit ${link}`, title = "Matrix"): Promise<ReturnType<typeof render>> => {
             const result = getComponent({ mxEvent: mkRoomTextMessage(body), showUrlPreview: true }, matrixClient);
-            await screen.findByRole("link", { name: "Matrix" });
+            await screen.findByRole("link", { name: title });
             return result;
         };
 
@@ -631,9 +631,14 @@ describe("<TextualBody />", () => {
         });
 
         it("falls back to the site name when the preview has no description", async () => {
-            vi.mocked(matrixClient.getUrlPreview).mockResolvedValue(ogData({ "og:description": undefined }));
+            // Lattice: a title of the page's own, since a card with no description whose title is only the site's
+            // name ("Matrix" for matrix.org) says nothing the link does not, and is left out (intercom/embeds/GenericCards)
+            const title = "Matrix 2.0 is here";
+            vi.mocked(matrixClient.getUrlPreview).mockResolvedValue(
+                ogData({ "og:description": undefined, "og:title": title }),
+            );
 
-            await renderPreviews();
+            await renderPreviews(undefined, title);
 
             expect(screen.getByText("matrix.org")).toBeInTheDocument();
         });
