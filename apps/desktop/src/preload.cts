@@ -116,6 +116,11 @@ contextBridge.exposeInMainWorld("electron", {
         armAppAudio: (app: string, share?: number) => ipcRenderer.invoke("intercomShareCapture", "armApp", app, share),
         // The picture of a share that is on again, without the picker, for its quality (round 25)
         armRecapture: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "armRecapture", share),
+        // The call says a share is on or off, and the web app that the call is gone: a grant lives no
+        // longer than its share (round 25)
+        shareStarted: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "started", share),
+        shareEnded: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "ended", share),
+        forgetShares: () => ipcRenderer.invoke("intercomShareCapture", "reset"),
     },
 
     // InterCom: the call's pop-out windows above the others, see intercom-popout.ts

@@ -182,6 +182,10 @@ declare global {
             armAppAudio?(app: string, share?: number): Promise<{ armed: boolean; reason?: string }>;
             // The picture of a share that is on again, without the picker (absent before round 25)
             armRecapture?(share?: number): Promise<{ armed: boolean }>;
+            // A share on or off, as the call says, and the call gone: its grants forgotten (absent before round 25)
+            shareStarted?(share?: number): Promise<object>;
+            shareEnded?(share?: number): Promise<object>;
+            forgetShares?(): Promise<object>;
         };
         // InterCom: the call's pop-out windows, kept above the others (desktop only, round 25)
         intercomPopout?: {

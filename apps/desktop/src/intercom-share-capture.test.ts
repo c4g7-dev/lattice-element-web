@@ -10,8 +10,10 @@ import { type Display } from "electron";
 
 import {
     type AppAudioOptions,
+    armedGrantFor,
     ARM_WINDOW_MS,
     canRecapture,
+    forgetSharesWithCall,
     grantArmedDisplayMedia,
     hostDisplay,
     HyprlandWatch,
@@ -38,6 +40,12 @@ vi.mock("electron", () => ({
     app: { commandLine: { appendSwitch: vi.fn(), getSwitchValue: vi.fn() } },
 }));
 vi.mock("./intercom-diagnostics.js", () => ({ logDiagnostics: vi.fn() }));
+
+/** A share the picker granted and the call says is on (the first where not given). */
+function shareOn(capture: ShareCapture, video: Electron.Streams["video"], share = 1): void {
+    capture.granted(video, share);
+    capture.started(share);
+}
 
 describe("what the share capture can do", () => {
     it("adds the system's sound to a share that is on, on Windows", () => {
@@ -93,7 +101,7 @@ describe("the share that is on", () => {
         let now = 1000;
         const capture = new ShareCapture({ capabilities: live, now: () => now });
         expect(capture.arm()).toBe(false); // nothing granted yet
-        capture.granted(screen);
+        shareOn(capture, screen);
         expect(capture.arm()).toBe(true);
         expect(capture.takeArmed(true)).toEqual({ video: { id: "screen:1:0", name: "Screen 2" }, audio: "system" });
         // Once only
@@ -106,14 +114,14 @@ describe("the share that is on", () => {
 
     it("is not granted to a request without audio, nor where the system cannot add it live", () => {
         const capture = new ShareCapture({ capabilities: live });
-        capture.granted(screen);
+        shareOn(capture, screen);
         capture.arm();
         expect(capture.takeArmed(false)).toBeUndefined();
         // Disarmed by that request
         expect(capture.takeArmed(true)).toBeUndefined();
 
         const linux = new ShareCapture({ capabilities: shareCaptureCapabilities("linux", "6.0") });
-        linux.granted(screen);
+        shareOn(linux, screen);
         expect(linux.arm()).toBe(false);
     });
 
@@ -121,7 +129,7 @@ describe("the share that is on", () => {
         let now = 1000;
         const capture = new ShareCapture({ capabilities: live, now: () => now, recapture: true });
         expect(capture.armRecapture()).toBe(false); // nothing granted yet
-        capture.granted(screen);
+        shareOn(capture, screen);
         expect(capture.armRecapture()).toBe(true);
         // Only to a request without audio: the share's sound is a capture of its own
         expect(capture.takeArmed(false)).toEqual({ video: { id: "screen:1:0", name: "Screen 2" }, audio: "none" });
@@ -136,7 +144,7 @@ describe("the share that is on", () => {
         now += ARM_WINDOW_MS + 1;
         expect(capture.takeArmed(false)).toBeUndefined();
         // Each share its own source
-        capture.granted({ id: "window:42:0", name: "Notes" }, 2);
+        shareOn(capture, { id: "window:42:0", name: "Notes" }, 2);
         expect(capture.armRecapture(3)).toBe(false);
         expect(capture.armRecapture(2)).toBe(true);
         expect(capture.takeArmed(false)?.video).toEqual({ id: "window:42:0", name: "Notes" });
@@ -148,10 +156,10 @@ describe("the share that is on", () => {
 
     it("is not granted again for its picture where the picker is the system's", () => {
         const wayland = new ShareCapture({ capabilities: live, wayland: true, recapture: true });
-        wayland.granted(screen);
+        shareOn(wayland, screen);
         expect(wayland.armRecapture()).toBe(false);
         const unsaid = new ShareCapture({ capabilities: live });
-        unsaid.granted(screen);
+        shareOn(unsaid, screen);
         expect(unsaid.armRecapture()).toBe(false);
 
         expect(canRecapture("win32", "10.0.26100")).toBe(true);
@@ -166,7 +174,7 @@ describe("the share that is on", () => {
 
     it("forgets a cancelled pick", () => {
         const capture = new ShareCapture({ capabilities: live });
-        capture.granted(screen);
+        shareOn(capture, screen);
         capture.granted({ id: "", name: "" });
         expect(capture.arm()).toBe(false);
     });
@@ -198,6 +206,170 @@ describe("the share that is on", () => {
             displays: [],
             monitor: { name: "DP-2", correction: 90 },
         });
+    });
+});
+
+describe("a share's grant, which lives no longer than the share", () => {
+    const live = shareCaptureCapabilities("win32", "10.0");
+    const screen: Electron.Streams["video"] = { id: "screen:1:0", name: "Screen 2" };
+    const notes: Electron.Streams["video"] = { id: "window:42:0", name: "Notes" };
+
+    it("is armed only while the call says the share is on, and forgotten once it says it is off", async () => {
+        const capture = new ShareCapture({ capabilities: live, recapture: true });
+        capture.granted(screen);
+        // Picked, but not said to be on (it may have failed to start)
+        expect(capture.arm()).toBe(false);
+        expect(capture.armRecapture()).toBe(false);
+        capture.started(1);
+        expect(capture.arm()).toBe(true);
+
+        // Stopped by the user, by the system, or failed: what was armed goes, and the grant
+        capture.ended(1);
+        expect(capture.takeArmed(true)).toBeUndefined();
+        expect(capture.arm()).toBe(false);
+        expect(capture.armRecapture()).toBe(false);
+        await expect(capture.source()).resolves.toBeUndefined();
+        // Said to be on again, it has no source until one is picked
+        capture.started(1);
+        expect(capture.arm()).toBe(false);
+        expect(capture.armRecapture()).toBe(false);
+        capture.granted(notes);
+        expect(capture.armRecapture()).toBe(true);
+        expect(capture.takeArmed(false)?.video).toEqual(notes);
+    });
+
+    it("re-arms a share that runs, as often as asked, while another share ends", () => {
+        const capture = new ShareCapture({ capabilities: live, recapture: true });
+        shareOn(capture, screen);
+        shareOn(capture, notes, 2);
+        for (let i = 0; i < 3; i++) {
+            expect(capture.armRecapture()).toBe(true);
+            expect(capture.takeArmed(false)?.video).toEqual(screen);
+        }
+        expect(capture.arm()).toBe(true);
+        // Share 2 ends: share 1's arm stays, share 2 cannot be armed
+        capture.ended(2);
+        expect(capture.takeArmed(true)).toEqual({ video: screen, audio: "system" });
+        expect(capture.arm(2)).toBe(false);
+        // What was armed for share 2 goes with it, and what was said for its next picker
+        shareOn(capture, notes, 2);
+        capture.arm(2);
+        capture.begin(2);
+        capture.ended(2);
+        expect(capture.takeArmed(true)).toBeUndefined();
+        expect(capture.takeShare(true)).toBe(1);
+    });
+
+    it("is never taken nor used up by a request from another frame than the call's", () => {
+        const top = { processId: 3, routingId: 1 } as Electron.WebFrameMain;
+        const main = { processId: 3, routingId: 1, url: "vector://vector/webapp/" };
+        const call = { top, url: "vector://vector/webapp/widgets/element-call/index.html" };
+        const widget = { top, url: "https://widgets.example.org/widgets/element-call/" };
+        const capture = new ShareCapture({ capabilities: live, recapture: true });
+        shareOn(capture, screen);
+        capture.armRecapture();
+        expect(armedGrantFor(capture, { frame: widget, audioRequested: false }, main)).toBeUndefined();
+        expect(armedGrantFor(capture, { frame: null, audioRequested: false }, main)).toBeUndefined();
+        expect(armedGrantFor(capture, { frame: call, audioRequested: false }, main)).toEqual({
+            video: screen,
+            audio: "none",
+        });
+        expect(armedGrantFor(capture, { frame: call, audioRequested: false }, main)).toBeUndefined();
+    });
+
+    it("is forgotten with every other when the call's frame or the window's page loads anew, or goes", () => {
+        const listeners = new Map<string, (...args: unknown[]) => void>();
+        const mainFrame = { processId: 3, routingId: 1, url: "vector://vector/webapp/#/room/!a:example.org" };
+        const contents = {
+            mainFrame,
+            on: (event: string, listener: (...args: unknown[]) => void) => listeners.set(event, listener),
+        } as unknown as Electron.WebContents;
+        const capture = new ShareCapture({ capabilities: live, recapture: true });
+        forgetSharesWithCall(contents, capture);
+
+        const top = mainFrame as unknown as Electron.WebFrameMain;
+        const callUrl = "vector://vector/webapp/widgets/element-call/index.html?widgetId=1";
+        const callFrame = { top, url: callUrl };
+        const navigate = (frame: object | null, url: string, isMainFrame = false, isSameDocument = false): void =>
+            listeners.get("did-start-navigation")!({ frame, url, isMainFrame, isSameDocument });
+        const shared = (): boolean => {
+            const armed = capture.armRecapture(1) || capture.armRecapture(2);
+            capture.takeArmed(false);
+            return armed;
+        };
+        const share = (): void => {
+            shareOn(capture, screen);
+            shareOn(capture, notes, 2);
+            capture.arm(2);
+        };
+
+        share();
+        // Within the call's page, and other frames of the window: the shares go on
+        navigate(callFrame, `${callUrl}#/room/!a`, false, true);
+        navigate({ top, url: "https://widgets.example.org/w" }, "https://widgets.example.org/x");
+        expect(capture.takeArmed(true)?.video).toEqual(notes);
+        expect(shared()).toBe(true);
+
+        // The call's frame reloads: nothing of it is left, armed or granted
+        capture.arm(2);
+        navigate(callFrame, callUrl);
+        expect(capture.takeArmed(true)).toBeUndefined();
+        expect(shared()).toBe(false);
+        expect(capture.arm(2)).toBe(false);
+
+        // The call's frame goes elsewhere, or a new one loads the call
+        share();
+        navigate(callFrame, "https://elsewhere.example.org/");
+        expect(shared()).toBe(false);
+        share();
+        navigate({ top, url: "" }, callUrl);
+        expect(shared()).toBe(false);
+
+        // The window's page loads anew, its process is gone, or it is closed
+        for (const go of [
+            () => navigate(null, "vector://vector/webapp/", true),
+            () => listeners.get("render-process-gone")!({}, { reason: "crashed" }),
+            () => listeners.get("destroyed")!(),
+        ]) {
+            share();
+            expect(shared()).toBe(true);
+            share();
+            go();
+            expect(shared()).toBe(false);
+        }
+    });
+
+    it("is said on and off over the channel, and every one forgotten when the call's widget stops", async () => {
+        const { ipcMain } = await import("electron");
+        vi.mocked(ipcMain.handle).mockClear();
+        vi.stubEnv("XDG_SESSION_TYPE", "x11");
+        const capture = initShareCapture();
+        const handler = vi.mocked(ipcMain.handle).mock.calls.at(-1)![1];
+        const mainFrame = { url: "vector://vector/webapp/" };
+        global.mainWindow = { webContents: { mainFrame } } as unknown as Electron.BrowserWindow;
+        const started = vi.spyOn(capture, "started");
+        try {
+            const page = { senderFrame: mainFrame };
+            const other = { senderFrame: { url: "vector://vector/webapp/widgets/element-call/" } };
+            await expect(handler(other as never, "reset")).rejects.toThrow("Not allowed");
+            await expect(handler(other as never, "started", 2)).rejects.toThrow("Not allowed");
+
+            capture.granted(screen);
+            capture.granted(notes, 2);
+            await expect(handler(page as never, "started", 2)).resolves.toEqual({});
+            await expect(handler(page as never, "started")).resolves.toEqual({});
+            expect(started.mock.calls).toEqual([[2], [1]]);
+            await expect(handler(page as never, "ended", 2)).resolves.toEqual({});
+            await expect(capture.source(2)).resolves.toBeUndefined();
+            await expect(capture.source(1)).resolves.toMatchObject({ name: "Screen 2" });
+
+            // The call's widget stopped (closed, or hung up): every grant goes
+            await expect(handler(page as never, "reset")).resolves.toEqual({});
+            await expect(capture.source(1)).resolves.toBeUndefined();
+        } finally {
+            global.mainWindow = null;
+            vi.unstubAllEnvs();
+        }
     });
 });
 
@@ -348,7 +520,7 @@ describe("one app's sound (Windows)", () => {
         const capture = new ShareCapture({ capabilities: windows, apps: apps(), now: () => now });
         // Nothing is shared yet
         await expect(capture.armApp("tunebox.exe")).resolves.toEqual({ armed: false, reason: "no-share" });
-        capture.granted(window);
+        shareOn(capture, window);
         await expect(capture.armApp("tunebox.exe")).resolves.toEqual({ armed: true });
         expect(capture.takeArmed(true)).toEqual({ video: window, audio: { pid: 400 } });
         expect(capture.takeArmed(true)).toBeUndefined();
@@ -360,11 +532,16 @@ describe("one app's sound (Windows)", () => {
         await capture.armApp("tunebox.exe");
         now += ARM_WINDOW_MS + 1;
         expect(capture.takeArmed(true)).toBeUndefined();
+
+        // The share stopped: no app's sound goes with a source that is no longer shared
+        capture.ended(1);
+        await expect(capture.armApp("tunebox.exe")).resolves.toEqual({ armed: false, reason: "no-share" });
+        await expect(capture.armApp("*")).resolves.toEqual({ armed: false, reason: "no-share" });
     });
 
     it("is refused for a screen's window app, an app not running, and this app", async () => {
         const capture = new ShareCapture({ capabilities: windows, apps: apps() });
-        capture.granted(screen);
+        shareOn(capture, screen);
         await expect(capture.armApp("*")).resolves.toEqual({ armed: false, reason: "no-window" });
         await expect(capture.armApp("missing.exe")).resolves.toEqual({ armed: false, reason: "not-running" });
         await expect(capture.armApp("intercom.exe")).resolves.toEqual({ armed: false, reason: "not-running" });
@@ -375,7 +552,7 @@ describe("one app's sound (Windows)", () => {
 
     it("never takes a process id or a path from the web app", async () => {
         const capture = new ShareCapture({ capabilities: windows, apps: apps() });
-        capture.granted(window);
+        shareOn(capture, window);
         for (const app of [400, "400", "C:\\Apps\\tunebox.exe", { pid: 400 }, undefined]) {
             await expect(capture.armApp(app)).rejects.toThrow("Invalid app");
         }
@@ -384,7 +561,7 @@ describe("one app's sound (Windows)", () => {
 
     it("is disarmed by a request without audio, and replaces an armed system sound", async () => {
         const capture = new ShareCapture({ capabilities: windows, apps: apps() });
-        capture.granted(window);
+        shareOn(capture, window);
         await capture.armApp("tunebox.exe");
         expect(capture.takeArmed(false)).toBeUndefined();
         expect(capture.takeArmed(true)).toBeUndefined();
@@ -421,13 +598,13 @@ describe("several shares of the call", () => {
     it("keeps each share's grant apart, a picker not said to be another's being the first's", () => {
         const capture = new ShareCapture({ capabilities: live });
         expect(capture.takeShare(true)).toBe(1);
-        capture.granted(left, 1);
+        shareOn(capture, left, 1);
         capture.begin(2);
         // Only the call's own frame says which share a picker is for
         expect(capture.takeShare(false)).toBe(1);
         capture.begin(2);
         expect(capture.takeShare(true)).toBe(2);
-        capture.granted(notes, 2);
+        shareOn(capture, notes, 2);
         // Said for one picker only
         expect(capture.takeShare(true)).toBe(1);
 

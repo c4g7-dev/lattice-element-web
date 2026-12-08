@@ -53,7 +53,14 @@ import { type ConfigOptions, loadConfig } from "./config.js";
 import { configureChromium, grantDisplayMedia, WINDOW_BACKGROUND } from "./intercom.js";
 import { initDiagnostics, labelDiagnosticsWindow, logDiagnostics } from "./intercom-diagnostics.js";
 import { initShareAudio } from "./intercom-share-audio.js";
-import { grantArmedDisplayMedia, initShareCapture, isCallFrame, type ShareCapture } from "./intercom-share-capture.js";
+import {
+    armedGrantFor,
+    forgetSharesWithCall,
+    grantArmedDisplayMedia,
+    initShareCapture,
+    isCallFrame,
+    type ShareCapture,
+} from "./intercom-share-capture.js";
 import { initPopouts } from "./intercom-popout.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
@@ -429,6 +436,8 @@ app.on("ready", async () => {
     }
 
     webContentsHandler(global.mainWindow.webContents);
+    // InterCom: the call's share grants go with the call (its frame or this page loaded anew, or gone)
+    if (shareCapture) forgetSharesWithCall(global.mainWindow.webContents, shareCapture);
 
     // Auto-recover from an upstream renderer/GPU-process crash (white screen, element-web#32222). This
     // is a MITIGATION of an upstream Electron/Chromium defect, not a root-cause fix — without it a dead
@@ -440,6 +449,9 @@ app.on("ready", async () => {
     let waylandPickerOpen = false;
     session.defaultSession.setDisplayMediaRequestHandler(
         (request, callback) => {
+            // InterCom: the bundled call's own frame, the only one whose grants are remembered and
+            // that may take an armed one
+            const fromCall = isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
             // InterCom: which of the call's shares the picker is for (the call may send several),
             // set once the request is known to go to the picker
             let share = 1;
@@ -452,7 +464,8 @@ app.on("ready", async () => {
                     sourceKind: id.split(":")[0] || "none",
                     ...(share > 1 && { share }),
                 });
-                shareCapture?.granted(streams.video, share);
+                // Another frame's pick (a room's widget) is never taken for one of the call's shares
+                if (fromCall) shareCapture?.granted(streams.video, share);
                 grantDisplayMedia(callback, streams.video, request.audioRequested);
             };
 
@@ -461,8 +474,7 @@ app.on("ready", async () => {
             // picker again; or, without audio, its picture again for a quality its capture did not give.
             // Only the bundled call's own frame may take it; a request from any other frame neither gets
             // nor uses up the armed grant
-            const fromCall = isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
-            const armed = fromCall ? shareCapture?.takeArmed(request.audioRequested) : undefined;
+            const armed = armedGrantFor(shareCapture, request, global.mainWindow?.webContents.mainFrame);
             if (armed) {
                 logDiagnostics("display_media_regrant", {
                     sourceKind: armed.video.id.split(":")[0] || "none",

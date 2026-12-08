@@ -26,7 +26,10 @@ import { isBundledElementCall } from "./ShareAudioBridge";
  *
  * From round 25 a share's picture can be captured again without the picker, where `caps` says
  * `recapture`: `{ op: "arm_recapture", share? }`, answered `{ armed }`, for a quality changed while
- * the share runs that its capture did not follow.
+ * the share runs that its capture did not follow. And a grant lives no longer than its share: the
+ * call says when a share is on (`{ op: "share_started", share? }`) and off (`share_ended`: stopped,
+ * its capture ended, or failed to start), and nothing is armed for a share that is not on. When the
+ * widget stops, every grant is forgotten.
  */
 export const SHARE_CAPTURE_ACTION = "io.intercom.share_capture";
 
@@ -62,6 +65,14 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
                 break;
             case "arm_system_audio":
                 answer = share === undefined ? capture.armSystemAudio() : capture.armSystemAudio(share);
+                break;
+            case "share_started":
+                answer =
+                    capture.shareStarted?.(share ?? 1) ?? Promise.reject(new Error("Unknown share capture operation"));
+                break;
+            case "share_ended":
+                answer =
+                    capture.shareEnded?.(share ?? 1) ?? Promise.reject(new Error("Unknown share capture operation"));
                 break;
             case "arm_recapture":
                 answer =
@@ -100,5 +111,9 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
         );
     };
     widgetApi.on(`action:${SHARE_CAPTURE_ACTION}`, onAction);
-    return () => widgetApi.off(`action:${SHARE_CAPTURE_ACTION}`, onAction);
+    return () => {
+        widgetApi.off(`action:${SHARE_CAPTURE_ACTION}`, onAction);
+        // The call is gone (closed or hung up): none of its shares' grants may be used again
+        capture.forgetShares?.().catch((e: unknown) => logger.warn("InterCom could not forget the shares", e));
+    };
 }
