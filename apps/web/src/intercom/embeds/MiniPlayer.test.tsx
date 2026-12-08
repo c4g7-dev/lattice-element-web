@@ -8,8 +8,8 @@ Please see LICENSE files in the repository root for full details.
 // @vitest-environment happy-dom
 
 import React from "react";
-import { act, render, renderHook } from "test-utils-rtl";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, renderHook, screen } from "test-utils-rtl";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
     clipOutside,
@@ -160,7 +160,7 @@ describe("useMiniPlayerWindow", () => {
         act(() => store.close());
     });
 
-    it("has the window only while a video plays out of its card", () => {
+    it("has the window only while a video plays in it: popped out, not scrolled out of view", () => {
         const { result } = renderHook(() => useMiniPlayerWindow());
         expect(result.current).toBeNull();
 
@@ -176,14 +176,17 @@ describe("useMiniPlayerWindow", () => {
                 frame: true,
             }),
         );
-        // In its card, where it was started
+        // In its card, where it was started, also out of view
+        expect(result.current).toBeNull();
+        act(() => store.setAnchor("card", key, 0));
         expect(result.current).toBeNull();
 
-        act(() => store.setAnchor("card", key, 0));
+        act(() => store.popOut(store.getSnapshot().video!));
         expect(result.current).toBeInstanceOf(Function);
 
-        act(() => store.setAnchor("card", key, 1));
+        act(() => store.bringBack());
         expect(result.current).toBeNull();
+        act(() => store.removeAnchor("card"));
     });
 });
 
@@ -247,5 +250,57 @@ describe("the player of a video site", () => {
         expect(frame.getAttribute("sandbox")?.split(" ")).toEqual(
             expect.arrayContaining(["allow-scripts", "allow-same-origin", "allow-presentation"]),
         );
+    });
+});
+
+describe("the app's own player", () => {
+    const store = MiniPlayerStore.instance;
+    const key = videoKey("$clip");
+    const clip = {
+        key,
+        roomId: "!harbour:example.org",
+        eventId: "$clip",
+        title: "harbour.mp4",
+        providerName: "",
+        src: "https://media.example.org/harbour.mp4",
+        frame: false,
+    };
+
+    afterEach(() => {
+        act(() => store.close());
+        vi.restoreAllMocks();
+    });
+
+    it("says whether it plays and where it is, as its video element does", () => {
+        const report = vi.spyOn(store, "report");
+        act(() => store.play(clip));
+        const { container } = render(<PlayingVideo />);
+        const media = container.querySelector("video")!;
+        Object.defineProperty(media, "currentTime", { value: 12.5, configurable: true });
+        Object.defineProperty(media, "duration", { value: 60, configurable: true });
+        Object.defineProperty(media, "paused", { value: false, configurable: true });
+        fireEvent.play(media);
+        expect(report).toHaveBeenLastCalledWith(key, { playing: true, time: 12.5, duration: 60 });
+        expect(store.getSnapshot().paused).toBe(false);
+        Object.defineProperty(media, "paused", { value: true, configurable: true });
+        Object.defineProperty(media, "duration", { value: Number.NaN, configurable: true });
+        fireEvent.pause(media);
+        expect(report).toHaveBeenLastCalledWith(key, { playing: false, time: 12.5, duration: undefined });
+        fireEvent.timeUpdate(media);
+        expect(report).toHaveBeenCalledTimes(3);
+    });
+
+    it("has a pop-out button over an uploaded video while it plays in its box, not in the window", () => {
+        act(() => store.play({ ...clip, uploaded: true }));
+        render(<PlayingVideo />);
+        act(() => screen.getByRole("button", { name: "Pop out" }).click());
+        expect(store.getSnapshot().place).toBe("window");
+        expect(screen.queryByRole("button", { name: "Pop out" })).toBeNull();
+    });
+
+    it("has none over a linked video file: its card has one in its corner", () => {
+        act(() => store.play(clip));
+        render(<PlayingVideo />);
+        expect(screen.queryByRole("button", { name: "Pop out" })).toBeNull();
     });
 });

@@ -15,13 +15,15 @@ import { SettingLevel } from "../../settings/SettingLevel";
 import { useSettingValue } from "../../hooks/useSettings";
 import { SettingsSubsection } from "../../components/views/settings/shared/SettingsSubsection";
 import { type BooleanSettingKey } from "../../settings/Settings";
+import { POP_OUT_ON_LEAVE_SETTING } from "./MiniPlayerStore";
 
 /**
  * Settings → Preferences → Chat: Lattice's three switches for link previews, the same as on
- * Android, over upstream's settings (all kept on this device):
+ * Android, over upstream's settings, and the one of the cards' videos (all kept on this device):
  * - **Link previews**: `urlPreviewsEnabled`, and `urlPreviewsEnabled_e2ee` with it;
  * - **In encrypted chats: only previews made by the sender**: `urlPreviewsEnabled_e2ee_bundled_only`;
- * - **Send previews with my links**: `feature_msc4095_url_preview_bundle`.
+ * - **Send previews with my links**: `feature_msc4095_url_preview_bundle`;
+ * - **Pop out a playing video when I leave the chat**: `Lattice.popOutVideoOnLeave`, off.
  */
 
 async function save(settings: BooleanSettingKey[], value: boolean): Promise<void> {
@@ -41,6 +43,7 @@ export function LinkPreviewSettings(): JSX.Element {
     const previews = useSettingValue("urlPreviewsEnabled");
     const senderOnly = useSettingValue("urlPreviewsEnabled_e2ee_bundled_only");
     const send = useSettingValue("feature_msc4095_url_preview_bundle");
+    const popOut = useSettingValue(POP_OUT_ON_LEAVE_SETTING);
     const disabledMessage = SettingsStore.disabledMessage("urlPreviewsEnabled");
 
     return (
@@ -75,6 +78,16 @@ export function LinkPreviewSettings(): JSX.Element {
                 disabled={!previews || !canSet("feature_msc4095_url_preview_bundle")}
                 onChange={(event: ChangeEvent<HTMLInputElement>) =>
                     void save(["feature_msc4095_url_preview_bundle"], event.target.checked)
+                }
+            />
+            <SettingsToggleInput
+                name="lattice_pop_out_video_on_leave"
+                label={_t("intercom|embeds|settings|pop_out_on_leave")}
+                helpMessage={_t("intercom|embeds|settings|pop_out_on_leave_description")}
+                checked={popOut}
+                disabled={!canSet(POP_OUT_ON_LEAVE_SETTING)}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    void save([POP_OUT_ON_LEAVE_SETTING], event.target.checked)
                 }
             />
         </SettingsSubsection>

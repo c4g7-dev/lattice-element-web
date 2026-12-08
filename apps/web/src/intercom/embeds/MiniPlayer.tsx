@@ -21,13 +21,16 @@ import {
     useCreateAutoDisposedViewModel,
     VideoMiniPlayerView,
 } from "@element-hq/web-shared-components";
+import { Tooltip } from "@vector-im/compound-web";
+import PopOutIcon from "@vector-im/compound-design-tokens/assets/web/icons/pop-out";
 
 import PersistedElement from "../../components/views/elements/PersistedElement";
 import { type CreatePipChildren, PADDING as PIP_PADDING } from "../../components/structures/PictureInPictureDragger";
 import UIStore, { UI_EVENTS } from "../../stores/UIStore";
+import { _t } from "../../languageHandler";
 import { VideoMiniPlayerViewModel } from "../../viewmodels/intercom/VideoMiniPlayerViewModel";
 import { MiniPlayerStore, type MiniPlayerState } from "./MiniPlayerStore";
-import { isYouTubePlayer, watchForEnd } from "./YouTubeEvents";
+import { isYouTubePlayer, watchPlayer } from "./YouTubeEvents";
 
 /**
  * The player of the video that plays (see {@link MiniPlayerStore}), and the places it is shown in:
@@ -157,7 +160,7 @@ export function scrollToShow(rect: DOMRect, viewport: DOMRect, margin = REVEAL_M
 /** The player itself, in the persisted tree. Exported for its tests. */
 export function PlayingVideo(): JSX.Element | null {
     const store = MiniPlayerStore.instance;
-    const { video } = useMiniPlayer(store);
+    const { video, place } = useMiniPlayer(store);
     const [iframe, setIframe] = useState<HTMLIFrameElement | null>(null);
     const setFrame = useCallback((element: HTMLDivElement | null) => store.setFrame(element), [store]);
     const setMedia = useCallback(
@@ -168,15 +171,27 @@ export function PlayingVideo(): JSX.Element | null {
         [store],
     );
 
-    // YouTube's player, at the end of its video, gives way to the card's thumbnail rather than showing its end screen
+    // YouTube's player says whether it plays and where it is, and at the end of its video gives way
+    // to the card's thumbnail rather than showing its end screen
     const key = video?.key;
     const youTube = !!video?.frame && isYouTubePlayer(video.src);
     useEffect(() => {
         if (!iframe || !key || !youTube) return;
-        return watchForEnd(iframe, () => store.ended(key));
+        return watchPlayer(iframe, {
+            onReport: (report) => store.report(key, report),
+            onEnded: () => store.ended(key),
+        });
     }, [iframe, key, youTube, store]);
 
     if (!video) return null;
+
+    // The app's own player says it as its video element does
+    const report = (element: HTMLVideoElement): void =>
+        store.report(video.key, {
+            playing: !element.paused,
+            time: element.currentTime,
+            duration: Number.isFinite(element.duration) ? element.duration : undefined,
+        });
 
     return (
         <div ref={setFrame} className="mx_IntercomVideo">
@@ -210,10 +225,31 @@ export function PlayingVideo(): JSX.Element | null {
                     playsInline
                     onLoadedMetadata={(event) => {
                         if (video.startAt) event.currentTarget.currentTime = video.startAt;
+                        report(event.currentTarget);
                     }}
-                    onPlay={() => store.setPaused(false)}
-                    onPause={() => store.setPaused(true)}
+                    onPlay={(event) => {
+                        store.setPaused(false);
+                        report(event.currentTarget);
+                    }}
+                    onPause={(event) => {
+                        store.setPaused(true);
+                        report(event.currentTarget);
+                    }}
+                    onTimeUpdate={(event) => report(event.currentTarget)}
                 />
+            )}
+            {/* An uploaded video's box is all player: its pop-out button is over the player, in its corner */}
+            {video.uploaded && place === "card" && (
+                <Tooltip label={_t("intercom|embeds|pop_out")}>
+                    <button
+                        type="button"
+                        className="mx_IntercomVideo_popOut"
+                        aria-label={_t("intercom|embeds|pop_out")}
+                        onClick={() => store.popOut(video)}
+                    >
+                        <PopOutIcon width={18} height={18} />
+                    </button>
+                </Tooltip>
             )}
         </div>
     );

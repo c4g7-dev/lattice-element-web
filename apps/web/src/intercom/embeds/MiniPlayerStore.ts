@@ -13,10 +13,29 @@ import { Action } from "../../dispatcher/actions";
 import { type ActionPayload } from "../../dispatcher/payloads";
 import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
+import SettingsStore from "../../settings/SettingsStore";
+import { playerStartingAt } from "./VideoLinks";
+import { isYouTubePlayer, sendCommand } from "./YouTubeEvents";
 
 /**
- * The video that plays, and where: one at a time, in its card while the card is in view, in the
- * mini player (a small floating window) while it is not.
+ * The video that plays, and where: one at a time, in its card or in the mini player (a small
+ * floating window), where the user puts it.
+ *
+ * A video plays where it was started: in its card, or in the window from its card's pop-out button.
+ * It goes from one to the other when the user says so (the pop-out button, Bring back, Back to the
+ * message), and not by itself, but for one setting, off by default (`Lattice.popOutVideoOnLeave`):
+ * a video playing in its card then goes on in the window when its chat is left. Otherwise leaving
+ * the chat (its card goes away) pauses a video that plays and leaves a paused one as it is: hidden,
+ * it waits for its card, where it is shown again at the same moment. A card scrolled out of view
+ * keeps its video, cut to what is seen of the card.
+ *
+ * Whether a video plays is what its player says: the app's own video element, or YouTube's player
+ * by its events (see `YouTubeEvents.ts`). A player that says nothing (Vimeo's, or YouTube's with its
+ * events blocked) never goes to the window by itself; when its chat is left it stops, as it could
+ * neither be seen nor paused.
+ *
+ * A video stopped (closed, or replaced by another) keeps the moment it reached: its card shows it,
+ * and the video goes on from there when it is played again.
  *
  * The cards (and the boxes of uploaded videos) have placeholders, "anchors", that tell this store
  * how much of them is in view. The player itself lives elsewhere (see `MiniPlayer.tsx`) and is
@@ -43,9 +62,19 @@ export interface MiniPlayerVideo {
     objectUrl?: string;
     /** Set for a video made to be watched upright (YouTube's Shorts): the mini player's window is upright too */
     portrait?: boolean;
+    /**
+     * Set for a video sent in the chat (`m.video`): its box has no corner of its own for the pop-out
+     * button, which is over the player instead
+     */
+    uploaded?: boolean;
 }
 
-/** Where the video is shown: over its card's anchor, or in the floating window. */
+/**
+ * Where the video is:
+ * - `card`: in its card, drawn over the card's anchor while there is one, and hidden while there is
+ *   none (its chat was left);
+ * - `window`: in the mini player, until it is brought back or closed; its card shows a placeholder.
+ */
 export type MiniPlayerPlace = "card" | "window";
 
 export interface MiniPlayerState {
@@ -57,12 +86,38 @@ export interface MiniPlayerState {
     paused: boolean;
 }
 
-/** A video in a card goes to the window once less than this share of the card's anchor is in view… */
-export const LEAVE_CARD_RATIO = 0.25;
-/** …and comes back into the card once at least this share is. */
+/** What a player says of itself. */
+export interface PlayerReport {
+    /** Whether it plays: playing, or loading more of the video to go on playing */
+    playing: boolean;
+    /** Where it is, in seconds from the start, once it has said */
+    time?: number;
+    /** How long its video is, in seconds, once it has said */
+    duration?: number;
+}
+
+/** Where a video stopped, for its card and for when it plays again. */
+export interface ResumePoint {
+    /** Seconds from the start */
+    time: number;
+    /** Seconds, if its player said */
+    duration?: number;
+}
+
+/**
+ * The places of one card: the main timeline's and the thread panel's (a thread's root). The video
+ * moves to another one that is well in view (this share of it) when its own is out of view (less
+ * than this one).
+ */
 export const RETURN_TO_CARD_RATIO = 0.6;
+export const LEAVE_CARD_RATIO = 0.25;
 /** How long a video just started waits for its card's anchor to say where it is, in ms. */
 export const FIRST_ANCHOR_TIMEOUT_MS = 1000;
+/**
+ * How long a video's card can be gone before its chat counts as left, in ms: the timeline draws a
+ * card anew at once when it draws its message again.
+ */
+export const LEAVE_GRACE_MS = 300;
 /**
  * After Back to the message, how long the card is brought wholly into view, in ms from when it first
  * tells where it is: the timeline puts the message's top in its middle, which cuts a tall card…
@@ -70,6 +125,15 @@ export const FIRST_ANCHOR_TIMEOUT_MS = 1000;
 export const REVEAL_MS = 1500;
 /** …and how long the card is waited for at most, in ms from Back to the message. */
 export const REVEAL_WAIT_MS = 15000;
+/** A video stopped less than this far in, in seconds, starts again from its start… */
+export const MIN_RESUME_S = 1;
+/** …and so does one stopped less than this before its end. */
+export const RESUME_END_MARGIN_S = 2;
+/** How many videos keep where they stopped: the last ones stopped. */
+export const MAX_RESUME_POINTS = 50;
+
+/** The setting that pops a video playing in its card out into the window when its chat is left. */
+export const POP_OUT_ON_LEAVE_SETTING = "Lattice.popOutVideoOnLeave";
 
 /** The key of the video of a card (the message and the link) or of an uploaded video (the message). */
 export function videoKey(eventId: string, link?: string): string {
@@ -102,19 +166,26 @@ export class MiniPlayerStore {
     private state: MiniPlayerState = STOPPED;
     private readonly listeners = new Set<() => void>();
     private readonly anchors = new Map<string, Anchor>();
-    /** Set while a video just started waits for its card's anchor */
-    private firstAnchorTimer?: ReturnType<typeof setTimeout>;
+    /** Set while the video waits for its card's anchor: just started, or its card gone */
+    private cardTimer?: ReturnType<typeof setTimeout>;
     private client?: MatrixClient;
     private media: HTMLVideoElement | HTMLIFrameElement | null = null;
     private frame: HTMLElement | null = null;
     private reveal?: Reveal;
+    /** After Back to the message: the video goes back into its card once the card is there */
+    private returning?: { key: string; until: number };
     /** The video to show full screen once its player is there: see {@link playFullScreen} */
     private fullScreenOnceMade?: string;
+    /** What the player of the video says of itself; unknown until it says something */
+    private playback?: PlayerReport;
+    /** Where the videos stopped, the last one stopped last */
+    private readonly resumePoints = new Map<string, ResumePoint>();
     private readonly dispatcherRef: string;
 
     public constructor(
         private readonly dispatcher: MatrixDispatcher = defaultDispatcher,
         private readonly getClient: () => MatrixClient | null = () => MatrixClientPeg.get(),
+        private readonly popOutOnLeave: () => boolean = () => SettingsStore.getValue(POP_OUT_ON_LEAVE_SETTING),
     ) {
         this.dispatcherRef = dispatcher.register(this.onAction);
     }
@@ -133,29 +204,43 @@ export class MiniPlayerStore {
 
     public getSnapshot = (): MiniPlayerState => this.state;
 
+    private emit(): void {
+        for (const listener of this.listeners) listener();
+    }
+
     private setState(changes: Partial<MiniPlayerState>): void {
         const next = { ...this.state, ...changes };
         if ((Object.keys(changes) as (keyof MiniPlayerState)[]).every((key) => next[key] === this.state[key])) return;
         this.state = next;
-        for (const listener of this.listeners) listener();
+        this.emit();
     }
 
     /**
-     * Plays a video, closing the one that played. It is taken to be in its card, where it was just
+     * Plays a video, closing the one that played (which keeps where it stopped), from where it
+     * stopped itself if it played before. In its card, it is taken to be there, where it was just
      * started, until the card's anchor tells otherwise or does not tell at all.
+     *
+     * @param place - in its card (its play button), or in the window (its pop-out button)
      */
-    public play(video: MiniPlayerVideo): void {
+    public play(video: MiniPlayerVideo, place: MiniPlayerPlace = "card"): void {
         this.release();
         this.watchClient();
-        this.firstAnchorTimer = setTimeout(() => {
-            this.firstAnchorTimer = undefined;
-            this.update();
-        }, FIRST_ANCHOR_TIMEOUT_MS);
-        this.state = { ...STOPPED, video, place: "card" };
+        this.state = { ...STOPPED, video: this.fromWhereItStopped(video), place };
+        if (place === "card") this.waitForCard(FIRST_ANCHOR_TIMEOUT_MS);
         this.update(true);
     }
 
-    /** Stops the video. */
+    /** The video, made to start where it stopped, if it did; that moment is then forgotten. */
+    private fromWhereItStopped(video: MiniPlayerVideo): MiniPlayerVideo {
+        const point = this.resumePoints.get(video.key);
+        if (!point) return video;
+        this.resumePoints.delete(video.key);
+        if (video.frame) return { ...video, src: playerStartingAt(video.src, point.time) };
+        // An uploaded video handed over from its own element goes on from there, if it was played in it
+        return video.startAt !== undefined && video.startAt >= MIN_RESUME_S ? video : { ...video, startAt: point.time };
+    }
+
+    /** Stops the video: its card shows where it stopped. */
     public close = (): void => {
         if (!this.state.video) return;
         this.release();
@@ -164,16 +249,57 @@ export class MiniPlayerStore {
 
     /**
      * Told when a video has played to its end: it stops, so that its card shows its thumbnail and
-     * play button again rather than the site's end screen, and the window closes.
+     * play button again rather than the site's end screen, and the window closes. It starts from
+     * its start when it is played again.
      */
     public ended(key: string): void {
-        if (this.state.video?.key === key) this.close();
+        if (this.state.video?.key !== key) return;
+        this.release(false);
+        this.resumePoints.delete(key);
+        this.setState(STOPPED);
     }
 
-    /** Whether the video of this key is the one playing. */
+    /** Whether the video of this key is the one that plays (in its card, hidden, or in the window). */
     public isPlaying(key: string): boolean {
         return this.state.video?.key === key;
     }
+
+    /** Where the video of this key stopped, if it did: not while it plays. */
+    public resumePoint(key: string): ResumePoint | undefined {
+        return this.isPlaying(key) ? undefined : this.resumePoints.get(key);
+    }
+
+    /** Told by the player what it says of itself: whether it plays, and where it is. */
+    public report(key: string, report: PlayerReport): void {
+        if (this.state.video?.key !== key) return;
+        this.playback = {
+            playing: report.playing,
+            time: report.time ?? this.playback?.time,
+            duration: report.duration ?? this.playback?.duration,
+        };
+    }
+
+    /**
+     * The pop-out button of a card: its video in the window, going on from where it is, or started
+     * there (from where it stopped) if it does not play.
+     */
+    public popOut(video: MiniPlayerVideo): void {
+        if (this.state.video?.key !== video.key) {
+            this.play(video, "window");
+            return;
+        }
+        this.returning = undefined;
+        this.stopWaiting();
+        this.setState({ place: "window", host: null });
+    }
+
+    /** Bring back, on the card of the video in the window: the video back in its card, going on. */
+    public bringBack = (): void => {
+        if (!this.state.video || this.state.place !== "window") return;
+        this.returning = undefined;
+        this.state = { ...this.state, place: "card", host: null };
+        this.update(true);
+    };
 
     /**
      * Tells how much of an anchor is in view.
@@ -197,32 +323,108 @@ export class MiniPlayerStore {
         const video = this.state.video;
         if (!video) return;
         const anchorsOfVideo = [...this.anchors].filter(([, anchor]) => anchor.key === video.key);
-        let host = this.state.host;
-        const current = host ? this.anchors.get(host) : undefined;
-        if (!current || current.key !== video.key || current.ratio < LEAVE_CARD_RATIO) host = null;
-        if (!host) {
-            // A video just started is in view where it was started: it needs less to stay there
-            const needed = this.firstAnchorTimer ? LEAVE_CARD_RATIO : RETURN_TO_CARD_RATIO;
-            host = anchorsOfVideo.find(([, anchor]) => anchor.ratio >= needed)?.[0] ?? null;
+        let place = this.state.place;
+        // After Back to the message: back in its card once the card is there
+        if (place === "window" && this.returning?.key === video.key && anchorsOfVideo.length) {
+            if (Date.now() <= this.returning.until) place = "card";
+            this.returning = undefined;
         }
-        if (anchorsOfVideo.length && this.firstAnchorTimer) {
-            clearTimeout(this.firstAnchorTimer);
-            this.firstAnchorTimer = undefined;
+        let host: string | null = null;
+        if (place === "card") {
+            host = this.hostAmong(anchorsOfVideo);
+            if (host) this.stopWaiting();
+            else this.waitForCard(LEAVE_GRACE_MS);
         }
-        const place: MiniPlayerPlace = host || this.firstAnchorTimer ? "card" : "window";
         if (forceEmit) {
             this.state = { ...this.state, host, place };
-            for (const listener of this.listeners) listener();
+            this.emit();
         } else {
             this.setState({ host, place });
         }
     }
 
-    /** Opens the video's chat and scrolls to its message, where the video goes back into its card. */
+    /**
+     * The anchor to draw the video over: the one it is over while it is there, or the one most in
+     * view; another one (the thread panel's) well in view while its own is out of view.
+     */
+    private hostAmong(anchorsOfVideo: [string, Anchor][]): string | null {
+        let best: [string, Anchor] | undefined;
+        for (const entry of anchorsOfVideo) if (!best || entry[1].ratio > best[1].ratio) best = entry;
+        const current = this.state.host ? this.anchors.get(this.state.host) : undefined;
+        if (current && current.key === this.state.video?.key) {
+            if (current.ratio < LEAVE_CARD_RATIO && best && best[1].ratio >= RETURN_TO_CARD_RATIO) return best[0];
+            return this.state.host;
+        }
+        return best?.[0] ?? null;
+    }
+
+    private waitForCard(ms: number): void {
+        if (this.cardTimer) return;
+        this.cardTimer = setTimeout(() => {
+            this.cardTimer = undefined;
+            this.checkCardGone();
+        }, ms);
+    }
+
+    private stopWaiting(): void {
+        if (this.cardTimer) clearTimeout(this.cardTimer);
+        this.cardTimer = undefined;
+    }
+
+    /** The video's card has not come (back): its chat was left, unless it opens again for Back to the message. */
+    private checkCardGone(): void {
+        const video = this.state.video;
+        if (!video || this.state.place !== "card" || this.state.host) return;
+        const reveal = this.reveal;
+        if (reveal?.key === video.key && Date.now() < reveal.asked + REVEAL_WAIT_MS) {
+            this.waitForCard(LEAVE_GRACE_MS);
+            return;
+        }
+        this.leftCard();
+    }
+
+    /**
+     * The video's chat was left while the video was in its card: a video that plays pauses (or goes
+     * on in the window, with the setting); a paused one stays as it is. A player that has said
+     * nothing of itself cannot be paused, nor be known to play: it stops.
+     */
+    private leftCard(): void {
+        const playback = this.playback;
+        if (!playback) {
+            this.close();
+            return;
+        }
+        if (!playback.playing) return;
+        if (this.popOutOnLeave()) {
+            this.setState({ place: "window", host: null });
+            return;
+        }
+        this.pauseMedia();
+    }
+
+    /** Pauses the player: the app's own, or YouTube's (it says so when it has). */
+    private pauseMedia(): void {
+        const media = this.media;
+        if (media instanceof HTMLVideoElement) {
+            media.pause();
+        } else if (media instanceof HTMLIFrameElement && this.state.video && isYouTubePlayer(this.state.video.src)) {
+            sendCommand(media, "pauseVideo");
+        }
+    }
+
+    /**
+     * Back to the message: opens the video's chat and scrolls to its message, where the video goes
+     * back into its card, if it was in the window.
+     */
     public backToMessage = (): void => {
         const video = this.state.video;
         if (!video) return;
-        this.reveal = { key: video.key, asked: Date.now() };
+        const now = Date.now();
+        this.reveal = { key: video.key, asked: now };
+        if (this.state.place === "window") {
+            this.returning = { key: video.key, until: now + REVEAL_WAIT_MS };
+            this.update();
+        }
         this.dispatcher.dispatch<ViewRoomPayload>({
             action: Action.ViewRoom,
             room_id: video.roomId,
@@ -313,25 +515,46 @@ export class MiniPlayerStore {
         client.on(RoomEvent.MyMembership, this.onMyMembership);
     }
 
-    /** Lets go of what the video held: the timer, the object URL, the client's events. */
-    private release(): void {
-        if (this.firstAnchorTimer) clearTimeout(this.firstAnchorTimer);
-        this.firstAnchorTimer = undefined;
+    /**
+     * Lets go of what the video held: the timer, the object URL, the client's events; and keeps
+     * where it stopped, unless told not to.
+     */
+    private release(keepWhereStopped = true): void {
+        const video = this.state.video;
+        if (video && keepWhereStopped) this.keepWhereStopped(video.key);
+        this.stopWaiting();
         this.reveal = undefined;
+        this.returning = undefined;
         this.fullScreenOnceMade = undefined;
-        if (this.state.video?.objectUrl) URL.revokeObjectURL(this.state.video.objectUrl);
+        this.playback = undefined;
+        if (video?.objectUrl) URL.revokeObjectURL(video.objectUrl);
         this.client?.off(RoomEvent.MyMembership, this.onMyMembership);
         this.client = undefined;
         this.setClip(null);
     }
 
-    /** The video's room being left closes it. */
+    /** Keeps where the video stopped, as its player last said: not its very start or its end. */
+    private keepWhereStopped(key: string): void {
+        const time = this.playback?.time;
+        const duration = this.playback?.duration;
+        if (time === undefined) return;
+        this.resumePoints.delete(key);
+        if (time < MIN_RESUME_S || (duration !== undefined && time > duration - RESUME_END_MARGIN_S)) return;
+        this.resumePoints.set(key, duration === undefined ? { time } : { time, duration });
+        const oldest = this.resumePoints.keys().next().value;
+        if (this.resumePoints.size > MAX_RESUME_POINTS && oldest !== undefined) this.resumePoints.delete(oldest);
+    }
+
+    /** The video's room being left (or the user removed from it) closes it. */
     private onMyMembership = (room: Room, membership: string): void => {
         if (room.roomId === this.state.video?.roomId && membership !== KnownMembership.Join) this.close();
     };
 
-    /** Leaving the account closes it. */
+    /** Leaving the account closes it, and forgets where the videos stopped. */
     private onAction = (payload: ActionPayload): void => {
-        if (payload.action === Action.OnLoggedOut || payload.action === "logout") this.close();
+        if (payload.action === Action.OnLoggedOut || payload.action === "logout") {
+            this.close();
+            this.resumePoints.clear();
+        }
     };
 }

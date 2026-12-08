@@ -17,8 +17,8 @@ import { MiniPlayerStore, videoKey } from "./MiniPlayerStore";
 
 /**
  * Uploaded videos (`m.video`) play in the mini player too: once the user plays one, the app's own
- * player takes it over from where it was, in the same box, and goes on with it in the mini player
- * when the message is out of view.
+ * player takes it over from where it was, in the same box, with a pop-out button over it that puts
+ * it in the mini player.
  */
 
 interface WatchedVideo {
@@ -106,6 +106,7 @@ export async function handOffUploadedVideo(
         frame: false,
         startAt: startAt > 0 ? startAt : undefined,
         objectUrl,
+        uploaded: true,
         // A video filmed upright (with a phone) gets an upright mini player too
         ...(video.videoHeight > video.videoWidth && { portrait: true }),
     });
@@ -148,11 +149,12 @@ export function useUploadedVideoInPlayer(
 
 /**
  * The video message's box while the app's player has it: the same size as the video was, with the
- * player in it, or "Playing in the mini player".
+ * player in it, or "Playing in the mini player" and Bring back.
  */
 export function UploadedVideoInPlayer({ mxEvent, vm }: { mxEvent: MatrixEvent; vm: VideoBodyViewModel }): JSX.Element {
-    const { place } = useMiniPlayer();
-    const { maxWidth, maxHeight, aspectRatio } = useViewModel(vm);
+    const store = MiniPlayerStore.instance;
+    const { place } = useMiniPlayer(store);
+    const { maxWidth, maxHeight, aspectRatio, poster } = useViewModel(vm);
     const style: CSSProperties = {
         width: maxWidth === undefined ? undefined : `min(100%, ${maxWidth}px)`,
         maxWidth,
@@ -160,7 +162,12 @@ export function UploadedVideoInPlayer({ mxEvent, vm }: { mxEvent: MatrixEvent; v
         aspectRatio: aspectRatio ?? "16 / 9",
     };
     return (
-        <VideoPlaceholderView state={place === "card" ? "here" : "elsewhere"} style={style}>
+        <VideoPlaceholderView
+            state={place === "card" ? "here" : "elsewhere"}
+            style={style}
+            poster={poster}
+            onBringBack={store.bringBack}
+        >
             <CardVideoSlot videoKey={uploadedVideoKey(mxEvent)} />
         </VideoPlaceholderView>
     );

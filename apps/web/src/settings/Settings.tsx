@@ -238,6 +238,8 @@ export interface Settings {
     "feature_login_with_qr": IFeature;
     // Lattice: not a lab any more (see below)
     "feature_msc4095_url_preview_bundle": IBaseSetting<boolean>;
+    // Lattice: the mini player's old way, as a choice (see below)
+    "Lattice.popOutVideoOnLeave": IBaseSetting<boolean>;
     // These are in the feature namespace but aren't actually features
     "feature_hidebold": IBaseSetting<boolean>;
 
@@ -1167,6 +1169,13 @@ export const SETTINGS: Settings = {
         // previews are off or not known to be allowed yet (the homeserver's capabilities at start),
         // this reads as on, so that a message shown meanwhile never asks the homeserver later
         controller: new RequiresSettingsController([UIFeature.URLPreviews, "urlPreviewsEnabled_e2ee"], true),
+    },
+    "Lattice.popOutVideoOnLeave": {
+        // Lattice: a video playing in its card goes on in the mini player when its chat is left,
+        // rather than pausing there (see `MiniPlayerStore`)
+        supportedLevels: [SettingLevel.DEVICE],
+        displayName: _td("intercom|embeds|settings|pop_out_on_leave"),
+        default: false,
     },
     "notificationsEnabled": {
         supportedLevels: LEVELS_DEVICE_ONLY_SETTINGS,

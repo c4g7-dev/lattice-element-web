@@ -10,13 +10,16 @@ Please see LICENSE files in the repository root for full details.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-    isEndedMessage,
+    commandMessage,
     isPlayerMessage,
     isYouTubePlayer,
     LISTEN_FOR_MS,
     LISTEN_INTERVAL_MS,
     listeningMessage,
-    watchForEnd,
+    PlayerState,
+    readPlayerMessage,
+    sendCommand,
+    watchPlayer,
 } from "./YouTubeEvents";
 import { youTubeVideo } from "./VideoLinks";
 
@@ -40,7 +43,7 @@ describe("the player's messages", () => {
         JSON.stringify({ event: "infoDelivery", info: { playerState: 0, currentTime: 8.1 }, id: 1 }),
         { event: "onStateChange", info: 0 },
     ])("reads %j as the end", (data) => {
-        expect(isEndedMessage(data)).toBe(true);
+        expect(readPlayerMessage(data)?.state).toBe(PlayerState.Ended);
     });
 
     it.each([
@@ -54,21 +57,62 @@ describe("the player's messages", () => {
         null,
         42,
     ])("does not read %j as the end", (data) => {
-        expect(isEndedMessage(data)).toBe(false);
+        expect(readPlayerMessage(data)?.state).not.toBe(PlayerState.Ended);
     });
 
     it("tells the player's own messages", () => {
         expect(isPlayerMessage(JSON.stringify({ event: "onReady", info: null }))).toBe(true);
         expect(isPlayerMessage("hello")).toBe(false);
     });
+
+    it("reads the player's state, where it is and how long its video is", () => {
+        expect(readPlayerMessage(JSON.stringify({ event: "onStateChange", info: 2 }))).toEqual({ state: 2 });
+        expect(
+            readPlayerMessage(
+                JSON.stringify({
+                    event: "initialDelivery",
+                    info: { playerState: -1, currentTime: 0, duration: 212.4, videoLoadedFraction: 0 },
+                }),
+            ),
+        ).toEqual({ state: -1, time: 0, duration: 212.4 });
+        expect(readPlayerMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: 3.5 } }))).toEqual({
+            time: 3.5,
+        });
+        // A live stream's length is not known
+        expect(readPlayerMessage({ event: "infoDelivery", info: { currentTime: 3, duration: 0 } })).toEqual({
+            time: 3,
+        });
+        expect(readPlayerMessage({ event: "infoDelivery", info: { volume: 100 } })).toBeNull();
+        expect(readPlayerMessage({ event: "onStateChange", info: "playing" })).toBeNull();
+        expect(readPlayerMessage({ event: "onReady" })).toBeNull();
+        expect(readPlayerMessage("not json")).toBeNull();
+    });
+
+    it("tells the player what to do as YouTube's iframe API does", () => {
+        expect(JSON.parse(commandMessage("pauseVideo"))).toEqual({
+            event: "command",
+            func: "pauseVideo",
+            args: [],
+            id: 1,
+            channel: "widget",
+        });
+        const frame = document.createElement("iframe");
+        const postMessage = vi.fn();
+        Object.defineProperty(frame, "contentWindow", { value: { postMessage } });
+        sendCommand(frame, "seekTo", [42, true]);
+        expect(postMessage).toHaveBeenCalledWith(commandMessage("seekTo", [42, true]), PLAYER);
+    });
 });
 
-describe("watchForEnd", () => {
+describe("watchPlayer", () => {
     const player = { postMessage: vi.fn() };
     const other = { postMessage: vi.fn() };
     let frame: HTMLIFrameElement;
     let stop: (() => void) | undefined;
     const onEnded = vi.fn();
+    const onReport = vi.fn();
+    const watchForEnd = (frame: HTMLIFrameElement, onEnded: () => void): (() => void) =>
+        watchPlayer(frame, { onEnded, onReport });
 
     const message = (data: unknown, origin = PLAYER, source: object = player): void => {
         window.dispatchEvent(new MessageEvent("message", { data, origin, source: source as Window }));
@@ -78,6 +122,7 @@ describe("watchForEnd", () => {
         vi.useFakeTimers();
         player.postMessage.mockClear();
         onEnded.mockClear();
+        onReport.mockClear();
         frame = document.createElement("iframe");
         Object.defineProperty(frame, "contentWindow", { value: player });
     });
@@ -115,11 +160,31 @@ describe("watchForEnd", () => {
         expect(onEnded).toHaveBeenCalledTimes(1);
     });
 
+    it("tells whether the player plays, and where it is, once it has said its state", () => {
+        stop = watchForEnd(frame, onEnded);
+        // Where it is, before its state: nothing to tell yet
+        message(JSON.stringify({ event: "infoDelivery", info: { currentTime: 0, duration: 212 } }));
+        expect(onReport).not.toHaveBeenCalled();
+        message(JSON.stringify({ event: "initialDelivery", info: { playerState: -1, currentTime: 0 } }));
+        expect(onReport).toHaveBeenLastCalledWith({ playing: false, time: 0, duration: 212 });
+        message(JSON.stringify({ event: "onStateChange", info: 3 }));
+        expect(onReport).toHaveBeenLastCalledWith({ playing: true, time: 0, duration: 212 });
+        message(JSON.stringify({ event: "onStateChange", info: 1 }));
+        message(JSON.stringify({ event: "infoDelivery", info: { currentTime: 42.5 } }));
+        expect(onReport).toHaveBeenLastCalledWith({ playing: true, time: 42.5, duration: 212 });
+        message(JSON.stringify({ event: "onStateChange", info: 2 }));
+        expect(onReport).toHaveBeenLastCalledWith({ playing: false, time: 42.5, duration: 212 });
+        message(JSON.stringify({ event: "infoDelivery", info: { playerState: 5 } }));
+        expect(onReport).toHaveBeenLastCalledWith({ playing: false, time: 42.5, duration: 212 });
+    });
+
     it("hears only its own player, from YouTube's address", () => {
         stop = watchForEnd(frame, onEnded);
         message(JSON.stringify({ event: "onStateChange", info: 0 }), "https://evil.example.org");
         message(JSON.stringify({ event: "onStateChange", info: 0 }), PLAYER, other);
+        message(JSON.stringify({ event: "onStateChange", info: 1 }), "https://evil.example.org");
         expect(onEnded).not.toHaveBeenCalled();
+        expect(onReport).not.toHaveBeenCalled();
     });
 
     it("stops listening", () => {
