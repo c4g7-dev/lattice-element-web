@@ -135,6 +135,22 @@ describe("attachShareCaptureBridge", () => {
         expect(api.reply).toHaveBeenLastCalledWith(bad.detail, { error: { message: "No share given" } });
     });
 
+    it("arms a share's picture again for its quality, and says no with a desktop app from before", async () => {
+        const capture = setUp();
+        capture.armRecapture = vi.fn().mockResolvedValue({ armed: true });
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const first = await request(api, { op: "arm_recapture" });
+        expect(capture.armRecapture).toHaveBeenLastCalledWith();
+        expect(api.reply).toHaveBeenLastCalledWith(first.detail, { armed: true });
+        await request(api, { op: "arm_recapture", share: 2 });
+        expect(capture.armRecapture).toHaveBeenLastCalledWith(2);
+
+        delete capture.armRecapture;
+        const before = await request(api, { op: "arm_recapture" });
+        expect(api.reply).toHaveBeenLastCalledWith(before.detail, { armed: false });
+    });
+
     it("leaves a further share's picker unknown with a desktop app from before several shares", async () => {
         setUp();
         const api = fakeApi();

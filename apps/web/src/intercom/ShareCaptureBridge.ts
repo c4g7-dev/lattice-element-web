@@ -23,6 +23,10 @@ import { isBundledElementCall } from "./ShareAudioBridge";
  * The call may send several shares (round 24): `{ op: "begin_capture", share }` says the next
  * picker is for that share, and `arm_system_audio`, `source` and `arm_app_audio` name the share
  * they are about with `share` (1 to 3; the first where absent).
+ *
+ * From round 25 a share's picture can be captured again without the picker, where `caps` says
+ * `recapture`: `{ op: "arm_recapture", share? }`, answered `{ armed }`, for a quality changed while
+ * the share runs that its capture did not follow.
  */
 export const SHARE_CAPTURE_ACTION = "io.intercom.share_capture";
 
@@ -58,6 +62,11 @@ export function attachShareCaptureBridge(widgetApi: ClientWidgetApi, widgetUrl: 
                 break;
             case "arm_system_audio":
                 answer = share === undefined ? capture.armSystemAudio() : capture.armSystemAudio(share);
+                break;
+            case "arm_recapture":
+                answer =
+                    (share === undefined ? capture.armRecapture?.() : capture.armRecapture?.(share)) ??
+                    Promise.resolve({ armed: false });
                 break;
             case "source":
                 answer = share === undefined ? capture.sharedSource() : capture.sharedSource(share);

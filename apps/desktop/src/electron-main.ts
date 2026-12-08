@@ -455,21 +455,21 @@ app.on("ready", async () => {
 
             // InterCom: the system's sound, or one app's (Windows), for the share that is on, asked for
             // by the call in this window just before: the source the user picked for it, without the
-            // picker again. Only the bundled call's own frame may take it; a request from any other frame
-            // neither gets nor uses up the armed grant
-            const fromCall =
-                request.audioRequested && isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
-            const armed = fromCall ? shareCapture?.takeArmed(true) : undefined;
+            // picker again; or, without audio, its picture again for a quality its capture did not give.
+            // Only the bundled call's own frame may take it; a request from any other frame neither gets
+            // nor uses up the armed grant
+            const fromCall = isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame);
+            const armed = fromCall ? shareCapture?.takeArmed(request.audioRequested) : undefined;
             if (armed) {
                 logDiagnostics("display_media_regrant", {
                     sourceKind: armed.video.id.split(":")[0] || "none",
-                    audio: armed.audio === "system" ? "system" : "app",
+                    audio: armed.audio === "system" || armed.audio === "none" ? armed.audio : "app",
                 });
                 grantArmedDisplayMedia(callback, armed);
                 return;
             }
             // The share the call said this picker is for; only the call's own frame can say so
-            share = shareCapture?.takeShare(isCallFrame(request.frame, global.mainWindow?.webContents.mainFrame)) ?? 1;
+            share = shareCapture?.takeShare(fromCall) ?? 1;
 
             if (process.env.XDG_SESSION_TYPE === "wayland") {
                 if (waylandPickerOpen) {

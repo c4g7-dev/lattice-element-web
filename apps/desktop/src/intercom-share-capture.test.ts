@@ -11,6 +11,7 @@ import { type Display } from "electron";
 import {
     type AppAudioOptions,
     ARM_WINDOW_MS,
+    canRecapture,
     grantArmedDisplayMedia,
     hostDisplay,
     HyprlandWatch,
@@ -114,6 +115,53 @@ describe("the share that is on", () => {
         const linux = new ShareCapture({ capabilities: shareCaptureCapabilities("linux", "6.0") });
         linux.granted(screen);
         expect(linux.arm()).toBe(false);
+    });
+
+    it("is granted again without the picker for its picture alone, where the picker is this app's", () => {
+        let now = 1000;
+        const capture = new ShareCapture({ capabilities: live, now: () => now, recapture: true });
+        expect(capture.armRecapture()).toBe(false); // nothing granted yet
+        capture.granted(screen);
+        expect(capture.armRecapture()).toBe(true);
+        // Only to a request without audio: the share's sound is a capture of its own
+        expect(capture.takeArmed(false)).toEqual({ video: { id: "screen:1:0", name: "Screen 2" }, audio: "none" });
+        expect(capture.takeArmed(false)).toBeUndefined();
+        capture.armRecapture();
+        expect(capture.takeArmed(true)).toBeUndefined();
+        expect(capture.takeArmed(false)).toBeUndefined();
+        // And an arm with sound is not one without
+        capture.arm();
+        expect(capture.takeArmed(false)).toBeUndefined();
+        capture.armRecapture();
+        now += ARM_WINDOW_MS + 1;
+        expect(capture.takeArmed(false)).toBeUndefined();
+        // Each share its own source
+        capture.granted({ id: "window:42:0", name: "Notes" }, 2);
+        expect(capture.armRecapture(3)).toBe(false);
+        expect(capture.armRecapture(2)).toBe(true);
+        expect(capture.takeArmed(false)?.video).toEqual({ id: "window:42:0", name: "Notes" });
+
+        const grant = vi.fn();
+        grantArmedDisplayMedia(grant, { video: { id: "screen:1:0", name: "Screen 2" }, audio: "none" }, "win32");
+        expect(grant).toHaveBeenCalledWith({ video: { id: "screen:1:0", name: "Screen 2" } });
+    });
+
+    it("is not granted again for its picture where the picker is the system's", () => {
+        const wayland = new ShareCapture({ capabilities: live, wayland: true, recapture: true });
+        wayland.granted(screen);
+        expect(wayland.armRecapture()).toBe(false);
+        const unsaid = new ShareCapture({ capabilities: live });
+        unsaid.granted(screen);
+        expect(unsaid.armRecapture()).toBe(false);
+
+        expect(canRecapture("win32", "10.0.26100")).toBe(true);
+        expect(canRecapture("linux", "6.0", true, false)).toBe(true);
+        expect(canRecapture("linux", "6.0", true, true)).toBe(false);
+        // macOS 15 and later with the system's picker, which bypasses the request handler
+        expect(canRecapture("darwin", "24.1.0")).toBe(false);
+        expect(canRecapture("darwin", "24.1.0", false)).toBe(true);
+        expect(canRecapture("darwin", "23.4.0")).toBe(true);
+        expect(canRecapture("freebsd", "14.0")).toBe(false);
     });
 
     it("forgets a cancelled pick", () => {
@@ -479,6 +527,13 @@ describe("the share capture channel", () => {
             await expect(handler(page as never, "armApp", "tunebox.exe")).resolves.toEqual({
                 armed: false,
                 reason: "unsupported",
+            });
+            // Not where nothing was granted
+            await expect(handler(page as never, "armRecapture", 2)).resolves.toEqual({ armed: false });
+            await expect(handler(other as never, "armRecapture")).rejects.toThrow("Not allowed");
+            await expect(handler(page as never, "caps")).resolves.toMatchObject({
+                shares: true,
+                recapture: expect.any(Boolean),
             });
             await expect(handler(page as never, "nonsense")).rejects.toThrow("Unknown share capture command");
         } finally {

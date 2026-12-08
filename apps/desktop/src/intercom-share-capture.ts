@@ -142,6 +142,24 @@ export function shareCaptureCapabilities(
     return { platform: "other", systemAudio: "start", appAudio: false };
 }
 
+/**
+ * Whether a share that is on can be captured again from the source the user picked, without the
+ * picker, for more than its capture gives now (Lattice 25: a share's quality changed while it runs).
+ * Not where the picker is the system's: Wayland's portal, and macOS 15 and later with the system's
+ * picker, which bypasses the request handler.
+ */
+export function canRecapture(
+    platform: NodeJS.Platform = process.platform,
+    release: string = os.release(),
+    useSystemPicker = true,
+    wayland = platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland",
+): boolean {
+    if (platform === "win32") return true;
+    if (platform === "linux") return !wayland;
+    if (platform === "darwin") return !(useSystemPicker && (macosVersion(release)?.[0] ?? 0) >= 15);
+    return false;
+}
+
 /** An Electron display as the call sees it: its size in device pixels, as it is turned. */
 export function hostDisplay(display: Display): HostDisplay {
     return {
@@ -337,8 +355,11 @@ export const ARM_WINDOW_MS = 10_000;
 
 type GrantedVideo = { id: string; name: string };
 
-/** The sound a second capture of the shared source is granted with: the system's, or one process tree's. */
-export type ArmedAudio = "system" | { pid: number };
+/**
+ * The sound a second capture of the shared source is granted with: the system's, one process tree's,
+ * or none, where only the picture is captured again (its quality changed: see {@link canRecapture}).
+ */
+export type ArmedAudio = "system" | { pid: number } | "none";
 
 /** What a request armed for is answered with. */
 export interface ArmedGrant {
@@ -385,6 +406,8 @@ export class ShareCapture {
             wayland?: boolean;
             hyprland?: HyprlandWatch;
             apps?: AppAudioOptions;
+            /** Whether the picture of a share can be captured again without the picker. */
+            recapture?: boolean;
         },
     ) {
         // The screencast that starts after a share's grant is that share's; one that ends is
@@ -457,6 +480,19 @@ export class ShareCapture {
         return true;
     }
 
+    /**
+     * Has the next request without audio answered with the source granted last for this share (the
+     * first where not given), without the picker, within {@link ARM_WINDOW_MS}: the call captures the
+     * picture again for more than its capture gives now. Only the picture: the share's sound goes on
+     * as it was, in a capture of its own.
+     * @returns whether it will be
+     */
+    public armRecapture(share = 1): boolean {
+        if (this.options.recapture !== true || this.options.wayland || !this.grants.has(share)) return false;
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "none", share };
+        return true;
+    }
+
     /** The apps with windows that the share dialog can offer, on Windows. */
     public async listApps(): Promise<ShareAppList> {
         const apps = this.options.apps;
@@ -486,13 +522,15 @@ export class ShareCapture {
 
     /**
      * What to grant a request with at once, where one was armed for it: the source of the share it
-     * was armed for. Disarms either way: it answers one request only.
+     * was armed for. A request with audio takes a grant armed with sound, and one without audio a
+     * grant armed for the picture alone. Disarms either way: it answers one request only.
      */
     public takeArmed(audioRequested: boolean): ArmedGrant | undefined {
         const armed = this.armed !== undefined && this.armed.until >= this.now() ? this.armed : undefined;
         this.armed = undefined;
         const video = armed && this.grants.get(armed.share);
-        return armed && audioRequested && video ? { video, audio: armed.audio } : undefined;
+        if (!armed || !video) return undefined;
+        return audioRequested === (armed.audio !== "none") ? { video, audio: armed.audio } : undefined;
     }
 
     /** What a share that is on shows (the first where not given), as far as this app can tell. */
@@ -531,6 +569,10 @@ export function grantArmedDisplayMedia(
     armed: ArmedGrant,
     platform: NodeJS.Platform = process.platform,
 ): void {
+    if (armed.audio === "none") {
+        callback({ video: armed.video });
+        return;
+    }
     if (armed.audio === "system") {
         grantDisplayMedia(callback, armed.video, true, platform);
         return;
@@ -538,7 +580,7 @@ export function grantArmedDisplayMedia(
     callback({ video: armed.video, audio: applicationLoopbackDeviceId(armed.audio.pid) as Streams["audio"] });
 }
 
-type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin";
+type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin" | "armRecapture";
 
 /** The windows the picker would list, with their apps' icons, small. */
 async function capturerWindows(): Promise<CapturerWindow[]> {
@@ -584,9 +626,11 @@ export function initShareCapture(): ShareCapture {
     const hyprland = wayland && hyprlandSockets() ? new HyprlandWatch() : undefined;
     hyprland?.start();
     const lookup = windowsLookup();
+    const recapture = canRecapture(process.platform, os.release(), true, wayland);
     const capture = new ShareCapture({
         capabilities,
         wayland,
+        recapture,
         hyprland,
         displays: () => screen.getAllDisplays().map(hostDisplay),
         ...(lookup && {
@@ -608,7 +652,8 @@ export function initShareCapture(): ShareCapture {
             switch (command as ShareCaptureCommand) {
                 case "caps":
                     // Each share's grant is kept apart, by the number the call gives it
-                    return { ...(await capture.capabilities()), shares: true };
+                    // and the picture of a share that is on can be captured again (round 25)
+                    return { ...(await capture.capabilities()), shares: true, recapture };
                 case "begin": {
                     const share = shareNumber(arg);
                     if (share === undefined) throw new Error("No share given");
@@ -619,6 +664,12 @@ export function initShareCapture(): ShareCapture {
                     const share = shareNumber(arg) ?? 1;
                     const armed = capture.arm(share);
                     logDiagnostics("share_capture_arm", { armed, ...(share > 1 && { share }) });
+                    return { armed };
+                }
+                case "armRecapture": {
+                    const share = shareNumber(arg) ?? 1;
+                    const armed = capture.armRecapture(share);
+                    logDiagnostics("share_capture_arm_recapture", { armed, ...(share > 1 && { share }) });
                     return { armed };
                 }
                 case "source":

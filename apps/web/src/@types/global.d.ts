@@ -180,6 +180,8 @@ declare global {
                 apps: { key: string; name: string; windows: string[]; icon?: string }[];
             }>;
             armAppAudio?(app: string, share?: number): Promise<{ armed: boolean; reason?: string }>;
+            // The picture of a share that is on again, without the picker (absent before round 25)
+            armRecapture?(share?: number): Promise<{ armed: boolean }>;
         };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;
