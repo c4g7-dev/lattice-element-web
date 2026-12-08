@@ -6,6 +6,7 @@
  */
 
 export type {
+    LinkCardVideoResume,
     LinkCardVideoState,
     LinkCardsViewActions,
     LinkCardsViewCard,

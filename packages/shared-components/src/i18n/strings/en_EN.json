@@ -143,13 +143,16 @@
         },
         "embeds": {
             "back_to_message": "Back to the message",
+            "bring_back": "Bring back",
             "full_screen": "Full screen",
             "hide": "Hide previews",
             "mini_player": "Mini player",
             "pause_video": "Pause",
             "play": "Play %(title)s",
+            "play_from": "Play %(title)s from %(time)s",
             "play_video": "Play",
-            "playing_elsewhere": "Playing in the mini player"
+            "playing_elsewhere": "Playing in the mini player",
+            "pop_out": "Pop out"
         },
         "invites": {
             "address_copied": "Copied the space's address",

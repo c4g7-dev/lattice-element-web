@@ -72,7 +72,17 @@ describe("handOffUploadedVideo", () => {
             frame: false,
             startAt: 12.5,
             objectUrl: undefined,
+            uploaded: true,
         });
+    });
+
+    it("goes on from where it stopped in the app's player when its own element starts from its start", async () => {
+        const src = "https://matrix.example.org/_matrix/client/v1/media/download/example.org/video";
+        await handOffUploadedVideo(playingVideo(src, 12.5), event, helper(false), store);
+        store.report(uploadedVideoKey(event), { playing: true, time: 48 });
+        store.close();
+        await handOffUploadedVideo(playingVideo(src, 0), event, helper(false), store);
+        expect(store.getSnapshot().video?.startAt).toBe(48);
     });
 
     it("is upright in the app's player when it was filmed upright", async () => {

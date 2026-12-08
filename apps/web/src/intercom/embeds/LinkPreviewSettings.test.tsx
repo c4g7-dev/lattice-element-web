@@ -18,15 +18,18 @@ import SettingsStore from "../../settings/SettingsStore";
 import { SettingLevel } from "../../settings/SettingLevel";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController";
 import { LabGroup } from "../../settings/Settings";
+import { POP_OUT_ON_LEAVE_SETTING } from "./MiniPlayerStore";
 
 const LINK_PREVIEWS = "Link previews";
 const SENDER_ONLY = "In encrypted chats: only previews made by the sender";
 const SEND = "Send previews with my links";
+const POP_OUT = "Pop out a playing video when I leave the chat";
 const SETTINGS = [
     "urlPreviewsEnabled",
     "urlPreviewsEnabled_e2ee",
     "urlPreviewsEnabled_e2ee_bundled_only",
     "feature_msc4095_url_preview_bundle",
+    "Lattice.popOutVideoOnLeave",
 ] as const;
 
 function renderSettings(): void {
@@ -102,6 +105,26 @@ describe("LinkPreviewSettings", () => {
         expect(SettingsStore.getValue("feature_msc4095_url_preview_bundle")).toBe(false);
         // Showing the previews a message came with does not hang on sending one's own
         expect(SettingsStore.getValue("urlPreviewsEnabled_e2ee_bundled_only")).toBe(true);
+    });
+
+    it("pops a playing video out when its chat is left only once asked to, on this device", async () => {
+        renderSettings();
+        expect(SettingsStore.getValue("Lattice.popOutVideoOnLeave")).toBe(false);
+        expect(screen.getByLabelText(POP_OUT)).not.toBeChecked();
+        expect(
+            screen.getByText(
+                "Otherwise it pauses, and goes on from the same moment when you play it again. A paused video stays where it is.",
+            ),
+        ).toBeInTheDocument();
+
+        await userEvent.click(screen.getByLabelText(POP_OUT));
+        await waitFor(() => expect(screen.getByLabelText(POP_OUT)).toBeChecked());
+        expect(SettingsStore.getValueAt(SettingLevel.DEVICE, "Lattice.popOutVideoOnLeave")).toBe(true);
+        expect(SettingsStore.getValue(POP_OUT_ON_LEAVE_SETTING)).toBe(true);
+
+        await userEvent.click(screen.getByLabelText(POP_OUT));
+        await waitFor(() => expect(screen.getByLabelText(POP_OUT)).not.toBeChecked());
+        expect(SettingsStore.getValue("Lattice.popOutVideoOnLeave")).toBe(false);
     });
 
     it("is off and cannot be changed when the homeserver does not preview links", () => {

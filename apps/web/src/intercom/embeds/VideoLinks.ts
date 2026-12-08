@@ -171,6 +171,20 @@ export function videoFile(link: string): PlayableVideo | null {
 }
 
 /**
+ * A video site's player made to start `seconds` in (whole seconds): YouTube's `start=` (in place of
+ * the link's own), Vimeo's `#t=`. Anything else, or less than a second in, is left as it is.
+ */
+export function playerStartingAt(src: string, seconds: number): string {
+    const start = Math.floor(seconds);
+    if (!(start >= 1) || !URL.canParse(src)) return src;
+    const url = new URL(src);
+    if (url.origin === YOUTUBE_PLAYER_ORIGIN) url.searchParams.set("start", String(start));
+    else if (url.origin === VIMEO_PLAYER_ORIGIN) url.hash = `t=${start}s`;
+    else return src;
+    return url.href;
+}
+
+/**
  * The video that a link (and its preview) can play, if any: the link itself is YouTube, Vimeo or a
  * video file, or the preview's `og:video` is a video file.
  *

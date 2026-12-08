@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MatrixClient, MatrixEvent } from "matrix-js-sdk/src/matrix";
 
 import type { UrlPreview } from "shared-types";
-import { LinkCardsViewModel, type LinkPreviewSource } from "./LinkCardsViewModel";
+import { formatPlayTime, LinkCardsViewModel, type LinkPreviewSource } from "./LinkCardsViewModel";
 import { MiniPlayerStore, videoKey } from "../../intercom/embeds/MiniPlayerStore";
 import { MatrixDispatcher } from "../../dispatcher/dispatcher";
 
@@ -128,11 +128,64 @@ describe("LinkCardsViewModel", () => {
         });
         expect(vm.getSnapshot().cards.map((card) => card.video?.state)).toEqual(["here", "idle"]);
 
+        // Scrolled out of view, it stays in its card
         store.setAnchor("a1", videoKey("$message", YOUTUBE), 0);
-        expect(vm.getSnapshot().cards[0].video?.state).toBe("elsewhere");
+        expect(vm.getSnapshot().cards[0].video?.state).toBe("here");
 
         vm.onPlay("https://vimeo.com/76979871");
         expect(vm.getSnapshot().cards.map((card) => card.video?.state)).toEqual(["idle", "here"]);
+    });
+
+    it("pops a card's video out into the mini player, and brings it back", () => {
+        const vm = make();
+        const key = videoKey("$message", YOUTUBE);
+        previews.set([YOUTUBE, "https://vimeo.com/76979871"], []);
+        vm.onPlay(YOUTUBE);
+        store.setAnchor("a1", key, 1);
+        vm.onPopOut(YOUTUBE);
+        expect(store.getSnapshot()).toMatchObject({ place: "window", video: { key } });
+        expect(vm.getSnapshot().cards[0].video?.state).toBe("elsewhere");
+
+        // Bring back on another card does nothing
+        vm.onBringBack("https://vimeo.com/76979871");
+        expect(store.getSnapshot().place).toBe("window");
+        vm.onBringBack(YOUTUBE);
+        expect(store.getSnapshot()).toMatchObject({ place: "card", host: "a1" });
+        expect(vm.getSnapshot().cards[0].video?.state).toBe("here");
+
+        // The pop-out button of a card that does not play starts its video in the mini player
+        vm.onPopOut("https://vimeo.com/76979871");
+        expect(store.getSnapshot()).toMatchObject({
+            place: "window",
+            video: { key: videoKey("$message", "https://vimeo.com/76979871") },
+        });
+        expect(vm.getSnapshot().cards.map((card) => card.video?.state)).toEqual(["idle", "elsewhere"]);
+    });
+
+    it("shows where a video stopped on its card, and plays it from there", () => {
+        const vm = make();
+        const key = videoKey("$message", YOUTUBE);
+        previews.set([YOUTUBE], []);
+        vm.onPlay(YOUTUBE);
+        store.report(key, { playing: true, time: 252.7, duration: 600 });
+        expect(vm.getSnapshot().cards[0].video?.resume).toBeUndefined();
+        store.close();
+        expect(vm.getSnapshot().cards[0].video).toEqual({
+            providerName: "YouTube",
+            state: "idle",
+            resume: { time: "4:12", progress: 252.7 / 600 },
+        });
+
+        vm.onPlay(YOUTUBE);
+        expect(store.getSnapshot().video?.src).toBe(
+            "https://www.youtube-nocookie.com/embed/aB3_-xY9zQw?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=252",
+        );
+        expect(vm.getSnapshot().cards[0].video).toEqual({ providerName: "YouTube", state: "here" });
+
+        // Its length unknown: only the moment
+        store.report(key, { playing: false, time: 3723 });
+        store.close();
+        expect(vm.getSnapshot().cards[0].video?.resume).toEqual({ time: "1:02:03" });
     });
 
     it("plays nothing for a card without a video", () => {
@@ -178,6 +231,13 @@ describe("LinkCardsViewModel", () => {
         vm.onHide();
         await vi.waitFor(() => expect(vm.getSnapshot().cards).toEqual([]));
         expect(previews.onHideClick).toHaveBeenCalled();
+    });
+
+    it("writes a moment as a player does", () => {
+        expect(formatPlayTime(0)).toBe("0:00");
+        expect(formatPlayTime(59.99)).toBe("0:59");
+        expect(formatPlayTime(119.6)).toBe("1:59");
+        expect(formatPlayTime(3600)).toBe("1:00:00");
     });
 
     it("stops listening once disposed", () => {

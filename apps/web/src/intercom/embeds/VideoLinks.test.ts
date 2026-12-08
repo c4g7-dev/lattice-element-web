@@ -7,7 +7,7 @@ Please see LICENSE files in the repository root for full details.
 
 import { describe, expect, it } from "vitest";
 
-import { parseStartTime, playableVideo, videoFile, vimeoVideo, youTubeVideo } from "./VideoLinks";
+import { parseStartTime, playableVideo, playerStartingAt, videoFile, vimeoVideo, youTubeVideo } from "./VideoLinks";
 
 const ID = "aB3_-xY9zQw";
 const player = (query = ""): string =>
@@ -217,5 +217,25 @@ describe("playableVideo", () => {
         "https://x.com/someone/status/1234567890",
     ])("leaves %s a plain card", (link) => {
         expect(playableVideo(link)).toBeNull();
+    });
+});
+
+describe("playerStartingAt", () => {
+    it("starts YouTube's player at the whole second, in place of the link's own start", () => {
+        expect(playerStartingAt(player(), 75.9)).toBe(`${player()}&start=75`);
+        expect(playerStartingAt(youTubeVideo(`https://youtu.be/${ID}?t=1m`)!.src, 300)).toBe(player("&start=300"));
+    });
+
+    it("starts Vimeo's player with its #t=", () => {
+        expect(playerStartingAt(vimeoVideo("https://vimeo.com/76979871")!.src, 42.2)).toBe(
+            "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1#t=42s",
+        );
+    });
+
+    it("leaves a player as it is less than a second in, and anything else", () => {
+        expect(playerStartingAt(player(), 0.6)).toBe(player());
+        expect(playerStartingAt(player(), Number.NaN)).toBe(player());
+        expect(playerStartingAt("https://media.example.org/a.mp4", 30)).toBe("https://media.example.org/a.mp4");
+        expect(playerStartingAt("not a link", 30)).toBe("not a link");
     });
 });

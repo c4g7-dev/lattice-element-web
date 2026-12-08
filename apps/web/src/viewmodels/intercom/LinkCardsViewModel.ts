@@ -8,6 +8,8 @@ Please see LICENSE files in the repository root for full details.
 import { type MatrixEvent } from "matrix-js-sdk/src/matrix";
 import {
     BaseViewModel,
+    formatSeconds,
+    type LinkCardVideoResume,
     type LinkCardVideoState,
     type LinkCardsViewActions,
     type LinkCardsViewCard,
@@ -20,6 +22,7 @@ import {
     MiniPlayerStore,
     type MiniPlayerState,
     type MiniPlayerVideo,
+    type ResumePoint,
     videoKey,
 } from "../../intercom/embeds/MiniPlayerStore";
 
@@ -46,9 +49,22 @@ export interface LinkCardsViewModelProps {
     store?: MiniPlayerStore;
 }
 
+/** A moment of a video as a card shows it: "4:12", "1:02:03". */
+export function formatPlayTime(seconds: number): string {
+    return formatSeconds(Math.floor(seconds), { hoursMinLength: 1, minutesMinLength: 1 });
+}
+
+/** Where a video stopped, as its card shows it. */
+function resumeOf(point: ResumePoint): LinkCardVideoResume {
+    const resume: LinkCardVideoResume = { time: formatPlayTime(point.time) };
+    if (point.duration) resume.progress = Math.min(1, point.time / point.duration);
+    return resume;
+}
+
 /**
  * The cards under a message: upstream's previews of its links made into Lattice's cards, a card
- * for each link to a video that has none, and whether each video plays, here or in the mini player.
+ * for each link to a video that has none, whether each video plays, here or in the mini player,
+ * and where it stopped if it did.
  */
 export class LinkCardsViewModel
     extends BaseViewModel<LinkCardsViewSnapshot, LinkCardsViewModelProps>
@@ -83,19 +99,23 @@ export class LinkCardsViewModel
                 ? linkCards(previews.getSnapshot().previews, previews.previewLinks)
                 : [];
         const player = this.store.getSnapshot();
-        const cards = this.cards.map((card): LinkCardsViewCard => ({
-            link: card.link,
-            siteName: card.siteName,
-            title: card.title,
-            description: card.description,
-            accentColour: card.accentColour,
-            image: card.image,
-            video: card.video && {
-                providerName: card.video.providerName,
-                state: this.videoState(card, player),
-                ...(card.video.portrait && { portrait: true }),
-            },
-        }));
+        const cards = this.cards.map((card): LinkCardsViewCard => {
+            const point = card.video && this.store.resumePoint(videoKey(this.eventId, card.link));
+            return {
+                link: card.link,
+                siteName: card.siteName,
+                title: card.title,
+                description: card.description,
+                accentColour: card.accentColour,
+                image: card.image,
+                video: card.video && {
+                    providerName: card.video.providerName,
+                    state: this.videoState(card, player),
+                    ...(card.video.portrait && { portrait: true }),
+                    ...(point && { resume: resumeOf(point) }),
+                },
+            };
+        });
         this.snapshot.merge({ cards, canHide: this.props.canHide && cards.length > 0 });
     };
 
@@ -131,6 +151,15 @@ export class LinkCardsViewModel
     public onFullScreen = (link: string): void => {
         const video = this.videoOf(link);
         if (video) this.store.playFullScreen(video);
+    };
+
+    public onPopOut = (link: string): void => {
+        const video = this.videoOf(link);
+        if (video) this.store.popOut(video);
+    };
+
+    public onBringBack = (link: string): void => {
+        if (this.store.isPlaying(videoKey(this.eventId, link))) this.store.bringBack();
     };
 
     public onImageClick = (link: string): void => {

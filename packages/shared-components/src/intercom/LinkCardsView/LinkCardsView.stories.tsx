@@ -95,8 +95,16 @@ export const SHORT: LinkCardsViewCard = {
 
 type Props = LinkCardsViewSnapshot & LinkCardsViewActions;
 
-const Wrapper = ({ onPlay, onFullScreen, onImageClick, onHide, ...snapshot }: Props): JSX.Element => {
-    const vm = useMockedViewModel(snapshot, { onPlay, onFullScreen, onImageClick, onHide });
+const Wrapper = ({
+    onPlay,
+    onFullScreen,
+    onPopOut,
+    onBringBack,
+    onImageClick,
+    onHide,
+    ...snapshot
+}: Props): JSX.Element => {
+    const vm = useMockedViewModel(snapshot, { onPlay, onFullScreen, onPopOut, onBringBack, onImageClick, onHide });
     return (
         <div style={{ width: 520, padding: 16, background: "var(--cpd-color-bg-canvas-default)" }}>
             <LinkCardsView
@@ -122,6 +130,8 @@ const meta = {
         canHide: false,
         onPlay: fn(),
         onFullScreen: fn(),
+        onPopOut: fn(),
+        onBringBack: fn(),
         onImageClick: fn(),
         onHide: fn(),
     },
@@ -155,9 +165,18 @@ export const VideoPlayingHere: Story = {
     args: { cards: [{ ...VIDEO, video: { providerName: "YouTube", state: "here" } }] },
 };
 
-/** A video playing in the mini player. */
+/** A video playing in the mini player: its thumbnail dimmed, with Bring back. */
 export const VideoPlayingElsewhere: Story = {
     args: { cards: [{ ...VIDEO, video: { providerName: "YouTube", state: "elsewhere" } }] },
+};
+
+/** A video that stopped part of the way in: it goes on from there. */
+export const VideoStoppedPartWay: Story = {
+    args: {
+        cards: [
+            { ...VIDEO, video: { providerName: "YouTube", state: "idle", resume: { time: "4:12", progress: 0.38 } } },
+        ],
+    },
 };
 
 /** A card with only text, under one's own message. */

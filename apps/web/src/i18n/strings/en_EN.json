@@ -1385,10 +1385,13 @@
             "voice_channel": "Voice channel"
         },
         "embeds": {
+            "pop_out": "Pop out",
             "settings": {
                 "heading": "Chat",
                 "link_previews": "Link previews",
                 "link_previews_description": "Show a card under messages with links: the page's title, a description and a picture. Videos play in the card.",
+                "pop_out_on_leave": "Pop out a playing video when I leave the chat",
+                "pop_out_on_leave_description": "Otherwise it pauses, and goes on from the same moment when you play it again. A paused video stays where it is.",
                 "send": "Send previews with my links",
                 "send_description": "Your message carries the preview of its link, so the others see it without their server fetching the link.",
                 "sender_only": "In encrypted chats: only previews made by the sender",

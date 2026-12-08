@@ -166,6 +166,7 @@
     cursor: default;
 }
 
+/* While the video plays in the mini player, its thumbnail is dimmed behind what says so */
 .video[data-state="elsewhere"] .mediaImage {
     opacity: 0.35;
 }
@@ -218,15 +219,73 @@
     margin-inline-start: 3px;
 }
 
+/* "Playing in the mini player", and Bring back under it, in the middle of the dimmed thumbnail */
 .elsewhere {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cpd-space-3x);
     padding: var(--cpd-space-2x);
     color: #fff;
     font: var(--cpd-font-body-sm-semibold);
     text-align: center;
+}
+
+/* A light pill over any thumbnail, as the play button's disc is a dark one */
+.bringBack {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cpd-space-1-5x);
+    padding: var(--cpd-space-1-5x) var(--cpd-space-4x);
+    border: none;
+    border-radius: 999px;
+    background-color: rgb(255 255 255 / 16%);
+    color: #fff;
+    font: var(--cpd-font-body-sm-semibold);
+    cursor: pointer;
+    transition: background-color 0.15s ease-out;
+}
+
+.bringBack:hover {
+    background-color: rgb(255 255 255 / 26%);
+}
+
+.bringBack:focus-visible {
+    outline: 2px solid var(--cpd-color-border-focused);
+    outline-offset: 2px;
+}
+
+/* Where an idle video stopped: the moment in the bottom corner, on a dark chip… */
+.resumeTime {
+    position: absolute;
+    inset-inline-end: var(--cpd-space-2x);
+    bottom: var(--cpd-space-3x);
+    padding: 1px var(--cpd-space-1-5x);
+    border-radius: var(--cpd-space-1x);
+    background-color: rgb(0 0 0 / 70%);
+    color: #fff;
+    font: var(--cpd-font-body-xs-semibold);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+/* …and how far in, along the bottom, as a site's own player shows a video already watched */
+.resumeBar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 4px;
+    background-color: rgb(255 255 255 / 30%);
+    pointer-events: none;
+}
+
+.resumeBar > span {
+    display: block;
+    height: 100%;
+    background-color: var(--cpd-color-bg-accent-rest);
 }
 
 /* Where the app shows its player, over the thumbnail */
@@ -242,24 +301,26 @@
 }
 
 /*
- * Full screen, for a video's card: in the card's top corner, shown while the card is pointed at or
- * has the focus. It is on the card rather than on the video's box, which the player covers while
- * it plays. The site's name keeps clear of it.
+ * Pop out and full screen, for a video's card: in the card's top corner, shown while the card is
+ * pointed at or has the focus. They are on the card rather than on the video's box, which the
+ * player covers while it plays. The site's name keeps clear of them.
  */
-.fullScreen {
+.videoButtons {
     position: absolute;
     top: var(--cpd-space-1x);
     inset-inline-end: var(--cpd-space-1x);
+    display: flex;
+    gap: var(--cpd-space-0-5x);
     opacity: 0;
 }
 
-.card:hover .fullScreen,
-.card:focus-within .fullScreen {
+.card:hover .videoButtons,
+.card:focus-within .videoButtons {
     opacity: 1;
 }
 
 .withVideo .siteName {
-    padding-inline-end: var(--cpd-space-6x);
+    padding-inline-end: var(--cpd-space-14x);
 }
 
 /* Hides the cards of one's own message: outside the card's right edge, while the card is hovered */
@@ -277,7 +338,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .play {
+    .play,
+    .bringBack {
         transition: none;
     }
 }

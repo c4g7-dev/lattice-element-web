@@ -21,12 +21,22 @@ import {
 } from "./LinkCardsView";
 import { MockViewModel } from "../../core/viewmodel/MockViewModel";
 
-const { Article, SiteColour, SmallPicture, Short, VideoPlayingElsewhere, TextOnlyOwnMessage, Several } =
-    composeStories(stories);
+const {
+    Article,
+    SiteColour,
+    SmallPicture,
+    Short,
+    VideoPlayingElsewhere,
+    VideoStoppedPartWay,
+    TextOnlyOwnMessage,
+    Several,
+} = composeStories(stories);
 
 class TestViewModel extends MockViewModel<LinkCardsViewSnapshot> implements LinkCardsViewActions {
     public onPlay = vi.fn();
     public onFullScreen = vi.fn();
+    public onPopOut = vi.fn();
+    public onBringBack = vi.fn();
     public onImageClick = vi.fn();
     public onHide = vi.fn();
 }
@@ -89,7 +99,7 @@ describe("LinkCardsView", () => {
         const box = card.querySelector<HTMLElement>("[data-state=idle]")!;
         expect(box).toHaveStyle({ aspectRatio: String(16 / 9) });
         // Nothing over the thumbnail but the play button: the site's name is above it, in the card,
-        // and the full screen button is in the card's corner, not on the box
+        // and the pop-out and full screen buttons are in the card's corner, not on the box
         expect(within(box).getAllByRole("button")).toHaveLength(1);
         expect(within(box).queryByText("YouTube")).toBeNull();
         // Nothing is loaded from the video's site before play is pressed
@@ -143,12 +153,12 @@ describe("LinkCardsView", () => {
         render(<LinkCardsView vm={vm} />);
         const article = screen.getByRole("article", { name: card.title });
         const button = within(article).getByRole("button", { name: "Full screen" });
-        // Not on the video's box, which the player covers while it plays
+        // Not on the video's box, which the player covers while it plays; shown with the pop-out button
         expect(article.querySelector("[data-state]")!.contains(button)).toBe(false);
-        expect(getComputedStyle(button).opacity).toBe("0");
+        expect(getComputedStyle(button.parentElement!).opacity).toBe("0");
         // The real pointer, for the style sheet's :hover
         await browserUserEvent.hover(article);
-        expect(getComputedStyle(button).opacity).toBe("1");
+        expect(getComputedStyle(button.parentElement!).opacity).toBe("1");
         await userEvent.click(button);
         expect(vm.onFullScreen).toHaveBeenCalledWith(card.link);
         expect(vm.onPlay).not.toHaveBeenCalled();
@@ -163,6 +173,39 @@ describe("LinkCardsView", () => {
         expect(screen.getAllByRole("button", { name: "Full screen" })).toHaveLength(1);
     });
 
+    it.each([
+        ["not playing", "idle"],
+        ["playing in the card", "here"],
+    ] as const)(
+        "has a pop-out button beside full screen while the video is %s, shown while the card is pointed at",
+        async (_, state) => {
+            const card = { ...stories.VIDEO, video: { providerName: "YouTube", state } };
+            const vm = new TestViewModel({ cards: [card], canHide: false });
+            render(<LinkCardsView vm={vm} />);
+            const article = screen.getByRole("article", { name: card.title });
+            const popOut = within(article).getByRole("button", { name: "Pop out" });
+            const fullScreen = within(article).getByRole("button", { name: "Full screen" });
+            // In the corner with full screen, the same size, not on the video's box
+            expect(popOut.parentElement).toBe(fullScreen.parentElement);
+            expect(article.querySelector("[data-state]")!.contains(popOut)).toBe(false);
+            expect(popOut.getBoundingClientRect().width).toBe(fullScreen.getBoundingClientRect().width);
+            expect(getComputedStyle(popOut.parentElement!).opacity).toBe("0");
+            await browserUserEvent.hover(article);
+            expect(getComputedStyle(popOut.parentElement!).opacity).toBe("1");
+            await userEvent.click(popOut);
+            expect(vm.onPopOut).toHaveBeenCalledWith(card.link);
+            expect(vm.onPlay).not.toHaveBeenCalled();
+        },
+    );
+
+    it("has its pop-out and full screen buttons shown while one of them has the focus", async () => {
+        const vm = new TestViewModel({ cards: [stories.VIDEO], canHide: false });
+        render(<LinkCardsView vm={vm} />);
+        const popOut = screen.getByRole("button", { name: "Pop out" });
+        popOut.focus();
+        expect(getComputedStyle(popOut.parentElement!).opacity).toBe("1");
+    });
+
     it("shows the player in the card while the video plays here", () => {
         const vm = new TestViewModel({
             cards: [{ ...stories.VIDEO, video: { providerName: "YouTube", state: "here" } }],
@@ -174,10 +217,32 @@ describe("LinkCardsView", () => {
         expect(screen.queryByText("Playing in the mini player")).toBeNull();
     });
 
-    it("says where the video is while it plays in the mini player", () => {
+    it("says where the video is while it plays in the mini player, and brings it back on request", async () => {
         render(<VideoPlayingElsewhere />);
         expect(screen.getByText("Playing in the mini player")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull();
+
+        const card = { ...stories.VIDEO, video: { providerName: "YouTube", state: "elsewhere" as const } };
+        const vm = new TestViewModel({ cards: [card], canHide: false });
+        render(<LinkCardsView vm={vm} renderPlayer={() => <div data-testid="anchor" />} />);
+        const article = screen.getAllByRole("article", { name: card.title }).at(-1)!;
+        // One player for a video: the card has no play button, nor a pop-out button, while it is in the mini player
+        expect(within(article).queryByRole("button", { name: "Pop out" })).toBeNull();
+        // The thumbnail is still there, dimmed, and the card's place for the player too (it tells where the card is)
+        expect(article.querySelector("img")).not.toBeNull();
+        expect(getComputedStyle(article.querySelector("img")!).opacity).toBe("0.35");
+        expect(within(article).getByTestId("anchor")).toBeInTheDocument();
+        await userEvent.click(within(article).getByRole("button", { name: "Bring back" }));
+        expect(vm.onBringBack).toHaveBeenCalledWith(card.link);
+    });
+
+    it("shows where a video stopped, and plays it from there", async () => {
+        render(<VideoStoppedPartWay />);
+        const article = screen.getByRole("article", { name: stories.VIDEO.title });
+        expect(within(article).getByText("4:12")).toBeInTheDocument();
+        const bar = article.querySelector<HTMLElement>("[aria-hidden] > span")!;
+        expect(bar.style.width).toBe("38%");
+        expect(within(article).getByRole("button", { name: `Play ${stories.VIDEO.title} from 4:12` })).toBeVisible();
     });
 
     it("lets the cards of one's own message be hidden", async () => {
@@ -215,8 +280,14 @@ describe("VideoPlaceholderView", () => {
         expect(screen.queryByText("Playing in the mini player")).toBeNull();
     });
 
-    it("says where the video is while it plays in the mini player", () => {
-        render(<VideoPlaceholderView state="elsewhere" />);
+    it("says where the video is while it plays in the mini player, over its poster, and brings it back", async () => {
+        const onBringBack = vi.fn();
+        const { container } = render(
+            <VideoPlaceholderView state="elsewhere" poster={stories.VIDEO_THUMBNAIL} onBringBack={onBringBack} />,
+        );
         expect(screen.getByText("Playing in the mini player")).toBeInTheDocument();
+        expect(container.querySelector("img")).toHaveAttribute("src", stories.VIDEO_THUMBNAIL);
+        await userEvent.click(screen.getByRole("button", { name: "Bring back" }));
+        expect(onBringBack).toHaveBeenCalled();
     });
 });
