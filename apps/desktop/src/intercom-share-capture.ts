@@ -12,6 +12,7 @@ import {
     type Display,
     type IpcMainInvokeEvent,
     type Streams,
+    type WebContents,
     type WebFrameMain,
 } from "electron";
 import net from "node:net";
@@ -140,6 +141,24 @@ export function shareCaptureCapabilities(
         };
     }
     return { platform: "other", systemAudio: "start", appAudio: false };
+}
+
+/**
+ * Whether a share that is on can be captured again from the source the user picked, without the
+ * picker, for more than its capture gives now (Lattice 25: a share's quality changed while it runs).
+ * Not where the picker is the system's: Wayland's portal, and macOS 15 and later with the system's
+ * picker, which bypasses the request handler.
+ */
+export function canRecapture(
+    platform: NodeJS.Platform = process.platform,
+    release: string = os.release(),
+    useSystemPicker = true,
+    wayland = platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland",
+): boolean {
+    if (platform === "win32") return true;
+    if (platform === "linux") return !wayland;
+    if (platform === "darwin") return !(useSystemPicker && (macosVersion(release)?.[0] ?? 0) >= 15);
+    return false;
 }
 
 /** An Electron display as the call sees it: its size in device pixels, as it is turned. */
@@ -313,12 +332,19 @@ export function isCallFrame(
     frame: (Pick<WebFrameMain, "top"> & { url?: string }) | null | undefined,
     mainFrame: (Pick<WebFrameMain, "processId" | "routingId"> & { url?: string }) | undefined,
 ): boolean {
-    if (!frame?.url || !mainFrame?.url || !isFrameOf(frame, mainFrame)) return false;
+    return !!frame && isFrameOf(frame, mainFrame) && isCallUrl(frame.url, mainFrame?.url);
+}
+
+/** Whether a URL is of the call this app bundles, beside the main frame's page. */
+export function isCallUrl(url: string | undefined, mainUrl: string | undefined): boolean {
+    if (!url || !mainUrl) return false;
     try {
-        const call = new URL("./widgets/element-call/", mainFrame.url);
-        const url = new URL(frame.url);
+        const call = new URL("./widgets/element-call/", mainUrl);
+        const parsed = new URL(url);
         // Protocol and host, not origin: the origin of a vector:// URL is "null" for every such URL
-        return url.protocol === call.protocol && url.host === call.host && url.pathname.startsWith(call.pathname);
+        return (
+            parsed.protocol === call.protocol && parsed.host === call.host && parsed.pathname.startsWith(call.pathname)
+        );
     } catch {
         return false;
     }
@@ -337,8 +363,11 @@ export const ARM_WINDOW_MS = 10_000;
 
 type GrantedVideo = { id: string; name: string };
 
-/** The sound a second capture of the shared source is granted with: the system's, or one process tree's. */
-export type ArmedAudio = "system" | { pid: number };
+/**
+ * The sound a second capture of the shared source is granted with: the system's, one process tree's,
+ * or none, where only the picture is captured again (its quality changed: see {@link canRecapture}).
+ */
+export type ArmedAudio = "system" | { pid: number } | "none";
 
 /** What a request armed for is answered with. */
 export interface ArmedGrant {
@@ -363,9 +392,16 @@ export interface AppAudioOptions {
  * of it with the system's sound or one app's, and what it shows. The call may send several shares,
  * each by its number; a picker the call did not say is for another share (`begin`) is the first's,
  * as every one was before there were several.
+ *
+ * A grant lives no longer than its share: a second capture without the picker is armed only for a
+ * share the call said is on (`started`) and has not said is off (`ended`), and every grant goes
+ * with the call ({@link reset}: its frame or the window's page loads anew, the page is gone, or
+ * the web app stops the call's widget).
  */
 export class ShareCapture {
     private readonly grants = new Map<number, GrantedVideo>();
+    /** The shares the call said are on, until it says they are off. */
+    private readonly running = new Set<number>();
     private armed: { until: number; audio: ArmedAudio; share: number } | undefined;
     /**
      * The share the next picker is for, as the call said, until when; the first's after it, or once
@@ -385,6 +421,8 @@ export class ShareCapture {
             wayland?: boolean;
             hyprland?: HyprlandWatch;
             apps?: AppAudioOptions;
+            /** Whether the picture of a share can be captured again without the picker. */
+            recapture?: boolean;
         },
     ) {
         // The screencast that starts after a share's grant is that share's; one that ends is
@@ -411,6 +449,47 @@ export class ShareCapture {
     /** Says that the next picker is for this share (its number); the first's after it. */
     public begin(share: number): void {
         this.next = { share, until: this.now() + ARM_WINDOW_MS };
+    }
+
+    /** The call says this share is on: its capture runs and is sent. */
+    public started(share: number): void {
+        this.running.add(share);
+    }
+
+    /**
+     * The call says this share is off: stopped, its capture ended, or it failed to start. Its grant
+     * is forgotten, and whatever was armed or said for it, so nothing captures its source again
+     * without the picker.
+     */
+    public ended(share: number): void {
+        this.running.delete(share);
+        this.grants.delete(share);
+        this.casts.delete(share);
+        const awaiting = this.awaitingCast.indexOf(share);
+        if (awaiting >= 0) this.awaitingCast.splice(awaiting, 1);
+        if (this.armed?.share === share) this.armed = undefined;
+        if (this.next?.share === share) this.next = undefined;
+    }
+
+    /**
+     * The call is gone: forgets every share's grant, and whatever was armed or said.
+     * @returns whether there was anything to forget
+     */
+    public reset(): boolean {
+        const held =
+            this.grants.size > 0 || this.running.size > 0 || this.armed !== undefined || this.next !== undefined;
+        this.grants.clear();
+        this.running.clear();
+        this.casts.clear();
+        this.awaitingCast.length = 0;
+        this.armed = undefined;
+        this.next = undefined;
+        return held;
+    }
+
+    /** Whether a second capture of this share's source may be armed: it is on, and was granted. */
+    private isOn(share: number): boolean {
+        return this.running.has(share) && this.grants.has(share);
     }
 
     /**
@@ -452,8 +531,21 @@ export class ShareCapture {
      * @returns whether it will be
      */
     public arm(share = 1): boolean {
-        if (this.options.capabilities.systemAudio !== "live" || !this.grants.has(share)) return false;
+        if (this.options.capabilities.systemAudio !== "live" || !this.isOn(share)) return false;
         this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "system", share };
+        return true;
+    }
+
+    /**
+     * Has the next request without audio answered with the source granted last for this share (the
+     * first where not given), without the picker, within {@link ARM_WINDOW_MS}: the call captures the
+     * picture again for more than its capture gives now. Only the picture: the share's sound goes on
+     * as it was, in a capture of its own.
+     * @returns whether it will be
+     */
+    public armRecapture(share = 1): boolean {
+        if (this.options.recapture !== true || this.options.wayland || !this.isOn(share)) return false;
+        this.armed = { until: this.now() + ARM_WINDOW_MS, audio: "none", share };
         return true;
     }
 
@@ -478,7 +570,8 @@ export class ShareCapture {
         const apps = this.options.apps;
         const lookup = (await this.capabilities()).appAudio ? await apps?.lookup() : undefined;
         if (apps === undefined || lookup === undefined) return { armed: false, reason: "unsupported" };
-        const found = appAudioProcess(app, this.grants.get(share)?.id, lookup, apps);
+        // A share that is not on has no source to go with
+        const found = appAudioProcess(app, this.isOn(share) ? this.grants.get(share)?.id : undefined, lookup, apps);
         if ("refused" in found) return { armed: false, reason: found.refused };
         this.armed = { until: this.now() + ARM_WINDOW_MS, audio: { pid: found.pid }, share };
         return { armed: true };
@@ -486,13 +579,16 @@ export class ShareCapture {
 
     /**
      * What to grant a request with at once, where one was armed for it: the source of the share it
-     * was armed for. Disarms either way: it answers one request only.
+     * was armed for. A request with audio takes a grant armed with sound, and one without audio a
+     * grant armed for the picture alone. Disarms either way: it answers one request only. Nothing
+     * for a share that is no longer on.
      */
     public takeArmed(audioRequested: boolean): ArmedGrant | undefined {
         const armed = this.armed !== undefined && this.armed.until >= this.now() ? this.armed : undefined;
         this.armed = undefined;
-        const video = armed && this.grants.get(armed.share);
-        return armed && audioRequested && video ? { video, audio: armed.audio } : undefined;
+        const video = armed && this.isOn(armed.share) ? this.grants.get(armed.share) : undefined;
+        if (!armed || !video) return undefined;
+        return audioRequested === (armed.audio !== "none") ? { video, audio: armed.audio } : undefined;
     }
 
     /** What a share that is on shows (the first where not given), as far as this app can tell. */
@@ -522,6 +618,19 @@ export class ShareCapture {
 }
 
 /**
+ * The armed grant a display media request is answered with, if any: only a request from the
+ * bundled call's own frame takes one ({@link isCallFrame}); any other frame's neither gets one nor
+ * uses it up, and goes to the picker.
+ */
+export function armedGrantFor(
+    capture: Pick<ShareCapture, "takeArmed"> | undefined,
+    request: { frame: Parameters<typeof isCallFrame>[0]; audioRequested: boolean },
+    mainFrame: Parameters<typeof isCallFrame>[1],
+): ArmedGrant | undefined {
+    return isCallFrame(request.frame, mainFrame) ? capture?.takeArmed(request.audioRequested) : undefined;
+}
+
+/**
  * Answers a request that was armed for: the shared source again, with the system's sound (as the
  * picker's grant has it) or with one process tree's (`applicationLoopback:<pid>`, which Electron
  * passes to Chromium as the audio device; not in its typings).
@@ -531,6 +640,10 @@ export function grantArmedDisplayMedia(
     armed: ArmedGrant,
     platform: NodeJS.Platform = process.platform,
 ): void {
+    if (armed.audio === "none") {
+        callback({ video: armed.video });
+        return;
+    }
     if (armed.audio === "system") {
         grantDisplayMedia(callback, armed.video, true, platform);
         return;
@@ -538,7 +651,41 @@ export function grantArmedDisplayMedia(
     callback({ video: armed.video, audio: applicationLoopbackDeviceId(armed.audio.pid) as Streams["audio"] });
 }
 
-type ShareCaptureCommand = "caps" | "arm" | "source" | "apps" | "armApp" | "begin";
+/**
+ * Forgets every share's grant when the call that asked for them goes: the window's page or the
+ * call's frame starts loading another document (a reload too; not a navigation within the page),
+ * the page's process is gone, or the window's contents are destroyed. A call loaded anew starts
+ * with no grant at all.
+ */
+export function forgetSharesWithCall(
+    contents: Pick<WebContents, "on" | "mainFrame">,
+    capture: Pick<ShareCapture, "reset">,
+): void {
+    const forget = (why: string): void => {
+        if (capture.reset()) logDiagnostics("share_capture_forget", { why });
+    };
+    contents.on("did-start-navigation", (details) => {
+        if (details.isSameDocument) return;
+        const mainFrame = contents.mainFrame;
+        if (details.isMainFrame) forget("page");
+        // The call's frame, by what it shows now or what it is going to
+        else if (isCallFrame(details.frame, mainFrame) || isCallUrl(details.url, mainFrame?.url)) forget("call");
+    });
+    contents.on("render-process-gone", () => forget("gone"));
+    contents.on("destroyed", () => forget("closed"));
+}
+
+type ShareCaptureCommand =
+    | "caps"
+    | "arm"
+    | "source"
+    | "apps"
+    | "armApp"
+    | "begin"
+    | "armRecapture"
+    | "started"
+    | "ended"
+    | "reset";
 
 /** The windows the picker would list, with their apps' icons, small. */
 async function capturerWindows(): Promise<CapturerWindow[]> {
@@ -584,9 +731,11 @@ export function initShareCapture(): ShareCapture {
     const hyprland = wayland && hyprlandSockets() ? new HyprlandWatch() : undefined;
     hyprland?.start();
     const lookup = windowsLookup();
+    const recapture = canRecapture(process.platform, os.release(), true, wayland);
     const capture = new ShareCapture({
         capabilities,
         wayland,
+        recapture,
         hyprland,
         displays: () => screen.getAllDisplays().map(hostDisplay),
         ...(lookup && {
@@ -608,17 +757,37 @@ export function initShareCapture(): ShareCapture {
             switch (command as ShareCaptureCommand) {
                 case "caps":
                     // Each share's grant is kept apart, by the number the call gives it
-                    return { ...(await capture.capabilities()), shares: true };
+                    // and the picture of a share that is on can be captured again (round 25)
+                    return { ...(await capture.capabilities()), shares: true, recapture };
                 case "begin": {
                     const share = shareNumber(arg);
                     if (share === undefined) throw new Error("No share given");
                     capture.begin(share);
                     return {};
                 }
+                // The call says a share is on, or off; and the web app that the call is gone
+                case "started":
+                    capture.started(shareNumber(arg) ?? 1);
+                    return {};
+                case "ended": {
+                    const share = shareNumber(arg) ?? 1;
+                    capture.ended(share);
+                    logDiagnostics("share_capture_ended", { ...(share > 1 && { share }) });
+                    return {};
+                }
+                case "reset":
+                    if (capture.reset()) logDiagnostics("share_capture_forget", { why: "widget" });
+                    return {};
                 case "arm": {
                     const share = shareNumber(arg) ?? 1;
                     const armed = capture.arm(share);
                     logDiagnostics("share_capture_arm", { armed, ...(share > 1 && { share }) });
+                    return { armed };
+                }
+                case "armRecapture": {
+                    const share = shareNumber(arg) ?? 1;
+                    const armed = capture.armRecapture(share);
+                    logDiagnostics("share_capture_arm_recapture", { armed, ...(share > 1 && { share }) });
                     return { armed };
                 }
                 case "source":

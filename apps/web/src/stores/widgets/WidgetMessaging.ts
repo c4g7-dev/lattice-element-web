@@ -60,6 +60,7 @@ import Modal from "../../Modal";
 import ErrorDialog from "../../components/views/dialogs/ErrorDialog";
 import { attachShareAudioBridge, isBundledElementCall } from "../../intercom/ShareAudioBridge";
 import { attachShareCaptureBridge } from "../../intercom/ShareCaptureBridge";
+import { attachPopoutBridge } from "../../intercom/PopoutBridge";
 import { attachCallStateBridge } from "../../intercom/CallStateStore";
 import { attachCallOverlayBridge } from "../../intercom/CallOverlay";
 import { getPersistKey } from "../../components/views/elements/PersistedElement";
@@ -214,6 +215,7 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
 
     private detachShareAudio?: () => void;
     private detachShareCapture?: () => void;
+    private detachPopout?: () => void;
     private detachCallState?: () => void;
     private detachCallOverlay?: () => void;
     private _widgetApi: ClientWidgetApi | null = null;
@@ -327,6 +329,8 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
         this.detachShareAudio = attachShareAudioBridge(this.widgetApi, this.embedUrl);
         // InterCom: and about its share's capture (the system's sound live, what is shared)
         this.detachShareCapture = attachShareCaptureBridge(this.widgetApi, this.embedUrl);
+        // InterCom: and to keep its pop-out windows above the others
+        this.detachPopout = attachPopoutBridge(this.widgetApi, this.embedUrl);
         // InterCom: and its dialogs get the whole window instead of the part the call has
         this.detachCallOverlay = attachCallOverlayBridge(
             this.widgetApi,
@@ -532,6 +536,8 @@ export class WidgetMessaging extends TypedEventEmitter<WidgetMessagingEvent, Wid
         this.detachShareAudio = undefined;
         this.detachShareCapture?.();
         this.detachShareCapture = undefined;
+        this.detachPopout?.();
+        this.detachPopout = undefined;
         this.detachCallState?.();
         this.detachCallState = undefined;
         this.detachCallOverlay?.();

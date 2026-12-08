@@ -135,6 +135,47 @@ describe("attachShareCaptureBridge", () => {
         expect(api.reply).toHaveBeenLastCalledWith(bad.detail, { error: { message: "No share given" } });
     });
 
+    it("arms a share's picture again for its quality, and says no with a desktop app from before", async () => {
+        const capture = setUp();
+        capture.armRecapture = vi.fn().mockResolvedValue({ armed: true });
+        const api = fakeApi();
+        attachShareCaptureBridge(api, BUNDLED);
+        const first = await request(api, { op: "arm_recapture" });
+        expect(capture.armRecapture).toHaveBeenLastCalledWith();
+        expect(api.reply).toHaveBeenLastCalledWith(first.detail, { armed: true });
+        await request(api, { op: "arm_recapture", share: 2 });
+        expect(capture.armRecapture).toHaveBeenLastCalledWith(2);
+
+        delete capture.armRecapture;
+        const before = await request(api, { op: "arm_recapture" });
+        expect(api.reply).toHaveBeenLastCalledWith(before.detail, { armed: false });
+    });
+
+    it("says when a share is on and off, and forgets every grant once the call's widget stops", async () => {
+        const capture = setUp();
+        capture.shareStarted = vi.fn().mockResolvedValue({});
+        capture.shareEnded = vi.fn().mockResolvedValue({});
+        capture.forgetShares = vi.fn().mockResolvedValue({});
+        const api = fakeApi();
+        const stop = attachShareCaptureBridge(api, BUNDLED);
+        const on = await request(api, { op: "share_started" });
+        expect(capture.shareStarted).toHaveBeenLastCalledWith(1);
+        expect(api.reply).toHaveBeenLastCalledWith(on.detail, {});
+        await request(api, { op: "share_started", share: 3 });
+        expect(capture.shareStarted).toHaveBeenLastCalledWith(3);
+        await request(api, { op: "share_ended", share: 3 });
+        expect(capture.shareEnded).toHaveBeenLastCalledWith(3);
+        await request(api, { op: "share_ended", share: 9 });
+        expect(capture.shareEnded).toHaveBeenLastCalledWith(1);
+        expect(capture.forgetShares).not.toHaveBeenCalled();
+
+        // Closed or hung up: nothing of the call's shares may be used again
+        stop();
+        expect(capture.forgetShares).toHaveBeenCalledTimes(1);
+        expect((await request(api, { op: "share_started" })).prevented).toBe(false);
+        expect(capture.shareStarted).toHaveBeenCalledTimes(2);
+    });
+
     it("leaves a further share's picker unknown with a desktop app from before several shares", async () => {
         setUp();
         const api = fakeApi();

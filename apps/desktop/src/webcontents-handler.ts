@@ -27,6 +27,7 @@ import { _t } from "./language-helper.js";
 import { saveImageToFile } from "./save-image.js";
 import { getConfig } from "./config.js";
 import { getPopoutWindowResponse, POPOUT_FRAME_PREFIX, setupPopoutWindow } from "./intercom.js";
+import { popoutWindows } from "./intercom-popout.js";
 import { handleSnapshotDownload, labelDiagnosticsWindow } from "./intercom-diagnostics.js";
 
 const MAILTO_PREFIX = "mailto:";
@@ -299,6 +300,13 @@ export default (webContents: WebContents): void => {
         if (details.frameName.startsWith(POPOUT_FRAME_PREFIX)) {
             setupPopoutWindow(window);
             labelDiagnosticsWindow(window.webContents, details.frameName);
+            // Only the call's own pop-outs can be kept above other windows, on its asking
+            popoutWindows.add(
+                window,
+                details.frameName,
+                window.webContents.opener,
+                global.mainWindow?.webContents.mainFrame,
+            );
         }
     });
 
