@@ -175,6 +175,19 @@ Please see LICENSE files in the repository root for full details.
     border-left: var(--ic-hairline);
 }
 
+/*
+ * The header of every card (a thread, the threads, the room's info, its people, a person, the
+ * pinned messages, the files, the notifications, the extensions, a widget, a document) is as high
+ * as the room's header beside it (_channels.pcss), with the same hairline under it: the two rules
+ * are one line across the window, meeting at the panel's border. What is in the header (back,
+ * title, the card's own buttons or search field, close) is centred in it, as in the room's.
+ */
+:root:root .mx_BaseCard .mx_BaseCard_header {
+    height: var(--ic-topbar-height);
+    padding-block: 0;
+    border-block-end: var(--ic-hairline);
+}
+
 /* The people of a room: rows that light up when pointed at, with no rules between them */
 :root:root .mx_MemberListView .mx_MemberTileView {
     width: calc(100% - 2 * var(--cpd-space-2x));
