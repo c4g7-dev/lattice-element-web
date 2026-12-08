@@ -104,6 +104,21 @@ body {
     margin-block-start: calc(var(--cpd-space-5x) - var(--cpd-space-1-5x));
 }
 
+/*
+ * Menus open in their place and fade in there. Compound slides each 12 px towards it over its
+ * 180 ms fade, so that it was first drawn beside where it belongs: a room's menu, the user menu, a
+ * space's menu, the context menu of a room.
+ */
+@keyframes mx_LatticeMenu_in {
+    from {
+        opacity: 0;
+    }
+}
+
+:root:root [data-radix-menu-content][role="menu"][data-state="open"] {
+    animation-name: mx_LatticeMenu_in;
+}
+
 /* In-page surfaces which carried a decorative shadow */
 :root:root .mx_PinnedMessageBanner,
 :root:root .mx_ReplyPreview,
