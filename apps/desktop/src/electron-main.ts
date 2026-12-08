@@ -54,6 +54,7 @@ import { configureChromium, grantDisplayMedia, WINDOW_BACKGROUND } from "./inter
 import { initDiagnostics, labelDiagnosticsWindow, logDiagnostics } from "./intercom-diagnostics.js";
 import { initShareAudio } from "./intercom-share-audio.js";
 import { grantArmedDisplayMedia, initShareCapture, isCallFrame, type ShareCapture } from "./intercom-share-capture.js";
+import { initPopouts } from "./intercom-popout.js";
 import { initUpdater } from "./intercom-updater.js";
 import { closeLaunchSplash, updateOnLaunch } from "./intercom-update-on-launch.js";
 import { initSounds } from "./intercom-sounds.js";
@@ -294,6 +295,8 @@ app.on("ready", async () => {
     // InterCom: lets a screen share take its audio from a PipeWire/PulseAudio sink (Linux)
     initShareAudio();
     shareCapture = initShareCapture();
+    // InterCom: the call's pop-out windows, kept above the others on the user's word
+    initPopouts();
     // InterCom: global mute and deafen shortcuts while a call is on (Windows; Linux through the portal on request)
     initCallShortcuts();
     // InterCom: the user's own sound cues from the profile's sounds directory

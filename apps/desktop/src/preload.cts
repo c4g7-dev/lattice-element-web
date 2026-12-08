@@ -118,6 +118,12 @@ contextBridge.exposeInMainWorld("electron", {
         armRecapture: (share?: number) => ipcRenderer.invoke("intercomShareCapture", "armRecapture", share),
     },
 
+    // InterCom: the call's pop-out windows above the others, see intercom-popout.ts
+    intercomPopout: {
+        capabilities: () => ipcRenderer.invoke("intercomPopout", "caps"),
+        setOnTop: (name: string, on: boolean) => ipcRenderer.invoke("intercomPopout", "onTop", name, on),
+    },
+
     // Lattice: the invite link of `lattice://invite?url=…`, see intercom-invite-links.ts
     latticeInvite: {
         take: () => ipcRenderer.invoke("latticeInvite"),

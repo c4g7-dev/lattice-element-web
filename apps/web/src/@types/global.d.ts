@@ -183,6 +183,11 @@ declare global {
             // The picture of a share that is on again, without the picker (absent before round 25)
             armRecapture?(share?: number): Promise<{ armed: boolean }>;
         };
+        // InterCom: the call's pop-out windows, kept above the others (desktop only, round 25)
+        intercomPopout?: {
+            capabilities(): Promise<{ onTop: boolean }>;
+            setOnTop(name: string, on: boolean): Promise<{ onTop: boolean }>;
+        };
         // InterCom: updates from the GitHub releases (desktop only)
         intercomUpdater?: UpdaterApi;
         // Lattice: the invite link of the last `lattice://invite?url=…` the app was opened with (desktop only)
