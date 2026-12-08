@@ -1091,6 +1091,43 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                     </span>
                   </div>
                 </div>
+                <div
+                  class="_inline-field"
+                >
+                  <div
+                    class="_inline-field-control"
+                  >
+                    <div
+                      class="_container"
+                    >
+                      <input
+                        class="_input"
+                        id="react-use-id-11"
+                        role="switch"
+                        type="checkbox"
+                      />
+                      <div
+                        class="_ui"
+                      />
+                    </div>
+                  </div>
+                  <div
+                    class="_inline-field-body"
+                  >
+                    <label
+                      class="_label"
+                      for="react-use-id-11"
+                    >
+                      Pop out a playing video when I leave the chat
+                    </label>
+                    <span
+                      class="_message _help-message"
+                      id="radix-react-use-id-12"
+                    >
+                      Otherwise it pauses, and goes on from the same moment when you play it again. A paused video stays where it is.
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </form>
@@ -1592,7 +1629,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                     >
                       <input
                         class="_input"
-                        id="react-use-id-11"
+                        id="react-use-id-13"
                         role="switch"
                         type="checkbox"
                       />
@@ -1606,7 +1643,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="react-use-id-11"
+                      for="react-use-id-13"
                     >
                       Hide avatars of room and inviter
                     </label>
@@ -1620,13 +1657,13 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                 >
                   <label
                     class="_label"
-                    for="radix-react-use-id-12"
+                    for="radix-react-use-id-14"
                   >
                     Show media in timeline
                   </label>
                   <span
                     class="_message _help-message mx_MediaPreviewAccountSetting_RadioHelp"
-                    id="radix-react-use-id-13"
+                    id="radix-react-use-id-15"
                   >
                     Hidden media can always be shown by selecting it
                   </span>
@@ -1739,7 +1776,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                         checked=""
                         class="_input"
                         disabled=""
-                        id="react-use-id-14"
+                        id="react-use-id-16"
                         role="switch"
                         type="checkbox"
                       />
@@ -1753,13 +1790,13 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="react-use-id-14"
+                      for="react-use-id-16"
                     >
                       Allow users to invite you to rooms
                     </label>
                     <span
                       class="_message _help-message"
-                      id="radix-react-use-id-15"
+                      id="radix-react-use-id-17"
                     >
                       Your account provider does not offer this feature.
                     </span>
