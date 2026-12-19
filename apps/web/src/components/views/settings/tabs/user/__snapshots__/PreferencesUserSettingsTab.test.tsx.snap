@@ -1574,7 +1574,6 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                       class="_container"
                     >
                       <input
-                        checked=""
                         class="_input"
                         disabled=""
                         id="mx_SettingsFlag_dJJz3lHUv9XX"
@@ -1592,6 +1591,45 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                     <label
                       class="_label"
                       for="mx_SettingsFlag_dJJz3lHUv9XX"
+                    >
+                      Remember where I was in each chat
+                    </label>
+                    <span
+                      class="_message _help-message"
+                      id="radix-react-use-id-13"
+                    >
+                      Otherwise a chat always opens at its newest message.
+                    </span>
+                  </div>
+                </div>
+                <div
+                  class="_inline-field"
+                >
+                  <div
+                    class="_inline-field-control"
+                  >
+                    <div
+                      class="_container"
+                    >
+                      <input
+                        checked=""
+                        class="_input"
+                        disabled=""
+                        id="mx_SettingsFlag_SBSSOZDRlzlA"
+                        role="switch"
+                        type="checkbox"
+                      />
+                      <div
+                        class="_ui"
+                      />
+                    </div>
+                  </div>
+                  <div
+                    class="_inline-field-body"
+                  >
+                    <label
+                      class="_label"
+                      for="mx_SettingsFlag_SBSSOZDRlzlA"
                     >
                       Show current profile picture and name for users in message history
                     </label>
@@ -1629,7 +1667,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                     >
                       <input
                         class="_input"
-                        id="react-use-id-13"
+                        id="react-use-id-14"
                         role="switch"
                         type="checkbox"
                       />
@@ -1643,7 +1681,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="react-use-id-13"
+                      for="react-use-id-14"
                     >
                       Hide avatars of room and inviter
                     </label>
@@ -1657,13 +1695,13 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                 >
                   <label
                     class="_label"
-                    for="radix-react-use-id-14"
+                    for="radix-react-use-id-15"
                   >
                     Show media in timeline
                   </label>
                   <span
                     class="_message _help-message mx_MediaPreviewAccountSetting_RadioHelp"
-                    id="radix-react-use-id-15"
+                    id="radix-react-use-id-16"
                   >
                     Hidden media can always be shown by selecting it
                   </span>
@@ -1776,7 +1814,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                         checked=""
                         class="_input"
                         disabled=""
-                        id="react-use-id-16"
+                        id="react-use-id-17"
                         role="switch"
                         type="checkbox"
                       />
@@ -1790,13 +1828,13 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="react-use-id-16"
+                      for="react-use-id-17"
                     >
                       Allow users to invite you to rooms
                     </label>
                     <span
                       class="_message _help-message"
-                      id="radix-react-use-id-17"
+                      id="radix-react-use-id-18"
                     >
                       Your account provider does not offer this feature.
                     </span>
@@ -1841,7 +1879,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                       <input
                         class="_input"
                         disabled=""
-                        id="mx_SettingsFlag_SBSSOZDRlzlA"
+                        id="mx_SettingsFlag_FLEpLCb0jpp6"
                         role="switch"
                         type="checkbox"
                       />
@@ -1855,7 +1893,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="mx_SettingsFlag_SBSSOZDRlzlA"
+                      for="mx_SettingsFlag_FLEpLCb0jpp6"
                     >
                       Show NSFW content
                     </label>
@@ -1895,7 +1933,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                         checked=""
                         class="_input"
                         disabled=""
-                        id="mx_SettingsFlag_FLEpLCb0jpp6"
+                        id="mx_SettingsFlag_NQFWldEwbV3q"
                         role="switch"
                         type="checkbox"
                       />
@@ -1909,7 +1947,7 @@ exports[`PreferencesUserSettingsTab > should render 1`] = `
                   >
                     <label
                       class="_label"
-                      for="mx_SettingsFlag_FLEpLCb0jpp6"
+                      for="mx_SettingsFlag_NQFWldEwbV3q"
                     >
                       Prompt before sending invites to potentially invalid matrix IDs
                     </label>

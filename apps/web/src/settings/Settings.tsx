@@ -240,6 +240,8 @@ export interface Settings {
     "feature_msc4095_url_preview_bundle": IBaseSetting<boolean>;
     // Lattice: the mini player's old way, as a choice (see below)
     "Lattice.popOutVideoOnLeave": IBaseSetting<boolean>;
+    // Lattice: upstream's way of opening a chat where it was left, as a choice (see below)
+    "Lattice.rememberScrollPosition": IBaseSetting<boolean>;
     // These are in the feature namespace but aren't actually features
     "feature_hidebold": IBaseSetting<boolean>;
 
@@ -1175,6 +1177,14 @@ export const SETTINGS: Settings = {
         // rather than pausing there (see `MiniPlayerStore`)
         supportedLevels: [SettingLevel.DEVICE],
         displayName: _td("intercom|embeds|settings|pop_out_on_leave"),
+        default: false,
+    },
+    "Lattice.rememberScrollPosition": {
+        // Lattice: a chat opens at its newest message, unless this is on: then a chat left scrolled
+        // up opens where it was left, as upstream's do (see RoomView's RoomScrollStateStore)
+        supportedLevels: LEVELS_ACCOUNT_SETTINGS,
+        displayName: _td("intercom|timeline|remember_scroll_position"),
+        description: _td("intercom|timeline|remember_scroll_position_description"),
         default: false,
     },
     "notificationsEnabled": {

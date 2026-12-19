@@ -155,6 +155,8 @@ export default class PreferencesUserSettingsTab extends React.Component<EmptyObj
         "Pill.shouldShowPillAvatar",
         "TextualBody.enableBigEmoji",
         "scrollToBottomOnMessageSent",
+        // Lattice: a chat opens at its newest message, unless this is on
+        "Lattice.rememberScrollPosition",
         "useOnlyCurrentProfiles",
     ];
 

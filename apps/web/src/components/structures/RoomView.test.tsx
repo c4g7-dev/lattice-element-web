@@ -18,6 +18,7 @@ import {
     type MatrixClient,
     MatrixError,
     MatrixEvent,
+    NotificationCountType,
     Room,
     RoomEvent,
     RoomMember,
@@ -91,6 +92,8 @@ import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { ModuleApi } from "../../modules/Api";
 import MatrixClientBackedController from "../../settings/controllers/MatrixClientBackedController.ts";
 import { type ComposerInsertPayload, ComposerType } from "../../dispatcher/payloads/ComposerInsertPayload.ts";
+import MessagePanel from "./MessagePanel";
+import RoomScrollStateStore from "../../stores/RoomScrollStateStore";
 
 // Used by group calls
 vi.spyOn(MediaDeviceHandler, "getDevices").mockResolvedValue({
@@ -1579,6 +1582,134 @@ describe("RoomView", () => {
                 room_id: room2.roomId,
             }),
         );
+    });
+
+    // Lattice: a chat opens at its newest message, scrolled fully down, unless a message is asked for
+    describe("where a chat opens", () => {
+        let otherRoom: Room;
+        let messages: MatrixEvent[];
+        let remember: boolean;
+
+        beforeEach(() => {
+            room.getMyMembership = vi.fn().mockReturnValue(KnownMembership.Join);
+            // The classic timeline mounts once the room's encryption is known
+            vi.spyOn(cli, "getCrypto").mockReturnValue(crypto);
+            messages = Array.from({ length: 5 }, (_, i) =>
+                mkMessage({ room: room.roomId, user: "@bob:example.org", msg: `message ${i}`, event: true }),
+            );
+            for (const message of messages) {
+                room.getUnfilteredTimelineSet().addLiveEvent(message, { addToState: false });
+            }
+            otherRoom = new Room("!other:example.org", cli, "@alice:example.org");
+            rooms.set(otherRoom.roomId, otherRoom);
+
+            remember = false;
+            if (vi.isMockFunction(SettingsStore.getValue)) vi.mocked(SettingsStore.getValue).mockRestore();
+            const realGetValue = SettingsStore.getValue.bind(SettingsStore) as (...args: unknown[]) => unknown;
+            vi.spyOn(SettingsStore, "getValue").mockImplementation(((name: string, ...rest: unknown[]) =>
+                name === "Lattice.rememberScrollPosition"
+                    ? remember
+                    : realGetValue(name, ...rest)) as typeof SettingsStore.getValue);
+            vi.spyOn(MessagePanel.prototype, "scrollToBottom");
+            vi.spyOn(MessagePanel.prototype, "scrollToEvent");
+        });
+
+        afterEach(() => {
+            vi.mocked(SettingsStore.getValue).mockRestore();
+            vi.mocked(MessagePanel.prototype.scrollToBottom).mockRestore();
+            vi.mocked(MessagePanel.prototype.scrollToEvent).mockRestore();
+            for (const spied of [MessagePanel.prototype.getScrollState, MessagePanel.prototype.isAtBottom]) {
+                if (vi.isMockFunction(spied)) spied.mockRestore();
+            }
+            RoomScrollStateStore.setScrollState(room.roomId, null);
+        });
+
+        const viewRoom = (payload: Partial<ViewRoomPayload>): Promise<void> =>
+            act(() =>
+                stores.roomViewStore.viewRoom({ action: Action.ViewRoom, metricsTrigger: undefined, ...payload }),
+            );
+
+        /** Opens the room, scrolls up to its second message, and goes to another room */
+        const leaveScrolledUp = async (): Promise<void> => {
+            const { container, unmount } = await mountRoomView();
+            await waitFor(() => expect(container.querySelector(".mx_ScrollPanel")).not.toBeNull());
+            // as the scroll panel reports a scroll away from the bottom
+            vi.spyOn(MessagePanel.prototype, "isAtBottom").mockReturnValue(false);
+            vi.spyOn(MessagePanel.prototype, "getScrollState").mockReturnValue({
+                stuckAtBottom: false,
+                trackedScrollToken: messages[1].getId(),
+                pixelOffset: 42,
+            });
+            fireEvent.scroll(container.querySelector(".mx_ScrollPanel")!);
+            await viewRoom({ room_id: otherRoom.roomId });
+            unmount();
+            vi.mocked(MessagePanel.prototype.isAtBottom).mockRestore();
+            vi.mocked(MessagePanel.prototype.getScrollState).mockRestore();
+            vi.mocked(MessagePanel.prototype.scrollToBottom).mockClear();
+            vi.mocked(MessagePanel.prototype.scrollToEvent).mockClear();
+        };
+
+        /** Comes back to the room as a click in the room list does, and waits for its timeline */
+        const comeBack = async (payload: Partial<ViewRoomPayload> = {}): Promise<RenderResult> => {
+            await viewRoom({ room_id: room.roomId, ...payload });
+            const view = await mountRoomView();
+            await waitFor(() => expect(view.container.querySelector(".mx_ScrollPanel")).not.toBeNull());
+            return view;
+        };
+
+        it("opens at the newest message when coming back to a chat left scrolled up", async () => {
+            await leaveScrolledUp();
+            expect(RoomScrollStateStore.getScrollState(room.roomId)).toBeUndefined();
+
+            await comeBack();
+
+            await waitFor(() => expect(MessagePanel.prototype.scrollToBottom).toHaveBeenCalled());
+            expect(MessagePanel.prototype.scrollToEvent).not.toHaveBeenCalled();
+        });
+
+        it("opens where it was left when asked to remember that", async () => {
+            remember = true;
+            await leaveScrolledUp();
+
+            await comeBack();
+
+            await waitFor(() =>
+                expect(MessagePanel.prototype.scrollToEvent).toHaveBeenCalledWith(messages[1].getId(), 42, 1),
+            );
+            expect(MessagePanel.prototype.scrollToBottom).not.toHaveBeenCalled();
+        });
+
+        it("still opens a permalink at its message", async () => {
+            await leaveScrolledUp();
+
+            await comeBack({ event_id: messages[2].getId(), highlighted: true });
+
+            await waitFor(() =>
+                expect(MessagePanel.prototype.scrollToEvent).toHaveBeenCalledWith(messages[2].getId(), undefined, 0.5),
+            );
+            expect(MessagePanel.prototype.scrollToBottom).not.toHaveBeenCalled();
+        });
+
+        it("still shows the bar of the unread messages above", async () => {
+            // read up to a message older than those loaded, with five unread since
+            room.addAccountData([
+                new MatrixEvent({
+                    type: EventType.FullyRead,
+                    room_id: room.roomId,
+                    content: { event_id: "$older:example.org" },
+                }),
+            ]);
+            room.setUnreadNotificationCount(NotificationCountType.Total, 5);
+            await leaveScrolledUp();
+
+            const { container } = await comeBack();
+            // as the browser reports the scroll to the bottom
+            fireEvent.scroll(container.querySelector(".mx_ScrollPanel")!);
+
+            const bar = screen.getByTestId("unread-since");
+            await waitFor(() => expect(within(bar).getAllByRole("button")).toHaveLength(2));
+            expect(bar).toHaveTextContent("5 new messages");
+        });
     });
 
     describe("with the new timeline", () => {

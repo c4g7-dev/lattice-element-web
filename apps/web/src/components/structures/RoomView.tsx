@@ -154,6 +154,8 @@ const PREVENT_MULTIPLE_JITSI_WITHIN = 30_000;
 let debuglog = function (msg: string): void {};
 
 const BROWSER_SUPPORTS_SANDBOX = "sandbox" in document.createElement("iframe");
+/** Lattice: whether a chat opens where it was left, rather than at its newest message (off by default) */
+const REMEMBER_SCROLL_POSITION = "Lattice.rememberScrollPosition";
 
 /* istanbul ignore next */
 if (DEBUG) {
@@ -807,7 +809,9 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
 
             // If an event ID wasn't specified, default to the one saved for this room
             // in the scroll state store. Assume initialEventPixelOffset should be set.
-            if (!newState.initialEventId && newState.roomId) {
+            // Lattice: only if asked to remember where one was in each chat; otherwise the timeline
+            // opens at its newest message, scrolled fully down, its unread above (see the setting)
+            if (!newState.initialEventId && newState.roomId && SettingsStore.getValue(REMEMBER_SCROLL_POSITION)) {
                 const roomScrollState = RoomScrollStateStore.getScrollState(newState.roomId);
                 if (roomScrollState) {
                     newState.initialEventId = roomScrollState.focussedEvent;
@@ -1138,8 +1142,10 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
 
         // update the scroll map before we get unmounted
+        // Lattice: only kept while it is used (see onRoomViewStoreUpdate)
         if (this.state.roomId) {
-            RoomScrollStateStore.setScrollState(this.state.roomId, this.getScrollState());
+            const remember = SettingsStore.getValue(REMEMBER_SCROLL_POSITION);
+            RoomScrollStateStore.setScrollState(this.state.roomId, remember ? this.getScrollState() : null);
         }
 
         if (this.state.shouldPeek) {
