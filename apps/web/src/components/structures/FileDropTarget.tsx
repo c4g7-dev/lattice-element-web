@@ -8,14 +8,22 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useViewModel } from "@element-hq/web-shared-components";
 
 import { _t } from "../../languageHandler";
 import UploadBigSvg from "../../../res/img/upload-big.svg";
 import { useRoomUploadViewModel } from "../../viewmodels/room/RoomUploadViewModel";
+import { isFileDrag, isTextFieldDrag } from "../../intercom/FileDrags";
 
 interface IProps {
+    /** The element whose drags are taken */
     parent: HTMLElement | null;
+    /**
+     * Lattice: where the overlay is drawn while files are dragged, if not where this component is
+     * (RoomView takes the drags of the whole window and draws it over the whole room)
+     */
+    overlayContainer?: HTMLElement | null;
 }
 
 interface IState {
@@ -23,7 +31,7 @@ interface IState {
     counter: number;
 }
 
-const FileDropTarget: React.FC<IProps> = ({ parent }) => {
+const FileDropTarget: React.FC<IProps> = ({ parent, overlayContainer }) => {
     const [state, setState] = useState<IState>({
         dragging: false,
         counter: 0,
@@ -35,6 +43,8 @@ const FileDropTarget: React.FC<IProps> = ({ parent }) => {
         if (!mayDragAndDropFile || !parent || parent.ondrop) return;
 
         const onDragEnter = (ev: DragEvent): void => {
+            // Lattice: text moved in a composer is the browser's to drop; refusing it stopped the move
+            if (isTextFieldDrag()) return;
             ev.stopPropagation();
             ev.preventDefault();
             if (!ev.dataTransfer) return;
@@ -46,15 +56,12 @@ const FileDropTarget: React.FC<IProps> = ({ parent }) => {
                 // See:
                 // https://docs.w3cub.com/dom/datatransfer/types
                 // https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/Recommended_drag_types#file
-                dragging:
-                    ev.dataTransfer!.types.includes("Files") ||
-                    ev.dataTransfer!.types.includes("application/x-moz-file")
-                        ? true
-                        : state.dragging,
+                dragging: isFileDrag(ev.dataTransfer) ? true : state.dragging,
             }));
         };
 
         const onDragLeave = (ev: DragEvent): void => {
+            if (isTextFieldDrag()) return;
             ev.stopPropagation();
             ev.preventDefault();
 
@@ -65,6 +72,7 @@ const FileDropTarget: React.FC<IProps> = ({ parent }) => {
         };
 
         const onDragOver = (ev: DragEvent): void => {
+            if (isTextFieldDrag()) return;
             ev.stopPropagation();
             ev.preventDefault();
             if (!ev.dataTransfer) return;
@@ -74,12 +82,13 @@ const FileDropTarget: React.FC<IProps> = ({ parent }) => {
             // See:
             // https://docs.w3cub.com/dom/datatransfer/types
             // https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/Recommended_drag_types#file
-            if (ev.dataTransfer.types.includes("Files") || ev.dataTransfer.types.includes("application/x-moz-file")) {
+            if (isFileDrag(ev.dataTransfer)) {
                 ev.dataTransfer.dropEffect = "copy";
             }
         };
 
         const onDrop = (ev: DragEvent): void => {
+            if (isTextFieldDrag()) return;
             ev.stopPropagation();
             ev.preventDefault();
             if (!ev.dataTransfer) return;
@@ -109,12 +118,13 @@ const FileDropTarget: React.FC<IProps> = ({ parent }) => {
     }, [parent, mayDragAndDropFile, vm]);
 
     if (mayDragAndDropFile && state.dragging) {
-        return (
+        const overlay = (
             <div className="mx_FileDropTarget">
                 <img src={UploadBigSvg} className="mx_FileDropTarget_image" alt="" />
                 {_t("room|drop_file_prompt")}
             </div>
         );
+        return overlayContainer ? createPortal(overlay, overlayContainer) : overlay;
     }
 
     return null;
