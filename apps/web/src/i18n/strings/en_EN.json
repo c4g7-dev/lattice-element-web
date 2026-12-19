@@ -1417,6 +1417,10 @@
             "group_user": "User settings",
             "title": "Lattice"
         },
+        "timeline": {
+            "remember_scroll_position": "Remember where I was in each chat",
+            "remember_scroll_position_description": "Otherwise a chat always opens at its newest message."
+        },
         "updater": {
             "description": "Lattice updates itself from the releases of its GitHub repository. An update is downloaded and checked, and installed when you restart.",
             "heading": "Updates"
