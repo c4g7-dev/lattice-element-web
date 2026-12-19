@@ -152,6 +152,38 @@ export default defineProject({
             },
             {
                 extends: true,
+                // Lattice: the dependencies of the app's own modules that PasteAndDrop.test.browser.tsx loads,
+                // which Vite would otherwise find only while the tests run: it then bundles them and reloads
+                // the page, which fails that test and others beside it on a fresh cache.
+                optimizeDeps: {
+                    include: [
+                        "@vector-im/compound-design-tokens/assets/web/icons",
+                        "@vector-im/compound-design-tokens/assets/web/icons/pop-out",
+                        "await-lock",
+                        "classnames",
+                        "escape-html",
+                        "events",
+                        "filesize",
+                        "html-entities",
+                        "is-ip",
+                        "katex",
+                        "lodash",
+                        "matrix-encrypt-attachment",
+                        "matrix-js-sdk/src/crypto-api",
+                        "matrix-js-sdk/src/logger",
+                        "matrix-js-sdk/src/matrix",
+                        "matrix-js-sdk/src/randomstring",
+                        "matrix-js-sdk/src/sliding-sync",
+                        "matrix-js-sdk/src/types",
+                        "matrix-js-sdk/src/utils",
+                        "matrix-js-sdk/src/webrtc/call",
+                        "posthog-js",
+                        "react-focus-lock",
+                        "react/jsx-dev-runtime",
+                        "rfc4648",
+                        "sanitize-html",
+                    ],
+                },
                 test: {
                     name: "browser",
                     include: ["src/**/*.test.browser.{ts,tsx}"],
