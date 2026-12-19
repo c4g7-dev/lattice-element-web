@@ -1,0 +1,14 @@
+/*
+Copyright 2026 The InterCom contributors
+
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Commercial
+Please see LICENSE files in the repository root for full details.
+*/
+
+/* The overlay of files dragged into the window covers the whole room, its header, the call above
+   the chat, the composer and the side panel (RoomView draws it in the room's root, see
+   FileDropTarget), rather than the timeline alone. Over a thread's card, the card's own is shown
+   instead: a file dropped there is the thread's. */
+.mx_RoomView > .mx_FileDropTarget {
+    inset: 0;
+}

@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import React, { type ClipboardEvent } from "react";
+import React from "react";
 import {
     ClientEvent,
     type MatrixClient,
@@ -53,7 +53,6 @@ import UserView from "./UserView";
 import { mediaFromMxc } from "../../customisations/Media";
 import { UserTab } from "../views/dialogs/UserTab";
 import { type OpenToTabPayload } from "../../dispatcher/payloads/OpenToTabPayload";
-import { TimelineRenderingType } from "../../contexts/RoomContext";
 import { KeyBindingAction } from "../../accessibility/KeyboardShortcuts";
 import { type SwitchSpacePayload } from "../../dispatcher/payloads/SwitchSpacePayload";
 import LeftPanelLiveShareWarning from "../views/beacon/LeftPanelLiveShareWarning";
@@ -66,6 +65,8 @@ import { ModuleApi } from "../../modules/Api.ts";
 import { SDKContext } from "../../contexts/SDKContext.ts";
 import { ResizerViewModel } from "../../viewmodels/structures/ResizerViewModel.ts";
 import { RoomSwitchCover } from "../../intercom/RoomSwitchCover";
+import { ComposerRedirect } from "../../intercom/ComposerRedirect";
+import { installFileDragGuard } from "../../intercom/FileDrags";
 
 // We need to fetch each pinned message individually (if we don't already have it)
 // so each pinned message may trigger a request. Limit the number per room for sanity.
@@ -126,6 +127,10 @@ class LoggedInView extends React.Component<IProps, IState> {
     protected timezoneProfileUpdateRef?: string[];
 
     private resizerViewModel?: ResizerViewModel;
+    // Lattice: typing and pasting with nothing to write in focused go to the room's composer
+    private composerRedirect?: ComposerRedirect;
+    // Lattice: a file dropped where nothing takes it is not opened by the browser
+    private removeFileDragGuard?: () => void;
 
     public static contextType = SDKContext;
     declare public context: React.ContextType<typeof SDKContext>;
@@ -151,6 +156,10 @@ class LoggedInView extends React.Component<IProps, IState> {
 
     public componentDidMount(): void {
         document.addEventListener("keydown", this.onNativeKeyDown, false);
+        // Lattice: on the document, as the keys are: a paste with nothing focused targets <body>.
+        // It replaces upstream's onPaste on this component's root, which never saw that one.
+        this.composerRedirect = new ComposerRedirect(document, dis);
+        this.removeFileDragGuard = installFileDragGuard(document);
         this.context.legacyCallHandler.addListener(LegacyCallHandlerEvent.CallState, this.onCallState);
 
         void this.updateServerNoticeEvents();
@@ -229,6 +238,8 @@ class LoggedInView extends React.Component<IProps, IState> {
 
     public componentWillUnmount(): void {
         document.removeEventListener("keydown", this.onNativeKeyDown, false);
+        this.composerRedirect?.dispose();
+        this.removeFileDragGuard?.();
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
         this._matrixClient.removeListener(ClientEvent.AccountData, this.onAccountData);
         this._matrixClient.removeListener(ClientEvent.Sync, this.onSync);
@@ -368,27 +379,6 @@ class LoggedInView extends React.Component<IProps, IState> {
             // This is a fresh toast, we can show toasts again
             usageLimitDismissed: false,
         });
-    };
-
-    private onPaste = (ev: ClipboardEvent): void => {
-        const element = ev.target as HTMLElement;
-        const inputableElement = getInputableElement(element);
-        if (inputableElement === document.activeElement) return; // nothing to do
-
-        if (inputableElement?.focus) {
-            inputableElement.focus();
-        } else {
-            const inThread = !!document.activeElement?.closest(".mx_ThreadView");
-            // refocusing during a paste event will make the paste end up in the newly focused element,
-            // so dispatch synchronously before paste happens
-            dis.dispatch(
-                {
-                    action: Action.FocusSendMessageComposer,
-                    context: inThread ? TimelineRenderingType.Thread : TimelineRenderingType.Room,
-                },
-                true,
-            );
-        }
     };
 
     /*
@@ -595,15 +585,10 @@ class LoggedInView extends React.Component<IProps, IState> {
             // If the user is entering a printable character outside of an input field
             // redirect it to the composer for them.
             if (!isClickShortcut && isPrintable && !getInputableElement(ev.target as HTMLElement)) {
-                const inThread = !!document.activeElement?.closest(".mx_ThreadView");
                 // synchronous dispatch so we focus before key generates input
-                dis.dispatch(
-                    {
-                        action: Action.FocusSendMessageComposer,
-                        context: inThread ? TimelineRenderingType.Thread : TimelineRenderingType.Room,
-                    },
-                    true,
-                );
+                // Lattice: the same composer as a paste would go to (a thread's when it was the
+                // last clicked), see ComposerRedirect
+                this.composerRedirect?.focusComposerFor(ev.target);
                 ev.stopPropagation();
                 // we should *not* preventDefault() here as that would prevent typing in the now-focused composer
             }
@@ -734,12 +719,7 @@ class LoggedInView extends React.Component<IProps, IState> {
 
         return (
             <MatrixClientContextProvider client={this._matrixClient}>
-                <div
-                    onPaste={this.onPaste}
-                    onKeyDown={this.onReactKeyDown}
-                    className={wrapperClasses}
-                    aria-hidden={this.props.hideToSRUsers}
-                >
+                <div onKeyDown={this.onReactKeyDown} className={wrapperClasses} aria-hidden={this.props.hideToSRUsers}>
                     <ToastContainer />
                     <div className={bodyClasses}>{content}</div>
                 </div>

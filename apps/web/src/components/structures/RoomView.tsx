@@ -116,6 +116,7 @@ import { type ViewRoomPayload } from "../../dispatcher/payloads/ViewRoomPayload"
 import { type JoinRoomPayload } from "../../dispatcher/payloads/JoinRoomPayload";
 import { type DoAfterSyncPreparedPayload } from "../../dispatcher/payloads/DoAfterSyncPreparedPayload";
 import FileDropTarget from "./FileDropTarget";
+import { roomFileDropArea } from "../../intercom/FileDrags";
 import Measured from "../views/elements/Measured";
 import { type FocusComposerPayload } from "../../dispatcher/payloads/FocusComposerPayload";
 import { LocalRoom, LocalRoomState } from "../../models/LocalRoom";
@@ -2822,7 +2823,13 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
                                 {auxPanel}
                                 {pinnedMessageBanner}
                                 <main className={timelineClasses} data-testid="timeline">
-                                    <FileDropTarget parent={this.roomView.current} />
+                                    {/* Lattice: a file dropped anywhere in the window (the room list
+                                        too) is this room's, as on Discord; the overlay covers the
+                                        whole room. A thread's card takes its own first. */}
+                                    <FileDropTarget
+                                        parent={roomFileDropArea(this.roomView.current)}
+                                        overlayContainer={this.roomView.current}
+                                    />
                                     {topUnreadMessagesBar}
                                     {jumpToBottom}
                                     {messagePanel}
